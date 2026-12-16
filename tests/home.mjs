@@ -7,7 +7,8 @@ const el = (extra={})=>({
   dataset:{}, setAttribute(key,v){this[key]=v},
   ...extra
 })
-const stored = {likes: [7], recent: [6,1,5], counts: [1,8,0,0,0,2,3]}
+// Simulate returning players with activity for the retired game.
+const stored = {likes: [4,7], recent: [6,4,1,5], counts: [1,8,0,0,25,2,3]}
 const buttons = new Map()
 const labels = new Map()
 const cards = games.map(({i,cat,name,desc,base,interval})=>{
@@ -53,6 +54,8 @@ for(const query of ['food delivery rush','food delivery simulator','dinner dash'
   els.input.value=query
   assert.deepEqual(visible(),[1],query)
 }
+els.input.value='the interview'
+assert.deepEqual(visible(),[])
 els.input.value='aquarium'
 assert.deepEqual(visible(),[8])
 els.input.value=''

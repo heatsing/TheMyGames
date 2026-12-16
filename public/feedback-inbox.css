@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ff;color:#211e35;font:16px/1.55 system-ui,sans-serif}
+main{width:min(93%,950px);margin:0 auto 56px}
+header,.filters,.edit,.meta,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;padding:20px 0;border-bottom:1px solid #dbd7eb}
+header a{color:#211e35;font-weight:900;font-size:23px}
+a,summary{color:#5932cc;text-decoration:none;cursor:pointer}
+a:hover{text-decoration:underline}
+h1{font-size:clamp(25px,4vw,34px);letter-spacing:-.035em}
+small,.meta b{border-radius:10px;background:#eeeaff;color:#5733ba;padding:5px 10px;font-size:14px;letter-spacing:0;vertical-align:middle}
+p,time,code{color:#625d79;font-size:14px}
+section,article{padding:clamp(16px,3vw,26px);border-radius:20px;border:1px solid #ded9ee;background:white;margin:16px 0;box-shadow:0 4px 12px #22193106}
+#inbox-access{width:min(100%,425px);margin:12vh auto 0;box-shadow:0 4px #211e35;border:2px solid #211e35}
+#inbox-access h1{margin:0}
+#inbox-access p{margin:4px 0 20px}
+#inbox-access input,#inbox-access button{width:100%;margin:7px 0}
+#inbox-access details{margin-top:12px;font-size:14px;overflow-wrap:anywhere}
+#inbox-access details p{margin:10px 0 0}
+#inbox-access p[role=alert]{color:#a51f4b;margin:4px 0}
+select,button,input{min-height:42px;font:inherit;border:1px solid #ccc5e3;border-radius:12px;padding:7px 12px;color:#211e35;background:white;max-width:100%}
+button{cursor:pointer;color:white;border:none;background:#6340df;font-weight:700;padding-inline:18px}
+button.light{background:#ebe6ff;color:#4a2dba}
+button:hover{filter:brightness(.93)}
+.filters select{flex:1;min-width:140px}
+time{margin-left:auto}
+.message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;margin:18px 0;user-select:text}
+.edit{border-top:1px solid #eeeaf7;padding-top:14px}
+.edit code{margin-right:auto}
+nav{justify-content:center;margin:20px 0}
+@media(max-width:495px){.edit code,time{width:100%}.edit select{flex:1}#inbox-access{margin-top:6vh}}

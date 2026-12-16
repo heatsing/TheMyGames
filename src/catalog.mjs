@@ -1,4 +1,5 @@
 // Display order is independent of stable save IDs and the "Next game" loop.
+// ID 4 is retired. Keep it unused to protect existing local saves.
 // Each entry is a folder in src/games/ with a main.js. The thumbnail is /{i}.webp.
 export const games = [
   {
@@ -9,14 +10,7 @@ export const games = [
     base: 7162, interval: 53
   },
   {
-    i: 4, slug: 'the-interview', entry: 'interview', mode: 'arcade', nextId: 5,
-    name: "The Interview", cat: 'Simulation',
-    desc: "Three openings. Can you land an offer?",
-    help: "Pick a job, answer follow-up questions, sort a busy inbox and negotiate your pay in a six-round interview.",
-    base: 2673, interval: 131
-  },
-  {
-    i: 2, slug: 'rock-paper-scissors', entry: 'hands', mode: 'arcade', nextId: 4,
+    i: 2, slug: 'rock-paper-scissors', entry: 'hands', mode: 'arcade', nextId: 5,
     name: "Rock Paper Scissors", cat: 'Quick Play',
     desc: "Read three rivals. Break their patterns.",
     help: "Play three opponents who follow different patterns. Choose your throw and win three rounds first.",

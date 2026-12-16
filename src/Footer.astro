@@ -60,6 +60,7 @@
       <small>© {new Date().getUTCFullYear()}</small>
     </div>
     <nav aria-label="Help and sharing">
+      <button type="button" data-feedback-open aria-haspopup="dialog" aria-controls="feedback-dialog" aria-label="Send feedback" title="Send feedback">Feedback</button>
       <button type="button" aria-haspopup="dialog" aria-controls="play-help">How to play</button>
       <button type="button" aria-haspopup="dialog" aria-controls="save-help">Game saves</button>
       <button type="button" id="copy-site">
@@ -97,7 +98,7 @@
 
 <script>
   const footer = document.querySelector('.lobby-footer')!
-  for (const button of footer.querySelectorAll('button[aria-controls]')) {
+  for (const button of footer.querySelectorAll('button[aria-controls]:not([data-feedback-open])')) {
     button.addEventListener('click', () => {
       const dialog = document.getElementById(button.getAttribute('aria-controls')!) as HTMLDialogElement
       dialog.showModal()
@@ -148,12 +149,17 @@
   dialog p{line-height:1.5;color:#554f6d}
   dialog a{color:var(--purple);text-decoration:underline;overflow-wrap:anywhere;user-select:all}
   dialog button{width:100%}
-  @media(max-width:830px){
+  @media(max-width:990px){
     .wrap{flex-wrap:wrap;gap:11px;padding-block:18px}
     nav{order:1;flex-basis:100%;justify-content:space-between;border-top:1px solid #ffffff30;padding-top:8px}
     .identity a{font-size:21px;gap:7px}
     .identity small{font-size:12px}
     nav button,.to-top{font-size:14px}
+  }
+  nav [data-feedback-open]{color:#ffd4df}
+  @media(max-width:520px){
+    nav{display:grid;grid-template-columns:repeat(2,1fr);gap:0 8px}
+    nav button{justify-content:start}
   }
   @media(max-width:460px){
     .identity{gap:0;display:grid}

@@ -12,11 +12,11 @@ const byId = new Map(games.map(game => [game.i, game]))
 
 // Existing local saves, bookmarks and favorites must survive reordering and additions.
 const legacy = [
-  'toast-rescue', 'dinner-dash', 'rock-paper-scissors', 'wok-star', 'the-interview',
+  'toast-rescue', 'dinner-dash', 'rock-paper-scissors', 'wok-star', undefined, // Permanently retired ID 4
   'charge-me', 'city-driver', 'smoke-break', 'pocket-aquarium'
 ]
 legacy.forEach((slug, i) => assert.equal(byId.get(i)?.slug, slug, 'Legacy ID ' + i))
-assert.deepEqual(ids.filter(i => i < legacy.length), [3, 4, 2, 0, 7, 6, 1, 5, 8])
+assert.deepEqual(ids.filter(i => i < legacy.length), [3, 2, 0, 7, 6, 1, 5, 8])
 for (const key of ['i', 'slug', 'entry']) {
   assert.equal(new Set(games.map(game => game[key])).size, games.length, 'Duplicate ' + key)
 }
@@ -32,11 +32,13 @@ assert.equal(cursor, ids[0], 'Next must loop back to the starting game')
 assert.equal(visited.size, games.length, 'Next must reach every game')
 
 const files = readdirSync(dist, { recursive: true })
+for (const retired of ['4.webp', 'interviewer.webp']) assert(!files.includes(retired))
 const urls = new Set()
 for (const file of files) {
   if (/\.(?:html|m?js|css|xml|json)$/i.test(file)) {
     assert.doesNotMatch(read(file), /\/api\/players|\bDemo\b/, 'Unexpected API or Demo reference in ' + file)
   }
+  if (file.endsWith('.js')) assert(!read(file).includes('/interview/main.js'))
   if (/^sitemap[\w-]*\.xml$/.test(file)) {
     for (const [, url] of read(file).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) urls.add(url)
   }
@@ -59,6 +61,8 @@ function page(path) {
 }
 
 const home = page('/')
+assert(!urls.has(origin + '/games/the-interview/'))
+assert(!home.includes('/games/the-interview/'))
 const cards = home.match(/<article\b[^>]*>[\s\S]*?<\/article>/gi) ?? []
 assert.deepEqual(cards.map(card => attr(tags(card, 'article')[0], 'data-id')), ids.map(String))
 for (const [index, game] of games.entries()) {

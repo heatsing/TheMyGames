@@ -1,10 +1,10 @@
 # TheMyGames
 
-Nine original browser games for [themygames.com](https://themygames.com/). The home page and each game have their own static HTML documents. Opening a game loads its JavaScript on demand. Rendering uses Canvas, WebGL and Three.js where appropriate, with Web Audio for sound.
+Eight original browser games for [themygames.com](https://themygames.com/). The home page and each game have their own static HTML documents. Opening a game loads its JavaScript on demand. Rendering uses Canvas, WebGL and Three.js where appropriate, with Web Audio for sound.
 
 ## Develop
 
-Use Node 24 and the committed npm lockfile.
+Use Node 24 and the committed npm lockfile. Install PHP 8 CLI to run the private feedback integration test locally. It is required in release checks.
 
 ```sh
 npm ci
@@ -16,16 +16,26 @@ Run `npm run check` to build the complete static site and run the test suite. Us
 ## Add a game
 
 1. Add `src/games/<entry>/main.js` and import game-specific styles, rendering, logic and sound from the same folder. Keep rules independent of the DOM for testing. The two driving games share the city and renderer under `ride/`.
-2. Add a record in `src/catalog.mjs`. Position controls card order. Give the game a new permanent numeric ID and a unique slug. Insert its ID into the next-game loop by updating the previous game's `nextId`. Keep old IDs and URLs stable. The existing battery URL is `/games/charge-me/`.
+2. Add a record in `src/catalog.mjs`. Position controls card order. Give the game a new permanent numeric ID and a unique slug. Insert its ID into the next-game loop by updating the previous game's `nextId`. Keep old IDs and URLs stable. Never reuse retired ID 4. The existing battery URL is `/games/charge-me/`.
 3. Provide `public/<id>.webp` and a test in `tests/`. Keep the card to a title, thumbnail and small player count. The description is searchable. Counts are simulated and disclosed as such. Set the base and interval in seconds on the catalog record.
 4. For a new fullscreen canvas game, choose `arcade` and mount inside the stage viewport. The shell handles fullscreen, back, next, favorites, and local play history. Support touch and mouse directly in the game. Start audio after input, pause on visibility changes and clean up resources on page exit.
 5. Run `npm run check`. Verify a direct link, opening from the lobby, returning, replay and touch controls before merging. Static routes, navigation and the sitemap are generated from the catalog.
 
 ## Hosting
 
-- `main` contains the source and a generated `site/` directory. The root `.htaccess` serves only the static site on Hostinger PHP/HTML hosting. Use the existing Git connection at the repository root.
+- `main` contains the source and a generated `site/` directory. The root `.htaccess` serves the built site on Hostinger PHP/HTML hosting. Use the existing Git connection at the repository root.
 - Pull requests run all checks. For a source push to main, GitHub Actions also updates `site/` and the standalone `hostinger` branch with the same release. Generated-only pushes do not retrigger the build.
 - `version.txt` identifies the tested source commit. The live check requests that revision, the game catalog, each game page and shared assets from the production domain.
 - To roll back, revert the source change on main and allow the checks to publish again. Leave generated files under `site/` untouched.
-- No production Node process, API, database or hosting credentials are required by the site. Game saves, preferences, favorites and recent games are local to the browser and origin. A different domain starts with fresh local storage.
+- No production Node process or database is needed. Feedback requires PHP on the host. Game saves, preferences, favorites and recent games are local to the browser and origin. A different domain starts with fresh local storage.
 - Fonts are bundled with their license in `public/LICENSE`.
+
+## Player feedback
+
+Players can choose Feedback in the lobby, the footer or the game bar. The form posts to the same site's `/feedback.php`. The site asks for no email or login. Treat all submissions as untrusted and potentially private. No external service or outgoing mail is used.
+
+Open [the private inbox](https://themygames.com/feedback-inbox.php) and use Hostinger File Manager to open the domain folder one level above `public_html`. On first use the server creates `themygames-private/inbox-key.txt` there. Copy the key into the password field, keep it private and sign out when finished. The inbox supports filters and four statuses. A session lasts eight hours. To rotate the key, remove just that key file in the private folder and reopen the inbox to generate another. Existing tickets remain, and the previous sessions stop working.
+
+Keep the private folder outside the document root and outside Git. Never put the key in JavaScript or the repository. Ensure the PHP process can create and write the folder. Back it up separately from releases. For permanent removal of a spam ticket or a privacy request, remove only the corresponding TM-… JSON file through File Manager. Rate counters use temporary keyed digests and are pruned on new attempts. New submissions are limited to five per network address per ten minutes, 300 globally per ten minutes and 10,000 total stored tickets. When at capacity, archive old tickets privately before removing them from the working folder.
+
+The PHP tests start an isolated local server with test data and credentials in a temporary folder. The normal Astro preview serves static assets only. The production endpoints accept browser POSTs from the production origins only. If the store is unavailable, no success receipt is issued.

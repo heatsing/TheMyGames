@@ -1,5 +1,6 @@
 # Hostinger PHP/HTML may deploy main at public_html. Only serve the built tree.
 RewriteEngine On
+RewriteRule ^games/the-interview(?:/index\.html|/)?$ / [R=301,L]
 RewriteRule ^\.well-known(?:/|$) - [L]
 RewriteRule ^site(?:/|$) - [L]
 RewriteRule ^$ site/index.html [L]

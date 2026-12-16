@@ -1,8 +1,9 @@
 const $=s=>document.querySelector(s),cards=[...document.querySelectorAll('article')],cats=[...document.querySelectorAll('[data-c]')],search=$('input'),sort=$('select')
 const order = new Map(cards.map((el,index)=>[Number(el.dataset.id),index]))
-let view='',cat='All',likes=read('likes'),visible=[]
+const activeIds=key=>Array.from(read(key)||[]).filter(id=>order.has(id))
+let view='',cat='All',likes=activeIds('likes'),visible=[]
 function show(){
- const recent=read('recent'),counts=read('counts')
+ const recent=activeIds('recent'),counts=read('counts')
  $('#heading').textContent=view==='fav'?'Favorites':view?'Recently Played':'All Games'
  for(let v of ['recent','fav'])$('#'+v).setAttribute('aria-pressed',view===v)
  cats.forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cat))
@@ -26,7 +27,7 @@ $('#empty button').onclick=()=>reset('')
 cats.forEach(b=>b.onclick=()=>{cat=b.dataset.c;show()})
 search.oninput=sort.onchange=show
 $('#surprise').onclick=()=>visible[Math.floor(Math.random()*visible.length)].querySelector('a').click()
-onpageshow=()=>{likes=read('likes');show()}
+onpageshow=()=>{likes=activeIds('likes');show()}
 show()
 
 ;(()=>{

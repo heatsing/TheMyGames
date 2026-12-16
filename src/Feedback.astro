@@ -1,0 +1,108 @@
+---
+import { games } from './catalog.mjs'
+const currentGame = games.find(game => game.url === Astro.url.pathname)?.slug ?? 'site'
+---
+<dialog id="feedback-dialog" aria-labelledby="feedback-heading">
+  <div class="feedback-heading">
+    <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M4 4h24v3h2v14h-3v3H15l-7 6v-6H4v-3H2V7h2Z" fill="#ff91ae" stroke="#211e35" stroke-linejoin="round" stroke-width="2.25"/>
+      <path d="M9 11h3v4H9zm11 0h3v4h-3zm-7 6h6v2h-6z" fill="#211e35"/>
+    </svg>
+    <h2 id="feedback-heading" tabindex="-1">Share feedback</h2>
+    <button type="button" class="feedback-close" data-dismiss aria-label="Close feedback">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M4 4l12 12M16 4 4 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"/>
+      </svg>
+    </button>
+  </div>
+  <form id="feedback-form" action="/feedback.php" method="post" novalidate>
+    <fieldset>
+      <div class="feedback-choices">
+        <div>
+          <label for="feedback-category">Feedback type</label>
+          <select id="feedback-category" name="category">
+            <option value="bug">Report a bug</option>
+            <option value="improvement">Suggest a change</option>
+            <option value="idea">New game idea</option>
+            <option value="other">Something else</option>
+          </select>
+        </div>
+        <div>
+          <label for="feedback-game">Game or website</label>
+          <select id="feedback-game" name="game">
+            <option value="site" selected={currentGame === 'site'}>The website</option>
+            {games.map(game => <option value={game.slug} selected={game.slug === currentGame}>{game.name}</option>)}
+          </select>
+        </div>
+      </div>
+      <div class="feedback-meta">
+        <label for="feedback-message">Message</label>
+        <span id="feedback-count" aria-hidden="true">0 / 1,500</span>
+      </div>
+      <textarea id="feedback-message" name="message" rows="5" required
+        aria-describedby="feedback-note feedback-error" maxlength="3000"
+        placeholder="What were you doing when it happened? What went wrong?"></textarea>
+      <p id="feedback-note">Please leave out names, emails and other private details.</p>
+      <div class="feedback-trap" aria-hidden="true">
+        <label for="feedback-website">Leave blank</label>
+        <input id="feedback-website" name="website" tabindex="-1" autocomplete="off" />
+      </div>
+      <p id="feedback-error" role="alert"></p>
+      <button type="submit" class="primary">Send feedback</button>
+    </fieldset>
+  </form>
+  <div id="feedback-success" hidden>
+    <p role="status">Thanks! We received your feedback.</p>
+    <p>Reference <b id="feedback-reference"></b></p>
+    <button type="button" class="primary" data-dismiss>Done</button>
+  </div>
+</dialog>
+<script is:inline src="/feedback.js" defer></script>
+<style>
+  :global(body:has(#feedback-dialog[open])){overflow:hidden}
+  #feedback-dialog{
+    width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);
+    margin:auto;padding:clamp(16px,4vw,26px);overflow:auto;overscroll-behavior:contain;
+    color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:22px;box-shadow:0 6px var(--ink),0 22px 55px #211e3533;
+    text-align:left;font:700 16px/1.4 N,system-ui,sans-serif;
+  }
+  #feedback-dialog::backdrop{background:#17142aba}
+  #feedback-dialog [hidden]{display:none!important}
+  #feedback-dialog .feedback-heading,.feedback-meta{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .feedback-heading{margin-bottom:20px}
+  #feedback-heading{margin:0 auto 0 0;font-size:clamp(20px,5vw,26px);line-height:1.12;outline:0}
+  .feedback-close{flex:none;width:40px;height:40px;padding:0;background:#f5f3fc}
+  .feedback-close:hover{background:#eae4ff}
+  fieldset{min-width:0;border:0;margin:0;padding:0}
+  .feedback-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px}
+  #feedback-dialog label{display:block;order:0;color:inherit;background:none;border:0;box-shadow:none;padding:0;height:auto;font-weight:900;font-size:15px}
+  #feedback-dialog :is(select,textarea){
+    display:block;width:100%;min-width:0;margin:6px 0 0;border:1.5px solid #c6bfd9;
+    border-radius:12px;font:inherit;font-size:16px;padding:10px 12px;color:inherit;background-color:#fbfaff
+  }
+  #feedback-dialog select{padding-right:32px;background-position:right 12px center}
+  #feedback-dialog textarea{resize:vertical;min-height:102px;max-height:40vh;user-select:text;-webkit-user-select:text}
+  #feedback-dialog textarea::placeholder{color:#726985;opacity:1}
+  #feedback-dialog textarea[aria-invalid="true"]{border-color:#ae2449}
+  #feedback-dialog :is(button,select,textarea):focus-visible{outline:3px solid #ac99ff;outline-offset:2px}
+  .feedback-trap{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%);pointer-events:none}
+  #feedback-note,#feedback-count,#feedback-success p+p{margin:7px 0 0;font-size:13px;color:#635b77}
+  #feedback-count{margin:0;font-variant-numeric:tabular-nums}
+  #feedback-error{color:#a32048;margin:12px 0 0;font-size:14px}
+  #feedback-error:empty{margin:0}
+  #feedback-dialog .primary{width:100%;margin:18px 0 3px;font-size:16px;min-height:46px}
+  #feedback-dialog .primary:disabled{cursor:wait;opacity:.7}
+  #feedback-success p{margin:0}
+  #feedback-reference{color:var(--ink);user-select:all;overflow-wrap:anywhere}
+  @media(max-width:455px){
+    .feedback-choices{grid-template-columns:minmax(0,1fr);gap:11px;margin-bottom:11px}
+    .feedback-heading{margin-bottom:13px}
+    #feedback-dialog textarea{height:132px}
+  }
+  @media(max-height:490px){
+    #feedback-dialog{padding:12px 18px}
+    .feedback-heading,.feedback-choices{margin-bottom:9px}
+    #feedback-dialog textarea{height:84px;min-height:68px}
+    #feedback-dialog .primary{margin-top:10px}
+  }
+</style>
