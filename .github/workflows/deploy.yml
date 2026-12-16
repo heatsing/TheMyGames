@@ -23,6 +23,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Identify the exact source revision on the web host
+        run: printf '%s\n' "$GITHUB_SHA" > dist/version.txt
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -79,3 +81,37 @@ jobs:
           fi
           commit=$(git commit-tree "$tree" "${parent[@]}" -m "Deploy $GITHUB_SHA")
           git push origin "$commit:refs/heads/hostinger"
+
+  verify:
+    name: Verify live Hostinger release
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: themygames-live-check
+      cancel-in-progress: true
+    steps:
+      - name: Check the deployed revision and playable routes on themygames.com
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://themygames.com
+          get() {
+            curl -fsSL --proto '=https' --max-time 10 --connect-timeout 5 \
+              --retry 0 -H 'Cache-Control: no-cache' -o "$2" \
+              -w '%{http_code} %{url_effective}\n' "$base$1?build=$GITHUB_SHA"
+          }
+          for attempt in {1..12}; do
+            if get /version.txt revision && grep -Fxq "$GITHUB_SHA" revision; then
+              if get / index.html && grep -q 'TheMyGames' index.html && \
+                 get /games/smoke-break/ smoke.html && grep -q 'data-entry="smoke"' smoke.html; then
+                echo "Live release matches $GITHUB_SHA"
+                exit 0
+              fi
+            fi
+            if [ "$attempt" -lt 12 ]; then sleep 10; fi
+          done
+          echo "::error::The hostinger branch is ready but the domain did not return the matching release. Check the Hostinger deployment log, branch and web root."
+          exit 1
