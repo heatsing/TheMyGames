@@ -1,15 +1,55 @@
+// The first three slots correspond to the original local best scores.
 export const dishes = [
-  { name: 'Golden fried rice', prep: 'scallions', cuts: 4, oil: 15, sauce: 'Light soy', dose: 12, turns: 4, heat: .42, width: .34, drift: 64 },
-  { name: 'Chili garlic prawns', prep: 'peppers', cuts: 5, oil: 12, sauce: 'Chili oil', dose: 8, turns: 5, heat: .48, width: .28, drift: 140 },
-  { name: 'Sesame lo mein', prep: 'carrots', cuts: 6, oil: 10, sauce: 'Dark soy', dose: 16, turns: 6, heat: .56, width: .24, drift: 222 }
+  {
+    name: 'Golden fried rice', summary: 'Egg, peas & scallions', difficulty: 'Easy',
+    prep: 'scallions', cuts: 4, oil: 15, sauce: 'Light soy', sauceLabel: 'SOY', dose: 12,
+    turns: 4, heat: .42, width: .34, drift: 64, tolerance: 3,
+    pieces: 146, kinds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 7, 8],
+    finish: 'The grains are golden and separate, with soft curds of egg.'
+  },
+  {
+    name: 'Chili garlic prawns', summary: 'Garlic, peppers & chili oil', difficulty: 'Medium',
+    prep: 'peppers', cuts: 5, oil: 12, sauce: 'Chili oil', sauceLabel: 'CHILI', dose: 8,
+    turns: 5, heat: .48, width: .30, drift: 134, tolerance: 2.5,
+    pieces: 80, kinds: [9, 18, 7, 9, 6, 7, 9, 10, 7, 10, 18, 9],
+    finish: 'The plump prawns glisten with chili oil and toasted garlic.'
+  },
+  {
+    name: 'Sesame lo mein', summary: 'Noodles, carrot & sesame oil', difficulty: 'Hard',
+    prep: 'carrots', cuts: 6, oil: 10, sauce: 'Dark soy', sauceLabel: 'SOY', dose: 16,
+    turns: 6, heat: .51, width: .27, drift: 222, tolerance: 2.2,
+    pieces: 103, kinds: [11, 11, 6, 11, 11, 7, 11, 10, 11, 11, 7, 11],
+    finish: 'The noodles are springy, with a thin, glossy coat of soy.'
+  },
+  {
+    name: 'Tomato & egg', summary: 'Juicy tomatoes & soft eggs', difficulty: 'Easy',
+    prep: 'tomatoes', cuts: 4, oil: 14, sauce: 'Ketchup', sauceLabel: 'KETCHUP', dose: 10,
+    turns: 4, heat: .38, width: .36, drift: 82, tolerance: 3,
+    pieces: 78, kinds: [12, 8, 8, 7, 12, 8, 12, 8, 7, 12, 8, 8],
+    finish: 'Tender folds of egg soak up the sweet tomato juices.'
+  },
+  {
+    name: 'Beef & broccoli', summary: 'Beef, broccoli & oyster sauce', difficulty: 'Medium',
+    prep: 'broccoli', cuts: 5, oil: 13, sauce: 'Oyster sauce', sauceLabel: 'OYSTER', dose: 14,
+    turns: 5, heat: .46, width: .30, drift: 152, tolerance: 2.5,
+    pieces: 70, kinds: [14, 13, 14, 13, 18, 13, 14, 13, 18, 13, 14, 13],
+    finish: 'The beef has a caramelized crust and the broccoli still snaps.'
+  },
+  {
+    name: 'Kung pao chicken', summary: 'Chicken, peanuts & dried chilies', difficulty: 'Hard',
+    prep: 'scallions', cuts: 6, oil: 11, sauce: 'Kung pao sauce', sauceLabel: 'SAUCE', dose: 18,
+    turns: 6, heat: .53, width: .26, drift: 195, tolerance: 2.2,
+    pieces: 95, kinds: [15, 16, 17, 7, 15, 15, 16, 15, 7, 18, 15, 17],
+    finish: 'The tangy glaze clings to the chicken and the peanuts stay crisp.'
+  }
 ]
 const {min, max, abs, round, sin, cos} = Math
 export const clamp = (x, a, b) => min(b, max(a, x))
-const groups = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 7, 8],
-  [9, 5, 7, 9, 6, 7, 9, 10, 7, 10, 6, 9],
-  [11, 11, 6, 11, 11, 7, 11, 10, 11, 11, 7, 11]
-]
+const flames = {
+  low:    {rate: .70, sear: .58},
+  medium: {rate: 1,   sear: 1},
+  high:   {rate: 1.3, sear: 1.5}
+}
 
 export class Kitchen {
   constructor(level = 0, random = Math.random) {
@@ -24,6 +64,8 @@ export class Kitchen {
     this.dose = this.oil = this.sauce = this.slide = 0
     this.pouring = false
     this.food = []
+    this.flame = 'medium'
+    this.energy = this.sear = 0
     this.notice = ''
     this.until = 0
     this.event = () => {}
@@ -51,9 +93,59 @@ export class Kitchen {
     this.event('chop')
     if (this.cuts.length === this.guides.length) this.advance('sliced')
   }
+  setFlame(value) {
+    if (!Object.hasOwn(flames, value)) return false
+    this.flame = value
+    return true
+  }
+  // Heat already absorbed stays in the food while the pan cools on each toss.
+  get doneness() {
+    return max(this.turn / this.dish.turns, min(.98, this.energy / (.65 * this.dish.turns)))
+  }
+  get finishProfile() {
+    const d = this.dish
+    const browning = min(1, this.sear / (1.3 * d.turns) + this.burns * .06)
+    const char = min(1, this.burns / 3 + max(0, browning - .8) * .5)
+    const oil = min(1, (this.stage === 'oil' ? this.dose : this.oil) / (2 * d.oil))
+    const glaze = min(1, (this.stage === 'sauce' ? this.dose : this.sauce) / (2 * d.dose))
+    const portion = this.kept
+    let title = 'Just right', note = d.finish
+    if (this.burns >= 3) {
+      title = 'Burnt'
+      note = 'Blackened edges and a bitter aftertaste overpower the dish.'
+    } else if (portion < .68) {
+      title = 'Spilled'
+      note = 'Only a small scattering of food made it back into the wok.'
+    } else if (this.burns) {
+      title = this.burns > 1 ? 'Heavily charred' : 'A little scorched'
+      note = this.burns > 1 ? 'The darkest bits taste bitter and dry.' : 'A few crisp edges have started to blacken.'
+    } else if (glaze > .5 + d.tolerance / (2 * d.dose)) {
+      title = 'Heavy on sauce'
+      note = d.sauce + ' pools around the edges of the plate.'
+    } else if (glaze < .5 - d.tolerance / (2 * d.dose)) {
+      title = 'Light on sauce'
+      note = 'A thin coat of sauce leaves some bites almost bare.'
+    } else if (oil > .5 + d.tolerance / (2 * d.oil)) {
+      title = 'A little oily'
+      note = 'A glossy film of oil collects beneath the food.'
+    } else if (oil < .5 - d.tolerance / (2 * d.oil)) {
+      title = 'Dry finish'
+      note = 'The edges are dry and a few pieces stuck to the wok.'
+    } else if (portion < .90) {
+      title = 'Small serving'
+      note = 'The food is evenly glazed, but some of it missed the wok.'
+    } else if (browning > .73) {
+      title = 'Deeply seared'
+      note = 'Deep brown edges give each bite a smoky, toasted flavor.'
+    } else if (browning < .35) {
+      title = 'Gently cooked'
+      note = 'A gentle heat left the surface soft and lightly colored.'
+    }
+    return {browning, char, glaze, oil, portion, title, note}
+  }
   get pouringStage() { return this.stage === 'oil' || this.stage === 'sauce' }
   get goal() { return this.stage === 'oil' ? this.dish.oil : this.dish.dose }
-  get tolerance() { return 3 - this.level * .5 }
+  get tolerance() { return this.dish.tolerance }
   get zone() {
     if (this.pouringStage) return [(this.goal - this.tolerance) / 24, (this.goal + this.tolerance) / 24]
     return [.65 - this.dish.width / 2, .65 + this.dish.width / 2]
@@ -65,8 +157,8 @@ export class Kitchen {
     return this.heat >= a && this.heat <= b
   }
   loadFood() {
-    const kinds = groups[this.level]
-    this.food = Array.from({length:[146, 80, 103][this.level]}, (_, i) => {
+    const {kinds, pieces} = this.dish
+    this.food = Array.from({length:pieces}, (_, i) => {
       const a = this.random() * 6.28, r = Math.sqrt(this.random()) * 168
       return { kind:kinds[i % kinds.length], phase:this.random() * 6.28,
         x:r * cos(a), z:r * sin(a), h:5 + this.random() * 21,
@@ -158,7 +250,13 @@ export class Kitchen {
     this.pan += (this.target - this.pan) * min(1, dt * 17)
     if (!this.air) {
       this.lift = 0
-      if (this.age > .65) this.heat += dt * this.dish.heat
+      if (this.age > .65) {
+        const flame = flames[this.flame]
+        const heat = min(1 - this.heat, dt * this.dish.heat * flame.rate)
+        this.heat += heat
+        this.energy += heat
+        this.sear += heat * flame.sear
+      }
       if (this.heat >= 1) {
         this.heat = 0
         this.burns++

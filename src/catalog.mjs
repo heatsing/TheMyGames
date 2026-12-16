@@ -4,8 +4,8 @@ export const games = [
   {
     i: 3, slug: 'wok-star', entry: 'wok', mode: 'arcade', nextId: 2,
     name: "Wok Star", cat: 'Simulation',
-    desc: "Chop, season and toss three dishes.",
-    help: "Slice vegetables, measure oil and control the heat as you toss fried rice, prawns and noodles.",
+    desc: "Stir fry six dishes · Cooking simulator · Fried rice, prawns, lo mein, tomato and egg, beef, kung pao chicken.",
+    help: "Choose one of six dishes, chop the ingredients and control the flame. Toss, season and plate your stir-fry to see how it turned out.",
     base: 7162, interval: 53
   },
   {

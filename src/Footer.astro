@@ -1,0 +1,172 @@
+<footer class="lobby-footer">
+  <div class="wrap">
+    <!-- A miniature street from the driving games. Keep both vehicles in the
+         middle of the frame so the same scene fits narrow phones. -->
+    <svg class="street" viewBox="0 0 600 36" preserveAspectRatio="xMidYMax slice"
+      shape-rendering="crispEdges" aria-hidden="true">
+      <defs>
+        <g id="skyline">
+          <path fill="#d9d2fa" d="M0 36V25h8V14h5v-3h4v3h5v8h9V8h2V6h4V2h1v4h5v2h2v15h4V13h10v5h5v10h9v8z"/>
+          <path fill="#f7f6ff" d="M11 17h2v3h-2zm5 0h2v3h-2zm18-6h8v2h-8zm0 5h8v2h-8zm0 5h8v2h-8zm18-5h2v3h-2z"/>
+          <path fill="#b7a9f0" d="M0 36v-7h5v-5h12v7h4V18h9v7h5v11zm37 0v-7h5v-9h14v9h8v7z"/>
+          <path fill="#fff2bc" d="M23 21h2v2h-2zm0 5h2v2h-2zm5 0h2v2h-2zm18-3h2v2h-2zm4 0h2v2h-2z"/>
+        </g>
+        <g id="tree" fill="var(--ink)">
+          <path d="M6 0h6v2h3v3h2v4h2v7h-2v3h-4v1H6v-1H2v-3H0V9h2V5h2V2h2zM8 20h3v6H8z"/>
+          <path fill="#80dcc0" d="M7 2h4v2h2v3h2v4h2v4h-2v2h-4v-5H8v5H4v-2H2v-4h2V7h2V4h1z"/>
+          <path fill="#daffae" d="M6 6h2v4H6zm-2 5h2v2H4z"/>
+        </g>
+        <g id="star" fill="#997cec"><path d="M3 0h2v3h3v2H5v3H3V5H0V3h3z"/></g>
+        <g id="wheel" fill="var(--ink)">
+          <path d="M2 0h5v2h2v5H7v2H2V7H0V2h2z"/><path fill="#efedff" d="M3 3h3v3H3z"/>
+        </g>
+      </defs>
+      <use href="#skyline" x="0" y="4"/><use href="#skyline" x="69" y="14"/>
+      <use href="#skyline" x="164" y="1"/><use href="#skyline" x="222" y="10"/>
+      <use href="#skyline" x="313" y="13"/><use href="#skyline" x="374" y="2"/>
+      <use href="#skyline" x="447" y="16"/><use href="#skyline" x="521" y="5"/>
+      <use href="#tree" x="53" y="10"/><use href="#tree" x="76" y="17"/>
+      <use href="#tree" x="187" y="14"/><use href="#tree" x="223" y="10"/>
+      <use href="#tree" x="362" y="14"/><use href="#tree" x="383" y="10"/>
+      <use href="#tree" x="484" y="12"/><use href="#tree" x="509" y="17"/>
+      <use href="#star" x="134" y="11"/><use href="#star" x="289" y="13"/>
+      <use href="#star" x="306" y="3"/><use href="#star" x="535" y="6"/>
+      <g transform="translate(251 6)" fill="var(--ink)">
+        <path d="M11 1h9v2h2v4h1v4h-4v3h-3v4h5v3H6v-6h5v-3H9V9H8V4h3zM0 11h11v10H0z"/>
+        <path fill="#ff7699" d="M11 4h2V3h5v2h2v1H10V5h1zM2 13h7v6H2zM13 13h3v6h-4v-4h1z"/>
+        <path fill="#ffcca2" d="M13 8h7v2h-2v1h-5z"/>
+        <path d="M18 13h7v6h2v3h2v5H2v-5h3v-2h17v-5h-4z"/>
+        <path fill="#ff688a" d="M7 22h15v3H7zM23 16h1v4h2v2h-3z"/>
+        <path fill="#ffffce" d="M4 14h3v2H4z"/>
+        <use href="#wheel" x="3" y="21"/><use href="#wheel" x="21" y="21"/>
+      </g>
+      <g transform="translate(317 11)" fill="var(--ink)">
+        <path d="M0 13h3v-3h4V7h2V4h6V1h9v3h5v3h3v3h2v2h5v2h3v8H0z"/>
+        <path fill="#ffcd51" d="M2 15h3v-3h4V9h2V6h17v3h2v3h2v2h6v2h2v4H2z"/>
+        <path d="M10 13V9h2V7h14v2h3v4zm3 2h3v2h-3zm3 2h3v2h-3zm3-2h3v2h-3zm3 2h3v2h-3zm3-2h3v2h-3z"/>
+        <path fill="#b1edff" d="M12 12v-2h2V8h4v4zm9 0V8h4v2h2v2z"/>
+        <path fill="#ff6086" d="M2 15h3v3H2z"/><path fill="#fff6d3" d="M36 16h4v2h-4zM17 3h5v1h-5z"/>
+        <use href="#wheel" x="5" y="16"/><use href="#wheel" x="29" y="16"/>
+      </g>
+    </svg>
+    <div class="identity">
+      <a href="/" aria-label="TheMyGames home">
+        <svg viewBox="0 0 44 36" width="37" fill="#ff7595" aria-hidden="true">
+          <path d="M10 6H34V9H38V15H41V30H38V33H32L25 26H19L12 33H6V30H3V15H6V9H10Z"/>
+          <path stroke="var(--ink)" stroke-width="4" d="M9 17H19M14 12V22M27 18H31M32 13H36"/>
+        </svg>
+        TheMyGames
+      </a>
+      <small>© {new Date().getUTCFullYear()}</small>
+    </div>
+    <nav aria-label="Help and sharing">
+      <button type="button" aria-haspopup="dialog" aria-controls="play-help">How to play</button>
+      <button type="button" aria-haspopup="dialog" aria-controls="save-help">Game saves</button>
+      <button type="button" id="copy-site">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+          <path d="m9 15 6-6M8 7l2-2a6 6 0 0 1 9 9l-2 2M16 17l-2 2a6 6 0 0 1-9-9l2-2"/>
+        </svg>
+        <span role="status">Copy link</span>
+      </button>
+    </nav>
+    <a class="to-top" href="#top">
+      Back to top
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 14V2M2.5 7.5 8 2l5.5 5.5"/>
+      </svg>
+    </a>
+  </div>
+  <dialog id="play-help" aria-labelledby="play-title">
+    <h2 id="play-title">How to play</h2>
+    <p>Pick a game or choose <b>Surprise Me</b> to play a random game from the list.</p>
+    <p>Follow the prompts in the game. Use the back arrow to return here, or the next icon to try another game.</p>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+  <dialog id="save-help" aria-labelledby="save-title">
+    <h2 id="save-title">Game saves</h2>
+    <p>Tap a heart to add a game to <b>Favorites</b>. Open <b>Recently Played</b> to find games you’ve tried.</p>
+    <p>This browser stores your favorites, play history and any saved progress on this device. Clearing site data removes them.</p>
+    <form method="dialog"><button class="primary">Got it</button></form>
+  </dialog>
+  <dialog id="site-link" aria-labelledby="link-title">
+    <h2 id="link-title">Copy this link</h2>
+    <p><a href={Astro.site}>{Astro.site?.href}</a></p>
+    <form method="dialog"><button class="primary">Done</button></form>
+  </dialog>
+</footer>
+
+<script>
+  const footer = document.querySelector('.lobby-footer')!
+  for (const button of footer.querySelectorAll('button[aria-controls]')) {
+    button.addEventListener('click', () => {
+      const dialog = document.getElementById(button.getAttribute('aria-controls')!) as HTMLDialogElement
+      dialog.showModal()
+    })
+  }
+  const copy = footer.querySelector('#copy-site')!
+  const label = copy.querySelector('span')!
+  const link = footer.querySelector<HTMLDialogElement>('#site-link')!
+  let timer: number
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(link.querySelector('a')!.href)
+      label.textContent = 'Copied!'
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => { label.textContent = 'Copy link' }, 2300)
+    } catch {
+      link.showModal()
+    }
+  })
+</script>
+<style>
+  :global(body:has(.lobby-footer)){display:flex;flex-flow:column;min-height:100vh;min-height:100svh}
+  :global(body:has(.lobby-footer) > main.wrap){margin-block:0;flex:1}
+  .lobby-footer{
+    display:block;height:auto;margin-top:clamp(88px,10vw,126px);
+    color:#fff;background:var(--ink);padding-bottom:env(safe-area-inset-bottom);
+  }
+  .wrap{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:26px}
+  .street{display:block;overflow:hidden;position:absolute;bottom:100%;left:0;width:100%;height:clamp(53px,6vw,69px);pointer-events:none}
+  .identity,.identity a,.to-top{display:flex;align-items:center;gap:10px}
+  .identity a{font-size:23px;letter-spacing:-.04em;font-weight:900}
+  .identity small{color:#c7c1e1;font-size:13px;font-weight:700;white-space:nowrap}
+  nav{gap:clamp(4px,1.6vw,25px)}
+  nav button,.to-top{
+    font-size:15px;gap:7px;line-height:1.3;min-height:44px;padding:8px;font-weight:900;border-radius:10px;
+  }
+  nav button{color:#e4dff9}
+  nav button:hover{background:#393252;color:white}
+  nav button svg{color:#c4b5ff}
+  #copy-site{min-width:109px}
+  .to-top{background:#dcd3ff;box-shadow:0 3px #9b83ec;color:var(--ink);padding-inline:15px;justify-content:center}
+  .to-top:hover{background:white}
+  .to-top:active{transform:translateY(2px);box-shadow:0 1px #9b83ec}
+  :is(nav button, a):focus-visible{outline:3px solid #ffca5b;outline-offset:3px}
+  dialog{color:var(--ink);width:min(90vw,398px);padding:26px;border:2px solid;border-radius:20px;box-shadow:0 5px var(--ink)}
+  dialog::backdrop{background:#211e35a6}
+  dialog h2{margin:0;font-size:26px}
+  dialog p{line-height:1.5;color:#554f6d}
+  dialog a{color:var(--purple);text-decoration:underline;overflow-wrap:anywhere;user-select:all}
+  dialog button{width:100%}
+  @media(max-width:830px){
+    .wrap{flex-wrap:wrap;gap:11px;padding-block:18px}
+    nav{order:1;flex-basis:100%;justify-content:space-between;border-top:1px solid #ffffff30;padding-top:8px}
+    .identity a{font-size:21px;gap:7px}
+    .identity small{font-size:12px}
+    nav button,.to-top{font-size:14px}
+  }
+  @media(max-width:460px){
+    .identity{gap:0;display:grid}
+    .identity a{font-size:19px}
+    .identity svg{width:28px}
+    .identity small{padding-left:35px}
+    .to-top{padding:8px 12px}
+    nav button{gap:5px;padding:6px 4px}
+    #copy-site{min-width:93px}
+  }
+  @media(max-width:340px){
+    .identity a{font-size:17px}
+    .to-top,nav button{font-size:13px}
+    #copy-site{min-width:86px}
+  }
+</style>

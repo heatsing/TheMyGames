@@ -1,4 +1,6 @@
 import './wok.css'
+import {effect,startAudio,mix} from './sound.js'
+import {plateResult,thumbnail} from './plate.js'
 import {Kitchen,clamp,dishes} from './game.js'
 import {makeRenderer} from './art.js'
 
@@ -7,10 +9,15 @@ const viewport=$('.stage[data-i="3"] .viewport')
 $('.actions').innerHTML='<button id="wkMenu">Pause</button>'
 viewport.innerHTML=`
 <div class="wk">
-  <canvas aria-label="Wok Star cooking surface. Space to chop, hold to pour, or tap to toss and serve. Move the wok with arrow keys."></canvas>
+  <canvas tabindex="-1" aria-label="Wok Star cooking surface. Space to chop, hold to pour, or tap to toss and serve. Move the wok with arrow keys."></canvas>
   <div class="wkTop">
     <div class="wkOrder"><span id="wkNo"></span><strong id="wkDish"></strong></div>
     <div class="wkTask"><span id="wkTask"></span><strong id="wkCount"></strong></div>
+  </div>
+  <div class="wkBurner" role="group" aria-label="Burner heat" hidden>
+    <button data-fire="low" aria-label="Low heat">Low</button>
+    <button data-fire="medium" aria-label="Medium heat">Med</button>
+    <button data-fire="high" aria-label="High heat">High</button>
   </div>
   <div class="wkToast" role="status"></div>
   <div class="wkBottom">
@@ -36,40 +43,16 @@ const zone=$('.wkRail i'), cursor=$('.wkRail em')
 const names={prep:'Knife work',sliced:'Knife work',oil:'Heat the wok',cook:'Toss',sauce:'Season',finish:'Toss',plate:'Plate up',serving:'Plate up',served:'Served',failed:'Closed'}
 const best=Array.from({length:dishes.length},(_,i)=>Number(read('wokScores')[i])||0)
 let g, last=0, paused=false, drag=null, left=false, right=false
-let audio, sizzle, source, audible=read('wokSound')!=='off'
+const burner=$('.wkBurner')
+const atlas=new Image()
+atlas.src='/wok-menu.webp'
+let screen='', audible=read('wokSound')!=='off'
 function sound(){
-  if(!audible||!window.AudioContext)return
-  if(audio){if(audio.state==='suspended')audio.resume();return}
-  try { audio=new AudioContext() } catch { audible=false; return }
-  const buffer=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
-  const noise=buffer.getChannelData(0)
-  for(let i=0;i<noise.length;i++)noise[i]=(Math.random()*2-1)*(Math.random()<.002?1:.1)
-  source=audio.createBufferSource()
-  source.buffer=buffer;source.loop=true
-  const filter=audio.createBiquadFilter()
-  filter.type='highpass';filter.frequency.value=2300
-  sizzle=audio.createGain();sizzle.gain.value=0
-  source.connect(filter).connect(sizzle).connect(audio.destination)
-  source.start()
-}
-function effect(type){
-  if(!audio||!audible)return
-  const hz={chop:278,toss:137,land:395,burn:98,served:780,failed:103,cook:316,finish:360}[type]
-  if(!hz)return
-  const t=audio.currentTime
-  const osc=audio.createOscillator(), gain=audio.createGain()
-  osc.type=type==='chop'?'triangle':'sine'
-  osc.frequency.setValueAtTime(hz,t)
-  osc.frequency.exponentialRampToValueAtTime(type==='chop'?64:hz*1.34,t+.08)
-  gain.gain.setValueAtTime(.14,t)
-  gain.gain.exponentialRampToValueAtTime(.0001,t+(type==='chop'?.095:.36))
-  osc.connect(gain).connect(audio.destination)
-  osc.start();osc.stop(t+.4)
+  if(audible)startAudio()
+  volume()
 }
 function volume(){
-  if(!sizzle)return
-  const level=paused||!audible||document.hidden?0:g.pouring?.25:g.active?.12+g.heat*.2:0
-  sizzle.gain.setTargetAtTime(level,audio.currentTime,.04)
+  mix(g,!audible||document.hidden||screen==='pause'||screen==='dishes')
 }
 function resetInput(){
   drag=null;left=right=false
@@ -84,75 +67,159 @@ function start(i){
       best[g.level]=Math.max(best[g.level],g.points.total)
       save('wokScores',best)
     }
-    if(event==='served'||event==='failed')openMenu()
+    if(event==='served'||event==='failed')result()
   }
-  $('#wkNo').textContent='ORDER 0'+(g.level+1)
+  $('#wkNo').textContent='RECIPE 0'+(g.level+1)
   $('#wkDish').textContent=g.dish.name
+  setFire('medium',true)
   resume()
 }
 function resume(){
+  screen=''
   paused=false
   last=0
   menu.textContent='Pause'
   shade.hidden=true
+  sheet.innerHTML=''
+  shade.dataset.screen=''
   menu.blur()
+  canvas.focus({preventScroll:true})
   hud()
+  volume()
 }
-function openMenu(){
+function overlay(type,content){
+  screen=type
   paused=true
   resetInput()
+  burner.hidden=true
   volume()
-  const won=g.stage==='served', failed=g.stage==='failed', finished=won||failed
-  menu.textContent=finished?'Menu':'Resume'
-  const p=g.points
-  const headline=won?g.dish.name:failed?g.reason:'Kitchen paused'
-  const stars=p.total>=90?'★★★':p.total>=70?'★★☆':'★☆☆'
-  const feedback=won?`<strong class="wkStars">${stars} · ${p.total}/100</strong>
-    <div class="wkDetails">Cuts ${p.knife}/20 &nbsp; Pour ${p.flavor}/30 &nbsp; Wok ${p.wok}/50</div>`:
-    failed?`<div class="wkDetails">${g.burns>=3?'Flick up when the marker reaches gold.':'Slide under the gold ring as the food falls.'}</div>`:
-    '<div class="wkDetails">Space to chop, pour, toss or serve. Arrow keys to catch.</div>'
-  const next=g.level+1
-  sheet.innerHTML=`<small>WOK STAR &nbsp; / &nbsp; ${won?'ORDER SERVED':failed?'TRY AGAIN':'MENU'}</small>
-    <h2>${headline}</h2>${feedback}
-    <button data-do="primary">${!finished?'Resume':won&&next<dishes.length?'Next · '+dishes[next].name:'Play again'}</button>
-    ${dishes.map((dish,j)=>`<button data-level="${j}">${g.level===j?'↻ ':''}${dish.name}<span>${best[j]?'Best '+best[j]:'0'+(j+1)}</span></button>`).join('')}
-    ${won?'<button data-do="copy">Copy result</button>':''}
-    <button data-do="sound">Sound ${audible?'on':'off'}</button>`
-  sheet.onclick=e=>{
-    const b=e.target.closest('button')
-    if(!b)return
-    if(b.dataset.do==='copy'){
-      const result='Wok Star · '+g.dish.name+' · '+p.total+'/100 · '+location.href
-      if(navigator.clipboard?.writeText)navigator.clipboard.writeText(result).then(()=>{
-        b.textContent='Copied!'
-      },()=>{b.textContent=result})
-      else b.textContent=result
-      return
-    }
-    if(b.dataset.do==='sound'){
-      audible=!audible
-      save('wokSound',audible?'on':'off')
-      b.textContent='Sound '+(audible?'on':'off')
-      sound();effect('land')
-      return
-    }
-    sound()
-    if(b.dataset.level!==undefined)start(+b.dataset.level)
-    else if(!finished)resume()
-    else start(won&&next<dishes.length?next:g.level)
-  }
+  menu.textContent=type==='dishes'?(audible?'Sound on':'Sound off'):type==='result'?'Dishes':'Resume'
+  shade.dataset.screen=type
+  sheet.innerHTML=content
   shade.hidden=false
+  shade.scrollTop=0
   sheet.querySelector('button').focus({preventScroll:true})
 }
-function toggle(){
-  if(!paused)openMenu()
-  else if(!['served','failed'].includes(g.stage))resume()
-  else sheet.querySelector('button').focus()
+function choose(){
+  overlay('dishes',`
+    <h2>Choose a dish</h2>
+    <div class="wkCards">${dishes.map((d,i)=>`
+      <button class="wkCard" data-level="${i}">
+        <span class="wkPlate" aria-hidden="true" style="${thumbnail(i)}"></span>
+        <span class="wkLabel">
+          <strong>${d.name}</strong><span class="wkSub">${d.summary}</span>
+          <span class="wkRank">${d.difficulty}${best[i]?' · Best '+best[i]:''}</span>
+        </span>
+      </button>`).join('')}
+    </div>`)
 }
-function autoPause(){ if(!paused)openMenu() }
-menu.onclick=()=>{toggle();menu.blur()}
+function result(){
+  const won=g.stage==='served', p=g.points, finish=g.finishProfile
+  const stars=p.total>=90?'★★★':p.total>=70?'★★☆':'★☆☆'
+  const detail=won?finish.note:g.burns>=3?'Try a lower flame and toss as the marker reaches gold.':'Slide under the gold ring before the food lands.'
+  overlay('result',`<div class="wkReveal">
+      <div class="wkPhoto">
+        <canvas width="480" height="480" role="img" aria-label="${g.dish.name} · ${finish.title}"></canvas>
+      </div>
+      <div class="wkTicket">
+        <small>${won?finish.title:g.reason}</small>
+        <h2>${g.dish.name}</h2>
+        ${won?`<strong class="wkStars">${stars} · ${p.total}/100</strong>`:''}
+        <div class="wkTaste">${detail}</div>
+        <div class="wkFacts">
+         <div><span>Oil</span><b>${Math.round(g.oil)} ml</b></div>
+         <div><span>${g.dish.sauce}</span><b>${Math.round(g.sauce)} ml</b></div>
+         <div><span>Kept</span><b>${Math.round(100*g.kept)}%</b></div>
+        </div>
+        <button data-do="primary">${won?'Choose another dish':'Try again'}</button>
+        <div class="wkPair">
+          <button data-do="${won?'retry':'list'}">${won?'Cook again':'All dishes'}</button>
+          ${won?'<button data-do="copy">Copy result</button>':''}
+        </div>
+      </div>
+    </div>`)
+  const target=sheet.querySelector('canvas'),meal=g
+  const finishPlate=()=>{
+    if(target.isConnected&&atlas.naturalWidth)plateResult(target,atlas,meal)
+  }
+  if(atlas.naturalWidth)finishPlate()
+  else{
+    // A playable local fallback also covers a slow-loading menu texture.
+    const fallback=document.createElement('canvas')
+    fallback.width=760;fallback.height=685
+    const still=makeRenderer(fallback.getContext('2d'),photo,(w,h)=>{
+      const layer=document.createElement('canvas')
+      layer.width=w;layer.height=h
+      return layer
+    })
+    still(Object.assign(Object.create(Object.getPrototypeOf(meal)),meal,{stage:'served'}),760,685)
+    target.getContext('2d').drawImage(fallback,64,185,632,340,0,0,480,480)
+    if(!atlas.complete)atlas.addEventListener('load',finishPlate,{once:true})
+  }
+}
+function pause(){
+  overlay('pause',`<small>${g.dish.name}</small>
+    <h2>Kitchen paused</h2>
+    <div class="wkDetails">Space to chop, pour or toss. Arrow keys to move the wok. Use 1, 2 or 3 to adjust the flame.</div>
+    <button data-do="primary">Resume</button>
+    <button data-do="retry">Restart dish</button>
+    <button data-do="list">All dishes</button>
+    <button data-do="sound">Sound ${audible?'on':'off'}</button>`)
+}
+function speaker(){
+  audible=!audible
+  save('wokSound',audible?'on':'off')
+  sound()
+  return 'Sound '+(audible?'on':'off')
+}
+sheet.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.dataset.do==='sound'){b.textContent=speaker();return}
+  sound()
+  if(b.dataset.level!==undefined)return start(+b.dataset.level)
+  switch(b.dataset.do){
+    case 'copy':{
+      const text='Wok Star · '+g.dish.name+' · '+g.finishProfile.title+' · '+g.points.total+'/100 · '+location.origin+location.pathname
+      const fallback=()=>{b.textContent=text}
+      if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>{b.textContent='Copied!'},fallback)
+      else fallback()
+      break
+    }
+    case 'retry':start(g.level);break
+    case 'list':choose();break
+    case 'primary':
+      if(screen==='pause')resume()
+      else if(g.stage==='served')choose()
+      else start(g.level)
+  }
+}
+function toggle(){
+  if(!paused)pause()
+  else if(screen==='pause')resume()
+  else if(screen==='result')choose()
+}
+function autoPause(){ if(!paused)pause();else volume() }
+menu.onclick=()=>{
+  if(screen==='dishes')menu.textContent=speaker()
+  else toggle()
+  menu.blur()
+}
 window.addEventListener('blur',autoPause)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause();else volume()})
+function setFire(value,quiet=false){
+  if(!g.setFlame(value))return
+  for(const b of burner.querySelectorAll('button'))b.setAttribute('aria-pressed',String(value===b.dataset.fire))
+  if(!quiet){
+    sound()
+    effect('flame')
+    canvas.focus({preventScroll:true})
+  }
+}
+burner.onclick=e=>{
+  const b=e.target.closest('[data-fire]')
+  if(b&&!paused)setFire(b.dataset.fire)
+}
 
 const elements={}
 function text(id,value){
@@ -175,6 +242,7 @@ function hud(){
   text('Count',count)
   text('Hint',hint)
   $('.wkBottom').hidden=!hint
+  burner.hidden=paused||!(g.active||g.pouringStage)
   meter.hidden=!(g.active||g.pouringStage)
   if(!meter.hidden){
     meter.classList.toggle('wkHeat',g.active&&!g.air)
@@ -202,7 +270,7 @@ canvas.onpointerdown=e=>{
   if(g.stage==='prep'&&(Math.abs(p.x)>343||Math.abs(p.y)>213))return
   canvas.setPointerCapture(e.pointerId)
   drag={...p,origin:p,stage:g.stage,id:e.pointerId,t:performance.now(),pan:g.pan,catching:!!g.air}
-  if(g.pouringStage)g.pour()
+  if(g.pouringStage){g.pour();effect('pour')}
   if(g.air)g.move(p.x)
 }
 function move(e){
@@ -229,17 +297,23 @@ canvas.onpointerup=e=>{
   drag=null
   if(stage!==g.stage)return
   if(stage==='prep')g.cut((x+origin.x)/2)
-  else if(g.pouringStage)g.release()
+  else if(g.pouringStage){g.release();effect('stopPour')}
   else if(g.active&&!catching&&!g.air&&Math.abs(x-origin.x)<55)g.toss()
   else if(stage==='plate'){
     if(y-origin.y>86&&Math.abs(x)<308||Math.abs(y-128)<97&&Math.abs(x)<277)g.serve()
     else {g.slide=0;g.tip('Slide down to serve')}
   }
 }
-canvas.onpointercancel=resetInput
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(drag?.id===e.pointerId)resetInput()
+}
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!e.repeat){toggle();return}
   if(paused||e.target.closest('button,a')||e.altKey||e.ctrlKey||e.metaKey)return
+  if(['1','2','3'].includes(e.key)&&!burner.hidden&&!e.repeat){
+    setFire(['low','medium','high'][+e.key-1])
+    return
+  }
   if(!['ArrowLeft','ArrowRight','Space','ArrowUp','ArrowDown'].includes(e.code))return
   e.preventDefault()
   if(e.repeat)return
@@ -277,7 +351,8 @@ function tick(t){
   }
   requestAnimationFrame(tick)
 }
-start(0)
+g=new Kitchen()
+choose()
 new ResizeObserver(resize).observe(viewport)
 resize()
 requestAnimationFrame(tick)
