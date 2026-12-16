@@ -1,0 +1,81 @@
+name: Build and deploy TheMyGames
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: static-site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: themygames-hostinger
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: repository
+      - uses: actions/download-artifact@v4
+        with:
+          name: static-site
+          path: site
+      - name: Publish the verified static files to the hosting branch
+        working-directory: repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s ../site/index.html
+          test -s ../site/sitemap.xml
+          test -s ../site/robots.txt
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Newer main commit exists. Skipping this build."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          parent=()
+          if git ls-remote --exit-code origin refs/heads/hostinger > /dev/null; then
+            git fetch --no-tags --depth=1 origin refs/heads/hostinger
+            parent=(-p "$(git rev-parse FETCH_HEAD)")
+          fi
+          export GIT_INDEX_FILE="$RUNNER_TEMP/site-index"
+          git read-tree --empty
+          git --work-tree="$GITHUB_WORKSPACE/site" add -f -A -- .
+          tree=$(git write-tree)
+          if [[ "${#parent[@]}" -gt 0 && "$tree" == "$(git rev-parse 'FETCH_HEAD^{tree}')" ]]; then
+            echo "No site changes"
+            exit 0
+          fi
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Deploy $GITHUB_SHA")
+          git push origin "$commit:refs/heads/hostinger"

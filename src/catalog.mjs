@@ -1,0 +1,70 @@
+// Display order is independent of stable save IDs and the "Next game" loop.
+// Each entry is a folder in src/games/ with a main.js. The thumbnail is /{i}.webp.
+export const games = [
+  {
+    i: 3, slug: 'wok-star', entry: 'wok', mode: 'arcade', nextId: 2,
+    name: "Wok Star", cat: 'Simulation',
+    desc: "Chop, season and toss three dishes.",
+    help: "Slice vegetables, measure oil and control the heat as you toss fried rice, prawns and noodles.",
+    base: 7162, interval: 53
+  },
+  {
+    i: 4, slug: 'the-interview', entry: 'interview', mode: 'arcade', nextId: 5,
+    name: "The Interview", cat: 'Simulation',
+    desc: "Three openings. Can you land an offer?",
+    help: "Pick a job, answer follow-up questions, sort a busy inbox and negotiate your pay in a six-round interview.",
+    base: 2673, interval: 131
+  },
+  {
+    i: 2, slug: 'rock-paper-scissors', entry: 'hands', mode: 'arcade', nextId: 4,
+    name: "Rock Paper Scissors", cat: 'Quick Play',
+    desc: "Read three rivals. Break their patterns.",
+    help: "Play three opponents who follow different patterns. Choose your throw and win three rounds first.",
+    base: 4536, interval: 79
+  },
+  {
+    i: 0, slug: 'toast-rescue', entry: 'toast', mode: 'arcade', nextId: 7,
+    name: "Toast Rescue", cat: 'Quick Play',
+    desc: "Slide, catch and dodge the burnt slices.",
+    help: "Slide the plate under falling toast across four breakfast shifts. Catch buttered slices and avoid burnt ones.",
+    base: 3248, interval: 107
+  },
+  {
+    i: 7, slug: 'smoke-break', entry: 'smoke', mode: 'arcade', nextId: 8,
+    name: "Smoke Break", cat: 'Simulation',
+    desc: "Hold to draw, release to exhale and tap to flick the ash.",
+    help: "Hold the cigarette to draw, release to exhale and tap to flick off ash. Swipe through the smoke or drag down to put it out.",
+    base: 3917, interval: 97
+  },
+  {
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 3,
+    name: "City Driver", cat: 'Simulation',
+    desc: "Drive across town and earn five stars.",
+    help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road.",
+    base: 5814, interval: 67
+  },
+  {
+    i: 1, slug: 'dinner-dash', entry: 'ride', mode: 'drive', nextId: 6,
+    name: "Dinner Dash", cat: 'Simulation',
+    desc: "Pick a job and ride your own route across town.",
+    help: "Drive a scooter around 25 city blocks, collect meals and deliver to apartment doors.",
+    base: 12864, interval: 29
+  },
+  {
+    i: 5, slug: 'charge-me', entry: 'battery', mode: 'battery', nextId: 0,
+    name: "1% Battery", cat: 'Puzzle',
+    desc: "One percent left. Eight charging challenges.",
+    help: "Save your phone before it dies. Drag the cable through eight charging challenges.",
+    base: 18642, interval: 23
+  },
+  {
+    i: 8, slug: 'pocket-aquarium', entry: 'tank', mode: 'tank', nextId: 1,
+    name: "Pocket Aquarium", cat: 'Simulation',
+    desc: "Tend a living freshwater aquarium.",
+    help: "Scatter flakes, clean the glass and watch your fish grow.",
+    base: 9628, interval: 41
+  },
+].map(game => ({...game, url: '/games/' + game.slug + '/'}))
+
+export const byId = new Map(games.map(game => [game.i, game]))
+export const categories = ['All', ...new Set(['Simulation', 'Puzzle', 'Quick Play', ...games.map(g => g.cat)])]

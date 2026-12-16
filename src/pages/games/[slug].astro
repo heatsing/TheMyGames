@@ -1,0 +1,27 @@
+---
+import Layout from '../../Layout.astro'
+import {games, byId} from '../../catalog.mjs'
+export function getStaticPaths(){return games.map(game=>({params:{slug:game.slug},props:game}))}
+const {name,help,i,entry,mode,nextId}=Astro.props
+---
+<Layout title={name+' | TheMyGames'} desc={help}><a slot="nav" href="/">All Games</a>
+<section class="stage" data-i={i} data-entry={entry} data-mode={mode}><div class="gamebar">
+<a id="lobby" href="/" aria-label="All games" title="All games"><svg viewBox="0 0 24 24"><path d="M19 12H4m7-7-7 7 7 7"/></svg></a>
+<h1>{name}</h1>
+<a id="next" href={byId.get(nextId).url} title="Next game" aria-label="Next game"><svg viewBox="0 0 24 24"><path d="m6 5 10 7-10 7Z M19 5v14"/></svg></a>
+<button id="expand" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+</div><p>{help}</p><div id="status" role="status"></div><div class="viewport"><div id="play"><img src={'/'+i+'.webp'} style="width:min(100%,400px);border-radius:15px;" alt=""/></div></div><div class="actions"><span role="status">Loading…</span></div></section>
+<script is:inline src="/player.js"></script>
+<Fragment slot="scripts"><script>
+const loaders = import.meta.glob('../../games/*/main.js')
+const stage = document.querySelector<HTMLElement>('.stage')!
+async function launch() {
+ const key = '../../games/' + stage.dataset.entry + '/main.js'
+ if (!loaders[key]) throw new Error('Missing game entry ' + key)
+ await loaders[key]()
+}
+launch().catch(error=>{
+ console.error(error)
+ stage.querySelector('.viewport')!.innerHTML='<a href="">Game could not start. Tap to reload.</a>'
+})
+</script></Fragment></Layout>

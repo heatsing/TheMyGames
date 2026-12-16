@@ -1,0 +1,17 @@
+---
+import Layout from '../Layout.astro'
+import {games, categories} from '../catalog.mjs'
+const icons={heart:'M20.6 5.5a5.6 5.6 0 0 0-8.6.7 5.6 5.6 0 0 0-8.6 7.2L12 21l8.6-7.6a5.6 5.6 0 0 0 0-7.9Z',clock:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v6l4 2',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',dice:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M8 8h.1M16 8h.1M12 12h.1M8 16h.1M16 16h.1'}
+const icon=n=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"><path d="'+icons[n]+'"/></svg>'
+---
+<Layout title="TheMyGames – Free Mini Games" desc="Play free browser games. Drive a cab, deliver food, cook in a wok, rescue a dying battery or look after a virtual aquarium.">
+<nav slot="nav"><button aria-label="Favorites" id="fav"><Fragment set:html={icon('heart')}/>Favorites</button><button aria-label="Recently Played" id="recent"><Fragment set:html={icon('clock')}/>Recently Played</button></nav>
+<div class="top"><h1><svg viewBox="0 0 13 11" width="38" fill="currentColor"><path d="M2 0h1v1H2zm8 0h1v1h-1zM3 1h1v1H3zm6 0h1v1H9zM2 3h2V2h5v1h2v1h1v1h1v4h-2V7h-1v2H3V7H2v2H0V5h1V4h1zM2 9h2v1H2zm7 0h2v1H9z"/><path fill="white" d="M3 5h2v1H3zm5 0h2v1H8z"/></svg><span id="heading">All Games</span></h1>
+<label><Fragment set:html={icon('search')}/><input aria-label="Search games" type="search" placeholder="Search games..." /></label>
+<button class="primary" id="surprise"><Fragment set:html={icon('dice')}/>Surprise Me</button></div>
+<div class="filters">{categories.map((c,i)=><button aria-pressed={i===0} data-c={c}>{c}</button>)}<select aria-label="Sort games"><option>Newest</option><option>Most played by me</option><option>A–Z</option></select></div>
+<small class="count-note">Player counts are simulated.</small>
+<section class="cards">{games.map(({name,i,url,desc,cat,base,interval})=><article data-id={i} data-cat={cat} data-search={desc}><a href={url}><img src={'/'+i+'.webp'} width="144" height="78" alt=""/><h2>{name}</h2><small class="players" data-base={base} data-interval={interval}><svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="6" r="3"/><path d="M1.5 17v-1a5.5 4.5 0 0 1 11 0v1M13 3a3 3 0 0 1 0 6m1 3q4 1 4 5"/></svg><span>{base.toLocaleString('en-US')+' players'}</span></small></a><button aria-label={'Favorite '+name} aria-pressed="false" class="like"><Fragment set:html={icon('heart')}/></button></article>)}</section>
+<div hidden id="empty"><p></p><button class="primary">Show all games</button></div>
+<script slot="scripts" is:inline src="/home.js"></script>
+</Layout>

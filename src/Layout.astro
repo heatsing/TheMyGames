@@ -1,0 +1,9 @@
+---
+const {title,desc}=Astro.props
+---
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{title}</title><link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)}/><meta name="description" content={desc}/><link rel="stylesheet" href="/style.css"/><link rel="icon" href="/s0.png"/></head>
+<body><header><div class="wrap"><a href="/" class="brand"><svg viewBox="0 0 44 36" width="48" fill="#ff6687" stroke="#221e36" stroke-width="3" stroke-linejoin="round"><path d="M10 6H34V9H38V15H41V30H38V33H32L25 26H19L12 33H6V30H3V15H6V9H10Z"/><path d="M9 17H19M14 12V22M27 18H31M32 13H36" stroke-width="4"/><path d="M11 10H23" stroke="#ffbbcf" stroke-width="2"/></svg>TheMyGames</a><slot name="nav"/></div></header><main class="wrap"><slot/></main><footer class="wrap">© 2026 TheMyGames <span>Small games. Big smiles.</span></footer>
+<script is:inline>
+window.read=(key)=>{try{return JSON.parse(localStorage.getItem('tmg-'+key))||[]}catch{return []}}
+window.save=(key,v)=>{try{localStorage.setItem('tmg-'+key,JSON.stringify(v))}catch{}}
+</script><slot name="scripts"/></body></html>

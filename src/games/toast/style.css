@@ -1,0 +1,45 @@
+body.arcade main .stage[data-i="0"] .viewport canvas.brunch {
+ position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none;
+ cursor:ew-resize; background:#eddfca; border:none; border-radius:0; outline-offset:-4px; user-select:none;
+}
+.brunch-hud {
+ position:absolute; inset:clamp(7px,2vmin,20px) clamp(8px,2vmin,20px) auto;
+ display:flex; align-items:flex-start; justify-content:space-between;
+ pointer-events:none; text-align:left; color:#153d35; user-select:none;
+}
+.brunch-hud>div {
+ display:grid; gap:1px; border-radius:14px; padding:.46em .82em; font-size:clamp(12px,2.28vmin,21px);
+ background:#fffcefec; box-shadow:0 3px 8px #50331021; line-height:1.28;
+}
+.brunch-hud>div:last-child {text-align:right}
+.brunch-hud span {font-size:max(.8em,11px); color:#426459; font-weight:700}
+.brunch-hud b {font-weight:900}
+.brunch-shade:not([hidden]) {
+ position:absolute; inset:0; display:flex; overflow:auto; align-items:flex-start;
+ background:#11292366; padding:10px; z-index:2;
+}
+.brunch-shade>div {
+ margin:auto; width:min(390px,100%); background:#fff9e8; color:#173d35;
+ border-radius:24px; padding:clamp(14px,4vmin,30px); text-align:center;
+ box-shadow:0 20px 70px #1833234a;
+}
+.brunch-shade span, .brunch-shade small {display:block;font-size:clamp(12px,2vmin,16px);color:#567568}
+.brunch-shade strong {display:block;font-size:clamp(25px,5vmin,36px);line-height:1.15;margin:.2em 0}
+body.arcade main .stage[data-i="0"] .brunch-shade p {
+ color:inherit; line-height:1.35; margin:.55em 0; font-size:clamp(14px,2.6vmin,19px);
+}
+body.arcade main .stage[data-i="0"] .brunch-shade button {
+ font:inherit; font-weight:900; background:#176250; color:white; border-radius:100px;
+ box-shadow:none; border:none; padding:9px 18px; margin:14px 3px 0; cursor:pointer;
+}
+body.arcade main .stage[data-i="0"] .brunch-shade button:last-child {background:#dfebdf;color:#184139}
+body.arcade main .stage[data-i="0"] .brunch-shade button[hidden] {display:none}
+body.arcade main .stage[data-i="0"] .brunch-shade button:hover {filter:brightness(1.12)}
+@media(max-height:360px){
+ .brunch-hud>div {padding:4px 9px}
+ .brunch-shade>div {width:min(490px,100%); padding:10px}
+}
+body.arcade main .stage[data-i="0"] .gamebar .actions button {
+ width:auto; height:35px; min-height:0; color:#fffef4; background:#ffffff14; border:1px solid #ffffff21;
+}
+body.arcade main .stage[data-i="0"] .gamebar .actions button:disabled {opacity:.5; cursor:default}

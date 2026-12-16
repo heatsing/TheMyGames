@@ -1,0 +1,56 @@
+.stage[data-i="3"] .wk {
+  position:absolute; inset:0; color:#fff9e7; font:700 clamp(15px,2.1vmin,21px)/1.25 N,system-ui,sans-serif;
+  text-align:left; background:#2b150d; isolation:isolate; user-select:none; -webkit-user-select:none;
+  --gold:#ffcd69; --shade:#1c100cf0;
+}
+.wk canvas {display:block; width:100%; height:100%; touch-action:none; cursor:grab}
+.wk canvas:active {cursor:grabbing}
+.wkTop,.wkBottom,.wkToast {position:absolute;pointer-events:none}
+.wkTop {
+  top:0; left:0; right:0; padding:clamp(10px,3.2vmin,42px); display:flex;
+  justify-content:space-between; align-items:flex-start; background:linear-gradient(#140804bb,transparent);
+  text-shadow:0 2px 4px #130801; gap:12px;
+}
+.wkTop span,.wkSheet small {display:block; color:var(--gold); text-transform:uppercase; letter-spacing:.13em; font-size:.74em; margin-bottom:3px}
+.wkTop strong {font-size:1.25em}
+.wkTask {text-align:right; flex:none}
+.wkBottom {
+  left:50%; transform:translateX(-50%); bottom:max(3.6%,env(safe-area-inset-bottom));
+  padding:.76em 1.1em; width:max-content; max-width:94%; background:var(--shade); border-radius:18px;
+  text-align:center; border:1px solid #ffdfac42; box-shadow:0 6px 20px #13070733;
+}
+.wkMeter {display:flex; gap:.8em; align-items:center; margin:.18em auto .7em; font-size:.82em; font-variant-numeric:tabular-nums}
+.wkMeter b{width:5.3em; white-space:nowrap; color:#ffe0aa}
+.wkRail {height:.74em; width:clamp(92px,34vw,340px); position:relative; border-radius:10px; background:#826758}
+.wkRail i {position:absolute; top:-2px; bottom:-2px; background:var(--gold); border-radius:3px}
+.wkHeat .wkRail i::after {content:'';position:absolute;left:100%;top:2px;bottom:2px;background:#df522f;width:var(--wk-hot);border-radius:0 8px 8px 0}
+.wkRail em {position:absolute;top:50%; transform:translate(-50%,-50%); background:white; border-radius:12px; height:1.6em; width:.59em; box-shadow:0 1px 6px #230c02}
+.wkToast {top:19%;left:50%;transform:translate(-50%,-50%);text-align:center; background:var(--shade); padding:.54em 1.1em; border-radius:2em; color:var(--gold); white-space:nowrap}
+.wkShade {position:absolute; inset:0; background:#10090688; display:grid; place-items:center; padding:10px; overflow:auto; touch-action:pan-y}
+.wkSheet {background:var(--shade); width:min(382px,100%); border:1px solid #ffce8559; box-shadow:0 20px 64px #18060188; border-radius:24px; text-align:center; padding:clamp(14px,3.7vmin,32px)}
+.wkSheet h2 {font:inherit;font-size:1.4em; margin:.16em 0 .34em;line-height:1.14}
+.wkStars {color:var(--gold)}
+.wkDetails {font-size:.8em;color:#e1c7ac;margin:.62em 0 1.2em}
+body .stage[data-i="3"] .wkSheet button {
+  display:flex; justify-content:space-between; width:100%; margin:.4em 0 0; padding:.75em .84em; border-radius:12px;
+  border:1px solid #f9c39754; box-shadow:none; background:#ffdeaf0b; color:white; font:inherit; font-size:.83em; cursor:pointer;
+}
+body .stage[data-i="3"] .wkSheet button[data-do] {justify-content:center}
+body .stage[data-i="3"] .wkSheet button[data-do=primary] {background:var(--gold);color:#291507}
+body .stage[data-i="3"] .wkSheet button:hover {border-color:var(--gold);filter:brightness(1.12)}
+.wkSheet span {color:var(--gold)}
+@media (orientation:portrait) {
+  .wkTop {padding:6vw 4vw}
+  .wkBottom {bottom:10%;width:min(94%,480px)}
+  .wkMeter {justify-content:center}
+  .wkRail {flex:1}
+  .wkTop strong {font-size:1.05em}
+}
+@media (max-height:540px){
+ .wkTop {font-size:12px;padding:10px 14px}
+ .wkBottom {font-size:13px;bottom:2%;padding:.5em .8em}
+ .wkToast {top:12%;font-size:13px}
+ .wkMeter {margin:.3em auto .54em}
+ .wkSheet {font-size:14px}
+}
+@media (max-width:385px){.wkMeter {font-size:11px}.wkTop strong {font-size:.96em}}

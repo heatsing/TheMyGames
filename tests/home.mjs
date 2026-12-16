@@ -1,0 +1,68 @@
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import {games, categories} from '../src/catalog.mjs'
+
+const el = (extra={})=>({
+  dataset:{}, setAttribute(key,v){this[key]=v},
+  ...extra
+})
+const stored = {likes: [7], recent: [6,1,5], counts: [1,8,0,0,0,2,3]}
+const buttons = new Map()
+const labels = new Map()
+const cards = games.map(({i,cat,name,desc,base,interval})=>{
+  const label = el({dataset:{base,interval},span:{},querySelector(){return this.span}})
+  const button = el()
+  labels.set(i,label)
+  buttons.set(i,button)
+  return el({
+    dataset:{id:String(i),cat,search:desc},
+    querySelector(key){return {'button':button,'h2':{textContent:name},'.players':label}[key]}
+  })
+})
+const els=Object.fromEntries(['input','select','#fav','#recent','#heading','#empty','#empty p','#empty button','#surprise'].map(k=>[k,el()]))
+const filters=categories.map(c=>el({dataset:{c}}))
+let display=[]
+els['.cards']={append(card){display.push(Number(card.dataset.id))}}
+els.input.value=''
+els.select.selectedIndex=0
+const doc={
+  querySelector:s=>s==='.players[data-base]'?true:els[s],
+  querySelectorAll:s=>s==='article'?cards:filters,
+  addEventListener(){}
+}
+const context=vm.createContext({
+  document:doc,window:{addEventListener(){}},setInterval(){},
+  read:key=>stored[key], save:(key,v)=>{stored[key]=v}
+})
+vm.runInContext(readFileSync('dist/home.js','utf8'),context)
+const visible=()=>{display=[];vm.runInContext('show()',context);return display}
+assert.deepEqual(visible(),games.map(game=>game.i))
+els['#fav'].onclick()
+assert.deepEqual(visible(),[7])
+buttons.get(7).onclick()
+assert.deepEqual(visible(),[])
+buttons.get(3).onclick()
+assert.deepEqual(visible(),[3])
+els['#recent'].onclick()
+assert.deepEqual(visible(),[6,1,5])
+els['#recent'].onclick()
+els.select.selectedIndex=1
+assert.deepEqual(visible().slice(0,3),[1,6,5])
+els.input.value='aquarium'
+assert.deepEqual(visible(),[8])
+els.input.value=''
+filters.find(f=>f.dataset.c==='Puzzle').onclick()
+assert.deepEqual(visible(),games.filter(g=>g.cat==='Puzzle').map(g=>g.i))
+const update = vm.runInContext('updateCounts',context)
+const previous = new Map(games.map(g=>[g.i,g.base]))
+for(let sec=0;sec<=180;sec++) {
+  update(Date.UTC(2026,11,15,19,8)+1000*sec)
+  for (const {i} of games) {
+    const number=parseInt(labels.get(i).span.textContent.replaceAll(',',''),10)
+    assert.ok(number>=previous.get(i)&&number<=previous.get(i)+1)
+    previous.set(i,number)
+  }
+}
+for(const {i,base,interval} of games) if(interval<=180)assert.ok(previous.get(i)>base)
+console.log('Search, categories, favorites, history, personal sorting and simulated counters passed')

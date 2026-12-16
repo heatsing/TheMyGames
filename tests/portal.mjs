@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { games } from '../src/catalog.mjs'
+
+const root = new URL('../', import.meta.url)
+const dist = new URL('dist/', root)
+const read = path => readFileSync(new URL(path, dist), 'utf8')
+const origin = 'https://themygames.com'
+const ids = games.map(game => game.i)
+const byId = new Map(games.map(game => [game.i, game]))
+
+// Existing local saves, bookmarks and favorites must survive reordering and additions.
+const legacy = [
+  'toast-rescue', 'dinner-dash', 'rock-paper-scissors', 'wok-star', 'the-interview',
+  'charge-me', 'city-driver', 'smoke-break', 'pocket-aquarium'
+]
+legacy.forEach((slug, i) => assert.equal(byId.get(i)?.slug, slug, 'Legacy ID ' + i))
+assert.deepEqual(ids.filter(i => i < legacy.length), [3, 4, 2, 0, 7, 6, 1, 5, 8])
+for (const key of ['i', 'slug', 'entry']) {
+  assert.equal(new Set(games.map(game => game[key])).size, games.length, 'Duplicate ' + key)
+}
+
+const visited = new Set()
+let cursor = ids[0]
+while (!visited.has(cursor)) {
+  assert.ok(byId.has(cursor), 'Unknown next game ' + cursor)
+  visited.add(cursor)
+  cursor = byId.get(cursor).nextId
+}
+assert.equal(cursor, ids[0], 'Next must loop back to the starting game')
+assert.equal(visited.size, games.length, 'Next must reach every game')
+
+const files = readdirSync(dist, { recursive: true })
+const urls = new Set()
+for (const file of files) {
+  if (/\.(?:html|m?js|css|xml|json)$/i.test(file)) {
+    assert.doesNotMatch(read(file), /\/api\/players|\bDemo\b/, 'Unexpected API or Demo reference in ' + file)
+  }
+  if (/^sitemap[\w-]*\.xml$/.test(file)) {
+    for (const [, url] of read(file).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) urls.add(url)
+  }
+}
+
+// Inspect individual tags without depending on attribute order, quoting or whitespace.
+function tags(html, name) {
+  return html.match(new RegExp('<' + name + '\\b[^>]*>', 'gi')) ?? []
+}
+function attr(tag, key) {
+  const m = tag?.match(new RegExp('\\s' + key + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i'))
+  return m?.[1] ?? m?.[2] ?? m?.[3]
+}
+function page(path) {
+  const html = read(path.slice(1) + 'index.html')
+  const canonical = tags(html, 'link').filter(t => attr(t, 'rel') === 'canonical')
+  assert.deepEqual(canonical.map(t => attr(t, 'href')), [origin + path], 'Canonical for ' + path)
+  assert.ok(urls.has(origin + path), 'Missing sitemap URL ' + path)
+  return html
+}
+
+const home = page('/')
+const cards = home.match(/<article\b[^>]*>[\s\S]*?<\/article>/gi) ?? []
+assert.deepEqual(cards.map(card => attr(tags(card, 'article')[0], 'data-id')), ids.map(String))
+for (const [index, game] of games.entries()) {
+  const { i, slug, name, url, entry, mode, base, interval, nextId } = game
+  assert.ok(Number.isSafeInteger(i) && i >= 0)
+  assert.match(slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  assert.equal(url, '/games/' + slug + '/')
+  assert.ok(name.trim() && ['arcade', 'drive', 'battery', 'tank'].includes(mode), slug)
+  assert.ok(Number.isSafeInteger(base) && base >= 0 && Number.isFinite(interval) && interval > 0, slug)
+  for (const path of ['src/games/' + entry + '/main.js', 'public/' + i + '.webp', 'dist/' + i + '.webp']) {
+    const file = new URL(path, root)
+    assert.ok(statSync(file).size > 0, 'Empty file ' + fileURLToPath(file))
+  }
+  const card = cards[index]
+  assert.ok(tags(card, 'a').some(t => attr(t, 'href') === url), 'Card link ' + slug)
+  assert.ok(tags(card, 'img').some(t => attr(t, 'src') === '/' + i + '.webp'), 'Cover ' + slug)
+  const players = tags(card, 'small').find(t => attr(t, 'class')?.split(/\s+/).includes('players'))
+  assert.equal(attr(players, 'data-base'), String(base), 'Player count ' + slug)
+  const html = page(url)
+  const stage = tags(html, 'section').find(t => attr(t, 'data-i') === String(i))
+  assert.equal(attr(stage, 'data-entry'), entry, 'Game entry ' + slug)
+  const next = tags(html, 'a').find(t => attr(t, 'id') === 'next')
+  assert.equal(attr(next, 'href'), byId.get(nextId).url, 'Next link ' + slug)
+}
+console.log('Portal passed: ' + games.length + ' static games, stable IDs, covers, navigation, canonical URLs and sitemap.')

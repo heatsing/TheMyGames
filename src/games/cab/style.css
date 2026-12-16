@@ -1,0 +1,37 @@
+body.taxi .paper{background:#101f2bf7;border-color:#d2e7ff38}
+body.taxi .paper>small{color:#87f7bb;letter-spacing:1.2px}
+body.taxi .order em{font-size:13px;color:#54615e;font-style:normal}
+body.taxi .entry{display:flex;justify-content:space-between}
+body.taxi .stage[data-i] .viewport button.order{background:#f6f9f8}
+body.taxi .stage[data-i] .viewport button.order:hover{background:#d3f9e8}
+body.taxi .stage[data-i] .viewport button.mint{background:#7aefad}
+body.taxi #info{max-width:min(30vw,315px)}
+body.taxi #info small{font-size:13px}
+body.taxi #info b{font-size:17px}
+body.taxi #toast{bottom:30%}
+@media(max-width:750px){
+ body.taxi #info{max-width:calc(100% - clamp(90px,17vmin,175px) - 40px)}
+ body.taxi .dispatch .paper{margin-block:auto}
+}
+@media(max-height:480px){
+ body.taxi #sheet{align-items:flex-start}
+ body.taxi #info{max-width:37vw;padding:7px}
+ body.taxi #info small{font-size:12px}
+}
+body.taxi #street{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:linear-gradient(#489bde,#ffe9c4 var(--horizon,42%),#858484 calc(var(--horizon,42%) + 1%))}
+body.taxi #street.wet{background:linear-gradient(#516a84,#c4cfd2 var(--horizon,42%),#696e72 calc(var(--horizon,42%) + 1%))}
+body.taxi #road{background:transparent}
+body.taxi #signal,body.taxi #speed{position:absolute;pointer-events:none;background:#0b202aeb;border:1px solid #aeced63b;border-radius:22px;padding:7px 12px;display:flex;gap:7px;align-items:center;top:calc(24px + clamp(90px,17vmin,175px));right:14px;font-size:14px;font-variant-numeric:tabular-nums}
+body.taxi #signal:before{content:'';width:10px;height:10px;background:#65ff9e;box-shadow:0 0 9px #3cff9988;border-radius:50%}
+body.taxi #signal.red:before{background:#ff574f;box-shadow:0 0 10px #ff6347}
+body.taxi #speed{top:auto;right:auto;bottom:14px;left:14px;font-size:18px}
+body.taxi main .stage[data-i] .gamebar .actions #cam{display:grid;place-items:center;width:35px;height:34px;margin:0;padding:0;color:#effffd;border:none;border-radius:9px;background:#ffffff14}
+body.taxi main .stage[data-i] .gamebar .actions #cam[aria-pressed=true]{color:#7aefad}
+body.taxi .gamebar .actions #cam svg{width:19px;height:19px;stroke-width:1.7}
+@media(max-width:440px){
+ body.taxi main .stage[data-i] .gamebar .actions{gap:6px}
+ body.taxi #day{font-size:13px}
+ body.taxi #signal{font-size:12px;padding:6px 8px}
+}
+
+body.taxi #street.outside{--horizon:27.7%}
