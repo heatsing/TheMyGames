@@ -1,4 +1,6 @@
 import './style.css'
+import {counter} from './counter.js'
+import {exchange,over} from './exchange.js'
 import {startAudio,hum,ding} from './sound.js'
 import {Shift,drive,traffic,moveTraffic,route,clamp,vertical,snap,length,homes} from './city.js'
 import {View} from './render.js'
@@ -7,20 +9,20 @@ import {gps,guide,rideArt,interior} from './art.js'
 document.body.classList.add('courier')
 const $=q=>document.querySelector(q),root=$('.viewport')
 $('.actions').innerHTML='<span id="day"></span><button id="pause" aria-label="Pause">Ⅱ</button>'
-root.innerHTML='<canvas id="road"></canvas><div id="info"></div><canvas id="gps" width="360" height="360" tabindex="0" role="button" aria-label="City map"></canvas><div id="sheet"></div><div id="toast" role="status"></div>'
+root.innerHTML='<canvas id="road" tabindex="0" aria-label="Delivery scooter. Hold to ride and drag to steer." aria-describedby="info"></canvas><div id="info" role="status" aria-live="off"></div><canvas id="gps" width="360" height="360" tabindex="0" role="button" aria-label="City map"></canvas><div id="sheet"></div><div id="toast" role="status"></div>'
 const canvas=$('#road'),map=$('#gps'),info=$('#info'),sheet=$('#sheet'),view=new View(canvas),scene=[]
 const money=n=>(n<0?'−':'')+'$'+Math.abs(n).toFixed(2)
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const touch=matchMedia('(pointer:coarse)').matches
 const controls=touch?'Hold to ride · Slide left or right to steer · Pull down to brake':'WASD or arrows to ride · S brakes then reverses · Release to stop · Or hold and drag'
 const saved=read('cityShift2')
-let g=saved.p?Object.assign(new Shift(),saved):new Shift(),pause=false,big=false,hold=null,keys={},t=g.time,choices,render,dirty=true,pin='',timer,hint=0,lift=0
+let g=saved.p?Object.assign(new Shift(),saved):new Shift(),pause=false,big=false,hold=null,keys={},t=g.time,choices,render,dirty=true,pin='',timer,hint=0,age=0,drag=null,transfer=null
 let cars=traffic(t)
 const saveGame=()=>save('cityShift2',g)
 function notice(message){
  $('#toast').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2450)
 }
-function release(){keys={};hold=null}
+function release(){keys={};hold=null;drag=null;transfer=null}
 function reset(){
  const p=g.p
  if(vertical(p))p.x=snap(p.x);else p.z=snap(p.z)
@@ -30,14 +32,22 @@ function reset(){
 }
 const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+label+'</button>'
 let lastStage
-window.addEventListener('pointerdown',startAudio)
-window.addEventListener('keydown',startAudio)
+window.addEventListener('pointerdown',startAudio,true)
+window.addEventListener('keydown',startAudio,true)
 function show(){
  hum(0,false)
- if(g.stage!==lastStage&&!pause)ding(g.stage)
+ if(g.stage!==lastStage){
+  age=0;scene.length=0
+  if(g.stage!=='drop'){clearTimeout(timer);$('#toast').textContent=''}
+  if(!pause)ding(g.stage)
+ }
  lastStage=g.stage
  release();dirty=true;saveGame()
  const s=g.stage,o=g.o,r=g.receipt
+ canvas.dataset.step=s
+ const help={counter:'Match your ticket and move the bag to the delivery box. Use keys 1, 2 or 3 from the left.',hall:'Knock on the correct apartment. Use 1, 2 or 3 from the left.',handoff:'Move the bag to the customer or press Enter.',payment:'Move the cash to the wallet or press Enter.'}
+ canvas.setAttribute('aria-label',help[s]||'Delivery scooter. Hold to ride and drag to steer.')
+ info.classList.toggle('inside',!g.onRoad)
  map.hidden=!g.onRoad||pause
  info.hidden=pause||big
  $('#pause').hidden=['offers','receipt','end'].includes(s)
@@ -45,7 +55,7 @@ function show(){
  let body='',eyebrow='',title=''
  if(pause){
    eyebrow='OFF THE CLOCK';title='Paused'
-   body='<p>'+controls+'. Hold and drag anywhere to steer. Stop inside the gold marker. Tap the map for the full route.</p>'+btn('resume','Resume','mint')+(g.onRoad?btn('reset','Face the route'):'')+(o?btn('cancel','Cancel order') :btn('offers','Check orders'))
+   body='<p>'+(help[s]||controls+'. Stop inside the gold marker. Tap the map for the full route.')+'</p>'+btn('resume','Resume','mint')+(g.onRoad?btn('reset','Face the route'):'')+(s==='payment'?'':o?btn('cancel','Cancel order') :btn('offers','Check orders'))
  }else if(s==='offers'){
   choices=g.offers()
   eyebrow='DISPATCH  /  '+(g.log.length+1)+' OF 3   ·   '+(g.log.length===1?'RAIN':'CLEAR')
@@ -65,7 +75,7 @@ function show(){
  }else if(s==='receipt'){
   eyebrow=r.shop+'  /  '+r.client;title=r.cancel?'Order canceled':money(r.net)+' earned'
   body=(r.cancel?'':'<div class="stars">'+'★'.repeat(r.stars)+'☆'.repeat(5-r.stars)+'</div><p>'+(r.late?r.late+'s late': 'On time')+' · '+r.bumps+' bumps · '+g.mistakes+' mix-ups</p>')+
-  '<p>Fare '+money(r.pay)+' · Tip '+money(r.tip)+' · Fines '+money(r.reds)+'</p>'+btn(g.log.length<3?'offers':'end',g.log.length<3?'Next orders':'Shift report','mint')
+  (r.cancel?'':'<p>Cash collected <b>'+money(r.cash??(r.pay+r.tip))+'</b></p>')+'<p>Delivery '+money(r.pay)+' · Tip '+money(r.tip)+' · Fines '+money(r.reds)+'</p><p>Shift balance <b>'+money(g.earn)+'</b></p>'+btn(g.log.length<3?'offers':'end',g.log.length<3?'Next orders':'Shift report','mint')
  }else if(s==='end'){
   eyebrow='SHIFT REPORT  /  '+g.p.km.toFixed(2)+' KM';title=money(g.earn)+' total'
   body=g.log.map(a=>'<p>'+a.shop+' · '+(a.cancel?'Canceled':a.stars+' ★')+' · '+money(a.net)+'</p>').join('')+btn('new','Start another shift','mint')+btn('share','Share results')
@@ -74,9 +84,9 @@ function show(){
  sheet.innerHTML=body?'<div class="paper"><small>'+eyebrow+'</small><h2>'+title+'</h2>'+body+'</div>':''
  sheet.classList.toggle('dispatch',!pause&&s==='offers')
  map.classList.toggle('large',big)
- hud(g.target?route(g.p,g.target):[])
+ hud(g.onRoad&&g.target?route(g.p,g.target):[])
 }
-function wrong(msg){g.mistakes++;notice(msg)}
+function wrong(msg){ding('miss');notice(msg);saveGame()}
 function act(a){
  if(a.startsWith('take')||a==='free'){
    if(a==='free')g.stage='free';else g.accept(choices[+a.at(-1)])
@@ -84,7 +94,7 @@ function act(a){
  }else if(a==='refresh')g.turn++
  else if(a==='resume')pause=big=false
  else if(a==='reset'){reset();pause=false}
- else if(a==='cancel'){pause=false;g.finish(true)}
+ else if(a==='cancel'){pause=false;g.cancel()}
  else if(a==='answer')g.answer()
  else if(a==='park'){if(g.near){g.p.speed=0;g.clock(0)}}
  else if(a==='new'){g=new Shift();t=0;cars=traffic(0)}
@@ -100,14 +110,14 @@ function act(a){
    if(k==='⌫')pin=pin.slice(0,-1)
    else if(k!=='✓')pin+=k
    if(pin.length===g.o.gate.length||k==='✓'){
-    if(pin===g.o.gate)g.stage='lift';else wrong('Incorrect code')
+    if(!g.enterCode(pin))wrong('Incorrect code')
     pin=''
    }
    if(g.stage==='gate'){$('#pin').textContent=pin.padEnd(g.o.gate.length,'·');return}
  }else if(a.startsWith('floor')){
-   if(+a.at(-1)!==g.o.floor){wrong('Check the apartment number');return}
-   g.stage='rising';lift=0
- }else{g.stage=a;pause=false;g.p.speed=0}
+   if(!g.chooseFloor(+a.at(-1))){wrong('Check the apartment number');return}
+ }else if(['end','offers'].includes(a)&&!g.o){g.stage=a;pause=false;g.p.speed=0}
+ else return
  if(g.stage!=='gate')pin=''
  show()
 }
@@ -120,41 +130,110 @@ function toggle(){
 $('#pause').onclick=toggle
 map.onclick=()=>{big=!big;show()}
 map.onkeydown=e=>{if(e.key==='Enter')map.click()}
-canvas.onpointerdown=e=>{
- if(pause)return
- if(big){big=false;show();return}
- const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height
- if(g.onRoad){
-  if(hold)return
-  canvas.setPointerCapture(e.pointerId)
-  hold={x,y,turn:0,brake:false,id:e.pointerId,sx:e.clientX,sy:e.clientY}
- }else if(['counter','hall'].includes(g.stage)){
-   const hit=scene.find(q=>Math.abs(x*view.w-q.x)<q.w/2&&Math.abs(y*view.h-q.y)<q.h/2)
-   if(!hit)return
-   if(g.stage==='counter'){
-    if(g.time<g.readyAt)return notice('Still cooking…')
-    if(hit.id!==g.o.code)return wrong('Wrong bag · Check the ticket')
-    g.pack();notice('Packed · Follow the green line')
-   }else{
-    if(hit.id!==g.room)return wrong('Wrong apartment')
-    g.finish()
+// Direct manipulation, with a tap-to-transfer alternative for small screens.
+const targets={counter:'box',handoff:'hands',payment:'wallet'}
+function point(e){
+ const b=canvas.getBoundingClientRect()
+ return {x:(e.clientX-b.left)*view.w/b.width,y:(e.clientY-b.top)*view.h/b.height}
+}
+function grab(hit,pointerId){
+ if(!hit||drag||transfer)return
+ if(g.stage==='hall'){
+  if(!g.knock(hit.id))return wrong('Wrong door · Find apartment '+g.room)
+  show();return
+ }
+ const goal=scene.find(q=>q.id===targets[g.stage])
+ if(!goal||goal===hit)return
+ if(g.stage==='counter'){
+   if(g.time<g.readyAt)return notice('Still cooking…')
+   if(hit.id!==g.o.code){
+    g.pack(hit.id)
+    return wrong('Wrong bag · Look for #'+g.o.code)
    }
-   show()
+ }
+ if(g.stage!=='payment')ding('bag')
+ clearTimeout(timer);$('#toast').textContent=''
+ drag={id:hit.id,x:hit.x,y:hit.y,goal,pointerId,step:g.stage}
+ if(pointerId===null)send()
+}
+function send(){
+ if(!drag)return
+ transfer={from:{...drag},elapsed:0}
+ drag.pointerId=null
+}
+function animateTransfer(dt){
+ if(!transfer)return
+ const {from}=transfer
+ const u=Math.min(1,(transfer.elapsed+=dt)/.29)
+ const k=1-(1-u)**3
+ drag.x=from.x+(from.goal.x-from.x)*k
+ drag.y=from.y+(from.goal.y-from.y)*k-Math.sin(Math.PI*u)*view.h*.045
+ if(u<1)return
+ drag=transfer=null
+ if(g.stage!==from.step)return
+ if(from.step==='counter'&&g.pack(from.id)){
+   ding('packed');notice('Packed #'+from.id+' · Follow the green route')
+ }else if(from.step==='handoff')g.handover()
+ else if(from.step==='payment'&&g.collect())ding('cash')
+ show()
+}
+canvas.onpointerdown=e=>{
+ if(pause||hold||drag||transfer||e.button!==0)return
+ if(big){big=false;show();return}
+ const p=point(e)
+ if(g.onRoad){
+  canvas.setPointerCapture(e.pointerId)
+  hold={x:p.x/view.w,y:p.y/view.h,turn:0,brake:false,id:e.pointerId,sx:e.clientX,sy:e.clientY}
+ }else{
+  const hit=scene.find(q=>over(q,p))
+  grab(hit,e.pointerId)
+  if(drag){
+   canvas.setPointerCapture(e.pointerId)
+   Object.assign(drag,{sx:e.clientX,sy:e.clientY,dx:drag.x-p.x,dy:drag.y-p.y})
+  }
  }
 }
 canvas.onpointermove=e=>{
+ if(drag?.pointerId===e.pointerId){
+  const p=point(e)
+  drag.x=clamp(p.x+drag.dx,0,view.w);drag.y=clamp(p.y+drag.dy,0,view.h)
+  return
+ }
  if(hold?.id!==e.pointerId)return
  hold.turn=clamp((e.clientX-hold.sx)/Math.min(87,innerWidth*.18),-1,1)
  hold.brake=e.clientY-hold.sy>36
 }
-canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{if(hold?.id===e.pointerId)hold=null}
+canvas.onpointerup=e=>{
+ if(hold?.id===e.pointerId)hold=null
+ if(drag?.pointerId!==e.pointerId)return
+ const p=point(e)
+ drag.x=p.x+drag.dx;drag.y=p.y+drag.dy
+ if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<9||over(drag.goal,p)||over(drag.goal,drag))send()
+ else drag=null
+}
+canvas.onlostpointercapture=canvas.onpointercancel=e=>{
+ if(hold?.id===e.pointerId)hold=null
+ if(drag?.pointerId===e.pointerId)drag=null
+}
 canvas.oncontextmenu=e=>e.preventDefault()
 window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase()
  if(k==='escape'||k==='p'){if(!e.repeat)toggle();return}
  if(pause)return
  if(k==='m'&&g.onRoad&&!e.repeat)map.click()
- if(g.stage==='gate'&&!e.repeat&&/^[0-9]$/.test(k))act('key'+k)
+ if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(g.stage==='gate'&&/^[0-9]$/.test(k))return act('key'+k)
+  if(g.stage==='gate'&&k==='backspace')return act('key⌫')
+  if(g.stage==='lift'&&/^[2-8]$/.test(k))return act('floor'+k)
+  if(['counter','hall'].includes(g.stage)&&/^[123]$/.test(k)){
+   const row=scene.filter(q=>q.id!=='box').sort((a,b)=>a.x-b.x)
+   return grab(row[+k-1],null)
+  }
+  if(['payment','handoff'].includes(g.stage)&&k==='enter'&&!e.target.closest('button,a')){
+   e.preventDefault()
+   return grab(scene[0],null)
+  }
+ }
  if(!g.onRoad)return
  if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d',' '].includes(k)){
    e.preventDefault();keys[k]=true
@@ -164,19 +243,21 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>delete keys[e.key.toLowerCase()])
 window.addEventListener('blur',()=>{release();if(!pause&&!big&&(g.onRoad||g.o)){pause=true;show()}})
 window.addEventListener('pagehide',saveGame)
-new ResizeObserver(()=>{view.resize();dirty=true}).observe(canvas)
+new ResizeObserver(()=>{release();scene.length=0;view.resize();dirty=true}).observe(canvas)
 function hud(path){
  const s=g.stage,o=g.o
- let text=clock(600+g.shiftTime)+'  ·  '+money(g.earn)+(o?'  /  '+(g.left<0?'+':'')+clock(Math.ceil(Math.abs(g.left))):'')
+ let text=clock(600+g.shiftTime)+'  ·  '+money(g.earn)+(o&&s!=='payment'?'  /  '+(g.left<0?'+':'')+clock(Math.ceil(Math.abs(g.left))):'')
  if($('#day').textContent!==text)$('#day').textContent=text
  $('#day').classList.toggle('late',g.left<0)
  let msg=''
  if(g.onRoad){
-  msg=o?(g.near?btn('park','Park here','mint'):'<b>'+guide(g.p,path)+'</b>')+'<small>'+(s==='pickup'?'Pick up':'Deliver')+' · '+g.target.name+' · '+Math.round(length(path))+' m</small>':btn('offers','View orders')
+  msg=o?(g.near?btn('park','Park here','mint'):'<b>'+guide(g.p,path)+'</b>')+'<small>'+(s==='pickup'?'Pick up':'Bag #'+o.code+' · Deliver')+' · '+g.target.name+' · '+Math.round(length(path))+' m</small>':btn('offers','View orders')
   if(t<hint)msg+='<small>'+controls+'</small>'
- }else if(s==='counter')msg='<b>'+o.shop.name+' · #'+o.code+'</b><small>'+(g.time<g.readyAt?'Cooking · '+Math.ceil(g.readyAt-g.time)+'s':'Tap your bag to collect')+'</small>'
+ }else if(s==='counter')msg='<b>'+o.shop.name+' · #'+o.code+'</b><small>'+(g.time<g.readyAt?'Cooking · '+Math.ceil(g.readyAt-g.time)+'s':'Drag your bag into the box or tap it')+'</small>'
  else if(s==='hall')msg='Knock on door '+g.room+' · '+o.client
- else if(s==='rising')msg='Floor '+Math.min(g.o.floor,1+Math.floor(lift*3))
+ else if(s==='rising')msg='Floor '+Math.min(o.floor,1+Math.floor((g.liftTime||0)*3))
+ else if(s==='handoff')msg='<b>'+o.client+' · Apt '+g.room+'</b><small>Drag the bag to '+o.client+' or tap it</small>'
+ else if(s==='payment')msg='<b>Collect '+money(g.pending.cash)+(g.pending.tip?' · '+money(g.pending.tip)+' tip included':'')+'</b><small>Drag the cash to your wallet or tap it</small>'
  if(info.dataset.msg!==msg){info.innerHTML=msg;info.dataset.msg=msg}
 }
 let last=0,lastSave=0,slow=0
@@ -184,7 +265,7 @@ function frame(now){
  requestAnimationFrame(frame)
  if(now-last<30&&!dirty)return
  const dt=Math.min(.18,(now-last)/1000);last=now
- const active=!pause&&!big&&(g.onRoad||['counter','rising','hall','gate','lift'].includes(g.stage))
+ const active=!pause&&!big&&(g.onRoad||['counter','rising','hall','gate','lift','handoff','payment'].includes(g.stage))
  if(!dirty&&!active)return
  if(active&&g.onRoad){
    slow+=dt>.068?1:-.4
@@ -193,9 +274,9 @@ function frame(now){
     view.quality*=.74;view.resize();slow=0
    }
  }else if((!active||!g.onRoad)&&view.quality!==1){view.quality=1;view.resize()}
- const old=g.stage,p=g.p
+ const old=g.stage,p=g.p,waiting=old==='counter'&&g.time<g.readyAt
  if(active){
-   t+=dt
+   t+=dt;age+=dt
    if(g.onRoad){
     const input={gas:hold?!hold.brake:keys.w||keys.arrowup,brake:hold?.brake||keys.s||keys.arrowdown,left:keys.a||keys.arrowleft,right:keys.d||keys.arrowright,turn:hold?.turn}
     moveTraffic(cars,dt,t)
@@ -206,13 +287,19 @@ function frame(now){
    }
    if(g.onRoad)hum(p.speed,g.rain)
    g.clock(dt)
-   if(g.stage==='rising'&&(lift+=dt)>g.o.floor/3+.35)g.stage='hall'
-   if(old!==g.stage){if(!g.onRoad&&view.quality!==1){view.quality=1;view.resize()}show()}
+   if(waiting&&g.time>=g.readyAt){
+    clearTimeout(timer);$('#toast').textContent=''
+    ding('ready')
+   }
+   if(transfer)animateTransfer(dt)
+   else if(old!==g.stage){if(!g.onRoad&&view.quality!==1){view.quality=1;view.resize()}show()}
    if(now-lastSave>2000){saveGame();lastSave=now}
  }
- const path=g.target?route(p,g.target):[]
+ const path=g.onRoad&&g.target?route(p,g.target):[]
  hud(path)
- if(['counter','gate','lift','rising','hall'].includes(g.stage)){if(dirty)interior(view.ctx,g,t,scene)}
+ if(g.stage==='counter')counter(view.ctx,g,t,scene,drag)
+ else if(g.stage==='handoff'||g.stage==='payment')exchange(view.ctx,g,t,scene,drag,age)
+ else if(['gate','lift','rising','hall'].includes(g.stage)){if(dirty||g.stage==='rising')interior(view.ctx,g,t,scene)}
  else{
   view.begin(p,g.rain);render(view,p,t,cars,path,g.target);view.finish();rideArt(view,g,path,t,hold)
   if(g.onRoad)gps(map.getContext('2d'),g,path,big)

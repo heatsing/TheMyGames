@@ -99,6 +99,7 @@ export function drive(p,controls,dt,t,rain,cars,notice){
  p.km+=hypot(p.x-x,p.z-z)/1000;p.x=x;p.z=z
 }
 export const names=['Maya','Theo','Jules','Nina','Ben','Avery','Kai','Rosa']
+const cents = value => Math.round((value + Number.EPSILON) * 100) / 100
 export class Shift{
  constructor(){this.p=rider();this.time=0;this.log=[];this.stage='offers';this.earn=0;this.turn=0;this.salt=Math.floor(Math.random()*389)}
  offers(){
@@ -107,14 +108,16 @@ export class Shift{
     const shop=shops[(i*2+k+this.turn*2)%6],home=homes[(i*2+k+this.turn)%8]
     const travel=length(route(this.p,shop))+length(route(shop,home))
     const r=this.salt+i*23+k*17+this.turn*41
-    return {shop,home,travel,pay:4.5+travel*.019+k*.65,code:String(104+r%790),floor:2+r%7,unit:1+r%3,
-     gate:String(1200+(r*7)%8800),client:names[r%8],wait:3+r%6,limit:round(55+travel/5.1),wrong:i===1,urgent:k===1}
+    return {shop,home,travel,pay:cents(4.5+travel*.019+k*.65),code:String(104+r%790),floor:2+r%7,unit:1+r%3,
+     gate:String(1200+(r*7)%8800),client:names[r%8],wait:3+r%6,limit:round(69+travel/5.1),wrong:i===1,urgent:k===1}
   })
  }
  accept(o){
+  if(this.o||this.stage!=='offers'||this.log.length>=3)return false
+  this.pending=null;this.liftTime=0
   this.o={...o};this.start=this.time;this.mistakes=0;this.called=false;this.stage='pickup';this.target=o.shop
   this.oldHits=this.p.bumps;this.oldReds=this.p.reds;this.readyAt=this.time+o.wait+min(9,dist(this.p,o.shop)/10)
-  this.rain=this.log.length===1;this.p.speed=0
+  this.rain=this.log.length===1;this.p.speed=0;return true
  }
  get left(){return this.o?this.o.limit-this.time+this.start:0}
  get room(){return this.o.floor*100+this.o.unit}
@@ -123,8 +126,13 @@ export class Shift{
  get receipt(){return this.log.at(-1)}
  get shiftTime(){return min(480,this.log.length*160+(this.o?min(159,(this.time-this.start)*160/this.o.limit):0))}
  clock(dt){
-  if(!this.o||this.stage==='call')return
+  if(!this.o||this.stage==='call'||this.stage==='payment')return
   this.time+=dt
+  if(this.stage==='rising'){
+   this.liftTime=(this.liftTime||0)+dt
+   if(this.liftTime>this.o.floor/3+.35)this.stage='hall'
+   return
+  }
   if(this.stage==='drop'&&!this.called&&(this.time-this.depart>6||this.near)){
    this.stage='call';this.p.speed=0;return
   }
@@ -132,18 +140,64 @@ export class Shift{
    this.p.speed=0;this.stage=this.stage==='pickup'?'counter':'gate'
   }
  }
- pack(){if(this.time<this.readyAt)return;this.stage='drop';this.target=this.o.home;this.depart=this.time}
+ // Each transition belongs to one active order. UI retries cannot skip a step.
+ pack(code){
+  if(this.stage!=='counter'||this.time<this.readyAt)return false
+  if(code!==this.o.code){this.mistakes++;return false}
+  this.stage='drop';this.target=this.o.home;this.depart=this.time
+  return true
+ }
  answer(){
+  if(this.stage!=='call')return false
   this.called=true
   if(this.o.wrong){this.o.home=this.target=homes[(homes.findIndex(h=>h.name===this.o.home.name)+3)%homes.length];this.o.limit+=30}
   this.stage='drop'
+  return true
  }
- finish(cancel=false){
+ enterCode(code){
+  if(this.stage!=='gate')return false
+  if(code!==this.o.gate){this.mistakes++;return false}
+  this.stage='lift'
+  return true
+ }
+ chooseFloor(n){
+  if(this.stage!=='lift')return false
+  if(n!==this.o.floor){this.mistakes++;return false}
+  this.stage='rising';this.liftTime=0
+  return true
+ }
+ knock(room){
+  if(this.stage!=='hall')return false
+  if(room!==this.room){this.mistakes++;return false}
+  this.stage='handoff'
+  return true
+ }
+ handover(){
+  if(this.stage!=='handoff')return false
+  // Freeze delivery time and the tip as soon as the customer takes the bag.
+  this.pending=this.quote(false)
+  this.stage='payment'
+  return true
+ }
+ quote(cancel){
   const o=this.o,bumps=this.p.bumps-this.oldHits,reds=this.p.reds-this.oldReds
   const late=round(max(0,-this.left)),stars=cancel?0:max(1,5-min(2,bumps)-min(2,this.mistakes)-Math.ceil(late/24))
-  const tip=stars>=4?(stars===5?3.2:1.3)+(o.urgent?.9:0):0
-  const pay=cancel?0:o.pay,net=pay+tip-reds
-  this.earn+=net;this.log.push({shop:o.shop.name,client:o.client,stars,late,bumps,reds,pay,tip,net,cancel})
-  this.target=null;this.o=null;this.stage='receipt';this.rain=false;this.turn=0
+  const tip=stars>=4?cents((stars===5?3.2:1.3)+(o.urgent?.9:0)):0
+  const pay=cancel?0:cents(o.pay),cash=cents(pay+tip),net=cents(cash-reds)
+  return {shop:o.shop.name,meal:o.shop.meal,code:o.code,client:o.client,home:o.home.name,room:this.room,stars,late,bumps,reds,pay,tip,cash,net,cancel}
+ }
+ cancel(){
+  if(!this.o||this.stage==='payment')return false
+  return this.#close(this.quote(true))
+ }
+ collect(){
+  if(this.stage!=='payment'||!this.o||!this.pending)return false
+  return this.#close(this.pending)
+ }
+ #close(receipt){
+  this.earn=cents(this.earn+receipt.net)
+  this.log.push(receipt)
+  this.pending=null;this.target=null;this.o=null;this.stage='receipt';this.rain=false;this.turn=0
+  return true
  }
 }

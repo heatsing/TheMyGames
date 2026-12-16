@@ -44,3 +44,11 @@ body.courier .stage[data-i] .viewport button:hover{background:#b9ffe9;color:#0a2
  .courier .paper p,.courier .order small{font-size:12px;margin:0}
  .courier #sheet.dispatch{align-items:flex-start}
 }
+.courier .stage[data-i="1"] #info.inside{max-width:calc(100% - 28px);padding:9px 15px}
+.courier #road[data-step="hall"]{cursor:pointer}
+.courier #road:focus-visible{outline:2px solid #91ffda;outline-offset:-3px}
+@media(max-height:450px){
+ .courier .stage[data-i="1"] #info.inside{top:6px;left:6px;padding:5px 10px}
+ .courier #info.inside b{font-size:15px}
+ .courier #info.inside small{font-size:12px;margin-top:2px}
+}
