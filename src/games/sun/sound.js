@@ -1,51 +1,43 @@
-// Short mono textures keep the audio thread independent of the render loop.
-function texture(ctx, bus, fire) {
-  const rate = ctx.sampleRate, random = Math.random
-  const buffer = ctx.createBuffer(1, Math.floor(rate * (fire ? 5.8 : 2.3)), rate)
-  const data = buffer.getChannelData(0)
-  let air = 0
-  for (let i = 0; i < data.length; i++) {
-    air += ((random() * 2 - 1) - air) * (fire ? .045 : .14)
-    data[i] = air * (fire ? .17 : .046)
-  }
-  // Small groups of dry ticks with a quieter, resonant tail.
-  if (fire) for (let n = 0; n < 75; n++) {
-    const start = Math.floor(random() * data.length)
-    const level = .04 + random() ** 3 * .22
-    for (let k = 0; k < 1 + n % 3; k++) {
-      const offset = start + Math.floor(rate * k * (.006 + random() * .023))
-      const length = rate * (.009 + random() * .04)
-      const pitch = 2 * Math.PI * (350 + random() * 1700) / rate
-      for (let i = 0; i < length; i++) {
-        const decay = (1 - i / length) ** 4
-        data[(offset + i) % data.length] += level * decay / (1 + k) *
-          (Math.sin(i * pitch) * .55 + (random() * 2 - 1) * decay)
-      }
-    }
-  }
-  const source = ctx.createBufferSource(), volume = ctx.createGain()
-  source.buffer = buffer
-  source.loop = true
-  volume.gain.value = 0
-  source.connect(volume).connect(bus)
-  source.start()
-  return volume.gain
+// Friction band, contact resonance, mean ticks per second and high sizzle.
+const materials = {
+  leaf:  {rub:3460, body:0,   ticks:12, hiss:.023},
+  paper: {rub:2570, body:0,   ticks:8,  hiss:.018},
+  cloth: {rub:1360, body:0,   ticks:4,  hiss:.013},
+  wood:  {rub:980,  body:218, ticks:7,  hiss:.006},
+  cork:  {rub:1680, body:328, ticks:5,  hiss:.009},
+  bread: {rub:2240, body:292, ticks:9,  hiss:.019},
+  sweet: {rub:1120, body:155, ticks:4,  hiss:.025},
+  wax:   {rub:760,  body:256, ticks:2,  hiss:.012}
 }
+const rand = Math.random
+const unit = n => Math.max(0, Math.min(1, n || 0))
+const vary = () => .88 + .24 * rand()
 
 export class SunSound {
-  constructor(enabled = true) { this.enabled = enabled }
+  constructor(enabled = true) {
+    this.enabled = enabled
+    this.sources = new Set()
+    this.material('leaf')
+  }
+
+  material(key) {
+    this.surface = materials[key] || materials.paper
+    this.nextPop = this.nextBrush = 0
+  }
 
   unlock() {
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext
     if (!this.enabled || !Context) return
     try {
       if (!this.ctx || this.ctx.state === 'closed') {
+        this.silence()
         const ctx = this.ctx = new Context()
         this.bus = ctx.createGain()
+        this.bus.gain.value = .76
         this.bus.connect(ctx.destination)
-        this.fire = texture(ctx, this.bus, true)
-        this.air = texture(ctx, this.bus, false)
-        this.activity = this.focus = 0
+        this.noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 2.4), ctx.sampleRate)
+        const data = this.noise.getChannelData(0)
+        for (let i=0; i<data.length; i++) data[i] = rand()*2-1
       }
       if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
     } catch { this.dispose() }
@@ -54,45 +46,151 @@ export class SunSound {
   setEnabled(enabled) {
     this.enabled = enabled
     if (enabled) this.unlock()
-    if (this.ctx) this.bus.gain.setTargetAtTime(enabled ? 1 : 0, this.ctx.currentTime, .006)
+    else this.silence()
   }
 
-  update(activity, focus) {
-    if (!this.ctx) return
-    const now = this.ctx.currentTime
-    if (activity !== this.activity) this.fire.setTargetAtTime(activity, now, .056)
-    if (focus !== this.focus) this.air.setTargetAtTime(focus, now, .075)
-    this.activity = activity
-    this.focus = focus
+  get ready() {
+    return this.enabled && this.ctx && this.ctx.state !== 'closed'
   }
 
-  tone(hz, level, duration, delay = 0) {
-    const ctx = this.ctx
-    if (!ctx || !this.enabled) return
-    const osc = ctx.createOscillator(), env = ctx.createGain(), at = ctx.currentTime + delay
-    osc.frequency.value = hz
-    env.gain.setValueAtTime(0, at)
-    env.gain.linearRampToValueAtTime(level, at + .004)
-    env.gain.exponentialRampToValueAtTime(.0001, at + duration)
-    osc.connect(env).connect(this.bus)
-    osc.start(at)
-    osc.stop(at + duration)
+  band(source, hz, q) {
+    const filter = this.ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = hz
+    filter.Q.value = q
+    source.connect(filter)
+    return filter
+  }
+
+  track(source) {
+    if (!this.bus.gain.value) this.bus.gain.value = .76
+    this.sources.add(source)
+    source.onended = () => this.sources.delete(source)
+  }
+
+  // Short noisy impacts and damped resonances share an attack/decay envelope.
+  hit(hz, level, duration, delay = 0, q = 0, attack = .002) {
+    if (!this.ready || this.sources.size >= 24 || level <= 0) return
+    const ctx = this.ctx, at = ctx.currentTime + delay
+    const source = q ? ctx.createBufferSource() : ctx.createOscillator()
+    const env = ctx.createGain()
+    if (q) {
+      source.buffer = this.noise
+      this.band(source,hz,q).connect(env)
+    } else {
+      source.frequency.value = hz
+      source.connect(env)
+    }
+    env.connect(this.bus)
+    env.gain.setValueAtTime(0,at)
+    env.gain.linearRampToValueAtTime(level,at+attack)
+    env.gain.exponentialRampToValueAtTime(.00001,at+duration)
+    if (q) source.start(at,rand()*1.8)
+    else source.start(at)
+    this.track(source)
+    source.stop(at+duration)
+  }
+
+  // A common noise source is split into rumble and surface friction. Its stop
+  // is renewed only by live input, so stalled animation cannot leave a drone.
+  update(activity, focus, motion = 0) {
+    if (!this.ready) return
+    const ctx = this.ctx, now = ctx.currentTime
+    const fire = unit(activity), beam = unit(focus), slide = unit(Math.abs(motion))
+    if (!(fire || beam || slide)) {
+      if (this.bed) {
+        for (const gain of this.bed.gains) gain.setTargetAtTime(0,now,.009)
+        this.bed.source.stop(now+.075)
+        this.bed = null
+      }
+      this.nextPop = 0
+      return
+    }
+    const {rub, ticks, hiss} = this.surface
+    if (!this.bed || now >= this.bed.until) {
+      const source = ctx.createBufferSource()
+      source.buffer = this.noise
+      source.loop = true
+      const bands = [this.band(source,420,.83), this.band(source,rub,.94)]
+      const gains = bands.map(filter => {
+        const env = ctx.createGain()
+        env.gain.value = 0
+        filter.connect(env).connect(this.bus)
+        return env.gain
+      })
+      source.start(now,rand())
+      this.track(source)
+      this.bed = {source, gains, bands}
+    }
+    const bed = this.bed
+    bed.until = now + .45
+    bed.source.stop(bed.until)
+    bed.bands[0].frequency.setTargetAtTime(290+fire*290+slide*180,now,.06)
+    bed.bands[1].frequency.setTargetAtTime(rub*(.79+slide*.37+beam*.21),now,.045)
+    bed.gains[0].setTargetAtTime(fire*.112 + beam*.024 + slide*.031,now,.04)
+    bed.gains[1].setTargetAtTime(fire*hiss + slide*.027,now,.022)
+
+    // Vary spacing, pitch and grain with the live front, without replaying a loop.
+    if (fire > .08 && now >= this.nextPop) {
+      this.nextPop = now + .034 - Math.log(1-rand())/(ticks*(.3+.7*fire))
+      const snap = fire * (.055 + .26*rand()**3)
+      const pitch = rub*(.52+rand())
+      this.hit(pitch,snap,.012+rand()*.029,0,1.3,.0006)
+      if (rand()<.42) this.hit(pitch*1.37,snap*.57,.018,.006+rand()*.026,1.1)
+      if (snap>.17) this.hit(pitch*.43,snap*.2,.026)
+    }
   }
 
   pick() {
-    this.tone(395, .05, .079)
-    this.tone(1530, .032, .29)
-    this.tone(3480, .009, .14)
+    this.hit(580*vary(),.23,.065,0,1.1)
+    this.hit(365*vary(),.042,.084)
+    this.hit(1520*vary(),.017,.19,.004)
+  }
+
+  lift() {
+    this.hit(780*vary(),.12,.13,0,.85,.009)
+    this.hit(267*vary(),.026,.071,.025)
+  }
+
+  switchItem() {
+    const {rub,body} = this.surface
+    this.hit(rub,.116,.24,0,.95,.042)
+    if (body) {
+      this.hit(body*vary(),.065,.13,.076)
+      this.hit(body*2.6,.22,.067,.077,1.16)
+    } else {
+      this.hit(rub*.53,.14,.16,.064,.8,.017)
+      this.hit(rub*1.1,.055,.12,.101,.98)
+    }
+  }
+
+  brush(strength = 1) {
+    if (!this.ready || this.ctx.currentTime < this.nextBrush) return
+    const speed = unit(strength)
+    if (!speed) return
+    this.nextBrush = this.ctx.currentTime + .052
+    const hz = this.surface.rub*vary()
+    this.hit(hz*.69,.155*speed,.195,0,.92,.017)
+    this.hit(hz*1.18,.083*speed,.089,.018+rand()*.02,1.3)
   }
 
   win() {
-    this.tone(784, .06, .51)
-    this.tone(988, .05, .59, .095)
-    this.tone(1319, .05, .8, .19)
+    this.hit(660,.04,.48)
+    this.hit(988,.034,.63,.113)
+    this.hit(1978,.008,.36,.117)
+  }
+
+  silence() {
+    if (this.bus) this.bus.gain.value = 0
+    for (const source of this.sources) source.stop()
+    this.sources.clear()
+    this.bed = null
+    this.nextPop = this.nextBrush = 0
   }
 
   dispose() {
+    this.silence()
     this.ctx?.close?.()?.catch?.(() => {})
-    this.ctx = null
+    this.ctx = this.bus = this.noise = null
   }
 }

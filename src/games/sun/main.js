@@ -1,10 +1,12 @@
 import './style.css'
-import {items, paintSprite} from './items.js'
+import {items} from './items.js'
 import {BurnField} from './fire.js'
 import {Embers} from './particles.js'
 import {SunSound} from './sound.js'
 import {Scene} from './scene.js'
 import {createPanel} from './panel.js'
+import {PrintGuide} from './prints.js'
+import {Ash} from './ash.js'
 
 async function loadImage(url) {
   const image = new Image()
@@ -15,262 +17,396 @@ async function loadImage(url) {
 
 async function start() {
   const root = document.querySelector('.stage .viewport')
-  const [atlas, table] = await Promise.all(['/sun-things.webp','/sun-table.webp'].map(loadImage))
-  const ui = createPanel(root, atlas)
-  const {canvas, picker} = ui
+  const [atlas,table,maple] = await Promise.all(['/sun-things.webp','/sun-bench.webp','/sun-maple.webp'].map(loadImage))
+  const ui = createPanel(root,atlas,maple)
+  const {canvas,picker} = ui
   const feedback = document.getElementById('feedback-dialog')
-  const scene = new Scene(canvas, table)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const scene = new Scene(canvas,table)
   const sound = new SunSound(read('sun-sound') !== 'off')
   const saved = read('sun-complete')
-  const earned = new Set(Array.isArray(saved) ? saved.filter(i => Number.isInteger(i) && items[i]) : [])
+  const earned = new Set(Array.isArray(saved) ? saved.filter(i=>Number.isInteger(i) && items[i]) : [])
+  const best = read('sun-traces')
+  const scores = items.map((_,i)=>Number.isInteger(best[i]) && best[i]>=0 && best[i]<=100 ? best[i] : 0)
   const work = new Map()
   const keys = new Set()
-  const lens = {x:280, y:160, focus:0, heat:0, side:1}
-  let board, index = 0, etch = false
-  let pointer = null, offsetX = 0, offsetY = 0, travel = 0, wind = 0
-  let t = 0, last = performance.now(), idle = 0, liftOnIdle = false
-  const holding = () => pointer !== null || keys.has(' ')
+  const fingers = new Map()
+  const lens = {x:280,y:160,focus:0,heat:0,tilt:0}
+  let board,index=0,mode='burn'
+  let press=null,pinch=null,hover=null,travel=0,wind=0
+  let t=0,last=performance.now(),idle=0,liftOnIdle=false
+  const holding = () => !!press || keys.has(' ')
   const blocked = () => document.hidden || feedback?.open || picker.open
-  const repaint = () => scene.draw(board.embers, lens, t)
+  const repaint = () => scene.draw(board,lens,t)
 
-  function updateHint() {
-    const f = board.field
-    if (etch) {
-      ui.hint(board.marked ? '' : 'Drag to draw with light', board.marked && !holding())
-    } else if (f.complete) {
-      ui.hint(earned.size === items.length ? 'All 16 complete!' : '✓ ' + items[index].name + ' complete')
-    } else if (holding()) {
-      ui.hint('')
-    } else if (f.ignited) {
-      ui.hint('Trace fresh edges to reach 70%')
-    } else {
-      ui.hint('Hold on the object to light it')
-    }
+  function refresh() {
+    ui.update(index,mode,earned,scores,board.guide)
+    ui.progress(board.field,board.guide)
+    ui.zoom(scene.zoom)
   }
 
-  function release() {
-    if (holding()) advance(performance.now())
-    if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
-    pointer = null
-    keys.clear()
-    if (etch && board) {
-      board.field.step(0,0,0,0)
-      board.field.paint(scene.surface)
+  function hint() {
+    const {field,guide,marked,ash} = board
+    ui.active(holding())
+    if (holding() || pinch) return ui.hint('')
+    if (guide) {
+      if (guide.complete) return ui.hint('',true)
+      if (guide.coverage>.97) return ui.hint('Reset for a cleaner line')
+      return ui.hint(marked ? 'Fill in the dotted line' : 'Trace the dotted line')
     }
-    if (board) updateHint()
-    sound.update(0,0)
-    idle = 0
+    if (mode==='draw') return ui.hint(marked?'':'Drag to draw with light',marked)
+    if (field.complete) return ui.hint(earned.size===items.length ? 'All 16 complete!' : '✓ '+items[index].name+' complete')
+    if (!field.ignited) return ui.hint('Hold on the object to focus')
+    if (ash.thin && !ash.mask) return ui.hint('Swipe across the ash to brush it away')
+    ui.hint('Move to a fresh spot')
   }
 
-  function choose(i, draw = etch, reset = false) {
-    release()
-    index = (i + items.length) % items.length
-    etch = draw
-    const key = index + (etch ? items.length : 0)
-    const original = paintSprite(scene.surface, atlas, index)
-    scene.backdrop()
-    if (reset || !work.has(key)) {
-      const seed = Math.floor(Math.random() * 0xffffffff)
-      work.set(key, {
-        field:new BurnField(original, items[index].material, seed, etch),
-        embers:new Embers(seed), marked:false, cool:0
-      })
-    }
-    board = work.get(key)
+  function paint(force=false) {
     board.field.paint(scene.surface)
-    Object.assign(lens, {x:280, y:157, focus:0, heat:0, side:1})
-    liftOnIdle = board.marked
-    wind = travel = 0
-    ui.update(index, etch, earned)
-    ui.progress(board.field)
-    updateHint()
+    scene.finishSurface(board,force)
+  }
+
+  // Rebuild surface textures from the seed and a small lattice. Even after
+  // switching through all 48 boards, only the active one needs a full renderer.
+  function choose(i,nextMode=mode,reset=false) {
+    const previous = board
+    if (previous) {
+      interrupt()
+      if (previous.marked && !reset) {
+        const {key,field,seed,guide,ash,marked,cool} = previous
+        if (guide) guide.source=null
+        ash.bits.length=0
+        ash.output=null
+        work.set(key,{state:field.snapshot(),guide,ash,seed,marked,cool})
+      }
+    }
+    index=(i+items.length)%items.length
+    mode=nextMode
+    const key = mode+'-'+index
+    const original = scene.select(index,atlas,maple)
+    const memo = !reset && work.get(key)
+    work.delete(key)
+    const seed = memo?.seed ?? Math.floor(Math.random()*0xffffffff)
+    const material = items[index].material
+    const field = new BurnField(original,material,seed,mode!=='burn')
+    if (memo) field.restore(memo.state)
+    const guide = mode==='trace' ? memo?.guide || new PrintGuide(index,original) : null
+    if (guide) guide.source=original.data
+    board={key,field,guide,seed,embers:new Embers(seed,material),ash:memo?.ash || new Ash(material),
+      cool:memo?.cool || 0,marked:!!memo?.marked}
+    paint(true)
+    sound.material(material)
+    if (previous) {
+      sound.unlock()
+      sound.switchItem()
+    }
+    scene.drop = previous && !reduced ? 1 : 0
+    Object.assign(lens,{x:guide?346:239,y:guide?102:180,focus:0,heat:0,tilt:0})
+    liftOnIdle=board.marked || !!guide
+    wind=travel=idle=0
+    last=performance.now()
+    refresh()
+    hint()
     repaint()
   }
 
-  function playClick() {
+  for (const [button,key] of [[ui.burn,'burn'],[ui.etch,'draw'],[ui.trace,'trace']]) {
+    button.onclick=()=>{ if (mode!==key) choose(index,key) }
+  }
+  ui.reset.onclick = () => choose(index,mode,true)
+  ui.prev.onclick = () => choose(index-1)
+  ui.next.onclick = () => choose(index+1)
+  ui.objects.onclick = () => {
+    interrupt()
     sound.unlock()
     sound.pick()
-  }
-  function select(i, draw = etch, reset = false) {
-    playClick()
-    if (picker.open) picker.close()
-    choose(i,draw,reset)
-  }
-  ui.burn.onclick = () => { if (etch) select(index,false) }
-  ui.etch.onclick = () => { if (!etch) select(index,true) }
-  ui.reset.onclick = () => select(index,etch,true)
-  ui.prev.onclick = () => select(index-1)
-  ui.next.onclick = () => select(index+1)
-  ui.objects.onclick = () => {
-    release()
-    playClick()
     picker.showModal()
     ui.choices[index].focus({preventScroll:true})
     ui.choices[index].scrollIntoView({block:'nearest'})
   }
-  ui.choices.forEach((el,i) => { el.onclick = () => select(i) })
+  ui.choices.forEach((el,i) => { el.onclick = () => {
+    picker.close()
+    if (index!==i) choose(i)
+  } })
   ui.download.onclick = () => {
-    const link = document.createElement('a')
-    link.download = 'pocket-sun-' + items[index].name.toLowerCase().replaceAll(' ','-') + '.png'
-    link.href = scene.postcard()
+    const link=document.createElement('a')
+    link.download='pocket-sun-'+items[index].name.toLowerCase().replaceAll(' ','-')+'.png'
+    link.href=scene.postcard()
     link.click()
   }
   function showSound() {
-    ui.audio.textContent = sound.enabled ? 'Sound on' : 'Sound off'
-    ui.audio.setAttribute('aria-pressed', sound.enabled)
+    ui.audio.textContent=sound.enabled?'Sound on':'Sound off'
+    ui.audio.setAttribute('aria-pressed',sound.enabled)
   }
-  ui.audio.onclick = () => {
+  ui.audio.onclick=()=>{
     sound.setEnabled(!sound.enabled)
-    save('sun-sound',sound.enabled ? 'on' : 'off')
+    save('sun-sound',sound.enabled?'on':'off')
     showSound()
     sound.pick()
   }
 
-  // Sample pointer positions as well as animation frames so quick pen strokes
-  // survive a low refresh rate. The handle can be grabbed away from the glass.
-  function aim(x, y) {
-    const dx = x-lens.x, dy = y-lens.y
-    travel += Math.hypot(dx,dy)
-    wind = Math.min(1, Math.max(-1, wind + dx*.022))
-    lens.x = x
-    lens.y = y
-    if (etch && holding()) {
-      board.field.step(.024,x,y,1)
-      if (board.field.heat > 0) {
-        board.marked = true
-        board.cool = 2
-      }
+  function engrave(x,y) {
+    board.field.step(.024,x,y,1)
+    board.guide?.stroke(x,y)
+    if (board.field.heat>0) {
+      board.marked=true
+      board.cool=2
     }
   }
+
+  function aim(x,y) {
+    const dx=x-lens.x,dy=y-lens.y
+    travel+=Math.hypot(dx,dy)
+    wind=Math.min(1,Math.max(-1,wind+dx*.024))
+    lens.x=x
+    lens.y=y
+    if (mode!=='burn' && holding() && !press?.pending) engrave(x,y)
+  }
+
+  function finishStroke() {
+    const {guide,field} = board
+    if (mode!=='burn') {
+      field.step(0,0,0,0)
+      paint()
+    }
+    if (guide) {
+      guide.lift()
+      if (guide.score>scores[index]) {
+        scores[index]=guide.score
+        save('sun-traces',scores)
+      }
+      if (guide.complete && !board.chimed) sound.win()
+      board.chimed=guide.complete
+      refresh()
+    }
+    hint()
+    idle=0
+    sound.update(0,0)
+  }
+
+  function interrupt() {
+    const wasHolding=holding()
+    press=pinch=hover=null
+    for (const id of fingers.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+    fingers.clear()
+    keys.clear()
+    if (board && wasHolding) finishStroke()
+    sound.silence()
+  }
+
+  // The pointer can grip the wooden handle, or control the focus point
+  // directly. A quick swipe through cooled residue works like a finger brush.
   canvas.onpointerdown = e => {
-    if (e.button !== 0 || holding() || blocked()) return
+    if (e.button!==0 || blocked() || fingers.size>=2 || keys.has(' ')) return
     e.preventDefault()
     canvas.focus({preventScroll:true})
-    last = performance.now()
+    canvas.setPointerCapture(e.pointerId)
+    fingers.set(e.pointerId,e)
+    if (fingers.size===2) {
+      const [x,y,span]=twoFingers()
+      press=null
+      finishStroke()
+      pinch={span,zoom:scene.zoom,anchor:scene.toLocal(x,y)}
+      hint()
+      return
+    }
+    if (pinch) return
+    last=performance.now()
     keys.clear()
-    pointer = e.pointerId
-    canvas.setPointerCapture(pointer)
-    playClick()
-    const p = scene.toLocal(e.clientX,e.clientY)
-    const dx = p.x-lens.x, dy = p.y-lens.y
-    const r = scene.radius/scene.scale
-    const along = (dx*.743 + dy*.669)/r
-    const handle = along > 1 && along < 3.25 && Math.abs(dx*.669 - dy*.743) < r*.34
-    offsetX = handle ? dx : 0
-    offsetY = handle ? dy : 0
-    aim(p.x-offsetX,p.y-offsetY)
-    liftOnIdle = true
-    travel = wind = idle = 0
-    updateHint()
+    sound.unlock()
+    sound.pick()
+    const p=scene.toLocal(e.clientX,e.clientY)
+    const dx=p.x-lens.x, dy=p.y-lens.y, r=scene.radius/scene.scale
+    const along=(dx*.743+dy*.669)/r
+    const handle=along>1 && along<3.25 && Math.abs(dx*.669-dy*.743)<r*.34
+    press={id:e.pointerId,at:last,from:p,point:p,ox:handle?dx:0,oy:handle?dy:0,
+      pending:e.pointerType==='touch' && mode!=='burn',
+      canBrush:!handle && mode==='burn' && board.ash.canBrush(board.field,p.x,p.y)}
+    scene.drop=0
+    hover=null
+    aim(p.x-press.ox,p.y-press.oy)
+    liftOnIdle=true
+    travel=wind=idle=0
+    hint()
   }
+
   canvas.onpointermove = e => {
-    if (e.pointerId !== pointer) return
-    const p = scene.toLocal(e.clientX,e.clientY)
-    aim(p.x-offsetX,p.y-offsetY)
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId,e)
+    if (pinch && fingers.size===2) {
+      const [x,y,span]=twoFingers()
+      zoom(pinch.zoom*span/pinch.span,pinch.anchor,x,y)
+      return
+    }
+    const p=scene.toLocal(e.clientX,e.clientY)
+    if (!holding() && !pinch && e.pointerType==='mouse' && !blocked() && !keys.size) {
+      hover=p
+      idle=0
+      liftOnIdle=false
+      return
+    }
+    if (press?.id!==e.pointerId) return
+    const distance=Math.hypot(p.x-press.from.x,p.y-press.from.y)
+    if (press.pending && distance>3) {
+      press.pending=false
+      engrave(lens.x,lens.y)
+    }
+    if (press.canBrush && distance>7 && performance.now()-press.at<420) press.brushing=true
+    if (press.brushing) {
+      const a=press.point
+      const force=board.ash.sweep(board.field,a.x,a.y,p.x,p.y)
+      if (force) {
+        board.cool=2.2
+        sound.brush(force)
+      }
+    } else aim(p.x-press.ox,p.y-press.oy)
+    press.point=p
   }
-  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = e => {
-    if (e.pointerId === pointer) release()
+  canvas.onpointerleave = () => {
+    if (!holding()) {hover=null; liftOnIdle=true;idle=0}
   }
-  canvas.oncontextmenu = e => e.preventDefault()
-  canvas.onkeydown = e => {
-    if (blocked() || pointer !== null || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) return
+
+  function endPointer(e) {
+    if (!fingers.delete(e.pointerId)) return
+    if (pinch) {
+      if (!fingers.size) {pinch=null;hint()}
+      return
+    }
+    if (!press || press.id!==e.pointerId) return
+    if (e.type==='pointerup') {
+      if (press.pending) engrave(lens.x,lens.y)
+      advance(performance.now())
+      if (!press.brushing) sound.lift()
+    }
+    press=null
+    finishStroke()
+  }
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endPointer
+  canvas.oncontextmenu=e=>e.preventDefault()
+
+  function twoFingers() {
+    const [a,b]=[...fingers.values()]
+    return [(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,
+      Math.max(8,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))]
+  }
+  function zoom(z,anchor,x,y) {
+    scene.camera(z,anchor,scene.toLocal(x,y,true))
+    ui.zoom(scene.zoom)
+    idle=0
+    liftOnIdle=true
+    hover=null
+    repaint()
+  }
+  canvas.onwheel=e=>{
+    if (holding() || blocked()) return
+    e.preventDefault()
+    const delta=e.deltaY*(e.deltaMode===1?16:1)
+    zoom(scene.zoom*Math.exp(-delta*.0018),scene.toLocal(e.clientX,e.clientY),e.clientX,e.clientY)
+  }
+  ui.fit.onclick=()=>{scene.camera(1);ui.zoom(1);repaint()}
+
+  canvas.onkeydown=e=>{
+    if (blocked() || fingers.size || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) return
     e.preventDefault()
     if (e.repeat) return
-    if (!keys.size) last = performance.now()
-    if (liftOnIdle && idle > .28) {
-      lens.x = lens.y = 210
-      travel = 0
+    if (!keys.size) last=performance.now()
+    if (liftOnIdle && idle>.28) {
+      lens.x=lens.y=210
+      travel=0
     }
-    if (e.key === ' ') playClick()
+    if (e.key===' ') {sound.unlock();sound.pick()}
     keys.add(e.key)
-    liftOnIdle = false
-    idle = 0
-    updateHint()
+    hover=null
+    liftOnIdle=false
+    idle=0
+    hint()
   }
-  canvas.onkeyup = e => {
+  canvas.onkeyup=e=>{
     if (!keys.has(e.key)) return
     advance(performance.now())
     keys.delete(e.key)
-    if (e.key === ' ') {
-      if (etch) board.field.step(0,0,0,0)
-      updateHint()
-    }
+    if (e.key===' ') finishStroke()
   }
-  canvas.onblur = release
-  window.addEventListener('blur', release)
-  document.addEventListener('visibilitychange',release)
-  window.addEventListener('pagehide', () => {
-    release()
-    sound.dispose()
-  })
-
-  function frame() {
-    requestAnimationFrame(frame)
-    advance(performance.now())
-  }
+  canvas.onblur=interrupt
+  window.addEventListener('blur',interrupt)
+  document.addEventListener('visibilitychange',interrupt)
+  window.addEventListener('pagehide',()=>{interrupt();sound.dispose()})
 
   function advance(now) {
-    // Integrate the elapsed hold, including the part before pointer-up.
-    // Discard time spent in a hidden tab or a modal.
-    const dt = Math.min(1,(now-last)/1000)
-    last = now
-    if (blocked() || dt <= 0) return
-    const {field, embers} = board
+    const dt=Math.min(1,(now-last)/1000)
+    last=now
+    if (blocked() || dt<=0 || pinch) return
+    const {field,embers,ash,guide}=board
+    const active=holding() && !press?.brushing
+    idle=holding() || keys.size ? 0 : idle+dt
+    if (idle>1.6 && !board.cool && !ash.bits.length) return
+    t+=dt
+    scene.drop=Math.max(0,scene.drop-dt*4.7)
+    if (press?.pending && now-press.at>90) {
+      press.pending=false
+      engrave(lens.x,lens.y)
+    }
     if (keys.size) {
-      const dx = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
-      const dy = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))
-      const bound = v => Math.min(415, Math.max(5,v))
-      const distance = Math.min(.2,dt)*150
+      const dx=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'))
+      const dy=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))
+      const bound=v=>Math.min(415,Math.max(5,v))
+      const distance=Math.min(.2,dt)*150
       aim(bound(lens.x+dx*distance),bound(lens.y+dy*distance))
+    } else if (hover && idle<.45) {
+      const follow=1-Math.exp(-dt*35)
+      aim(lens.x+(hover.x-lens.x)*follow,lens.y+(hover.y-lens.y)*follow)
+    } else if (press?.brushing || (liftOnIdle && idle>.28)) {
+      const lift=1-Math.exp(-dt*10)
+      const portrait=scene.w<scene.h
+      const x=(scene.w*.82-scene.left)/scene.scale
+      const y=(scene.h*(portrait ? .19 : .23)-scene.top)/scene.scale
+      lens.x+=(x-lens.x)*lift
+      lens.y+=(y-lens.y)*lift
     }
-    const active = holding()
-    idle = active || keys.size ? 0 : idle + dt
-    if (idle > 1.6 && !board.cool) return
-    t += dt
-    if (liftOnIdle && idle > .28) {
-      // Lift the glass after release so it doesn't cover the player's marks.
-      const lift = 1-Math.exp(-dt*8)
-      const portrait = canvas.clientWidth < canvas.clientHeight
-      lens.x += ((portrait ? 338 : 434)-lens.x)*lift
-      lens.y += ((portrait ? 16 : 104)-lens.y)*lift
-    }
-    const target = !active ? 0 : etch ? 1 : 1/(1+travel/(dt*360))
-    travel = 0
-    wind *= Math.exp(-dt*4)
-    const settle = step => { lens.focus += (target-lens.focus)*(1-Math.exp(-step*9)) }
-    if (active || board.cool) {
-      const won = field.complete
-      // Keep fire and particles in sync even if the display is very slow.
-      const steps = Math.ceil(dt*10)
-      for (let i=0; i<steps; i++) {
+    const speed=travel/dt
+    const target=!active?0:mode!=='burn'?1:1/(1+speed/360)
+    travel=0
+    lens.tilt+=(wind-lens.tilt)*(1-Math.exp(-dt*14))
+    wind*=Math.exp(-dt*5)
+    const settle = step => {lens.focus+=(target-lens.focus)*(1-Math.exp(-step*9))}
+    if (active || board.cool || ash.changed) {
+      const won=field.complete
+      const steps=Math.ceil(dt*10)
+      for (let i=0;i<steps;i++) {
         settle(dt/steps)
-        field.step(dt/steps,lens.x,lens.y,active ? (etch ? 1 : lens.focus) : 0)
+        const power=active && !press?.pending ? (mode!=='burn'?1:lens.focus) : 0
+        field.step(dt/steps,lens.x,lens.y,power)
         embers.step(dt/steps,field.emitters,wind)
+        ash.step(dt/steps)
       }
-      if (field.heat > 0) board.marked = true
-      field.paint(scene.surface)
-      board.cool = active ? 4.5 : Math.max(0,board.cool-dt)
+      if (field.heat>0) board.marked=true
+      paint()
+      board.cool=active?4.5:Math.max(0,board.cool-dt)
       if (field.complete && !won) {
         earned.add(index)
         save('sun-complete',[...earned])
         sound.win()
-        ui.update(index,etch,earned)
-        updateHint()
+        refresh()
+        hint()
       }
-      ui.progress(field)
+      ui.progress(field,guide)
     } else settle(dt)
-    lens.heat = active ? field.heat : 0
-    sound.update(field.activity,active ? lens.focus : 0)
+    lens.heat=active?field.heat:0
+    sound.update(field.activity,active?lens.focus:0,active?Math.min(1,speed/460):0)
     repaint()
   }
+
   showSound()
   scene.resize()
   choose(0)
-  new ResizeObserver(() => {scene.resize();repaint()}).observe(canvas)
+  new ResizeObserver(()=>{scene.resize();ui.zoom(1);repaint()}).observe(canvas)
+  function frame() {
+    requestAnimationFrame(frame)
+    advance(performance.now())
+  }
   requestAnimationFrame(frame)
 }
 
-start().catch(error => {
+start().catch(error=>{
   console.error(error)
-  document.querySelector('.stage .viewport').innerHTML = '<a href="">Could not load Pocket Sun. Tap to retry.</a>'
+  document.querySelector('.stage .viewport').innerHTML='<a href="">Could not load Pocket Sun. Tap to retry.</a>'
 })

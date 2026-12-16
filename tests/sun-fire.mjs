@@ -133,3 +133,63 @@ test('etch sweeps a continuous nib, lifts between strokes, and keeps marks', () 
   assert.equal(field.progress, 0)
   assert.equal(field.emitters.length, 0)
 })
+
+test('cooled edges fracture paper and fabric, brown food and leave wood and wax intact', () => {
+  const source = cutout()
+  const samples = {}
+  for (const name of ['paper','leaf','cloth','wood','cork','sweet','bread','wax']) {
+    const field = new BurnField(source, name, 43)
+    assert.equal(field.charAt(210,210),0)
+    hold(field, 4.5)
+    hold(field, 4, 210, 210, 0)
+    assert.ok(field.charAt(210,210) > .8)
+    assert.equal(field.charAt(415,415),0)
+    assert.equal(field.charAt(-1,210),0)
+    const pixels = render(field)
+    let holes = 0, red = 0, green = 0
+    for (let y = 186; y < 234; y++) {
+      for (let x = 186; x < 234; x++) {
+        const i = offset(x,y)
+        if (pixels[i+3] < 100) holes++
+        red += pixels[i]
+        green += pixels[i+1]
+      }
+    }
+    samples[name] = {red, green, holes}
+  }
+  for (const name of ['wood','cork','sweet','bread','wax']) assert.equal(samples[name].holes,0,name)
+  for (const name of ['paper','leaf','cloth']) assert.ok(samples[name].holes>30,name)
+  assert.ok(samples.wood.red < samples.bread.red)
+  assert.ok(samples.bread.red > samples.bread.green * 1.5)
+  assert.ok(samples.sweet.green > samples.bread.green)
+  assert.ok(samples.wax.green > samples.sweet.green)
+})
+
+test('switching objects preserves sub-frame progress and restores a painted or etched surface', () => {
+  const source = cutout()
+  for (const etch of [false,true]) {
+    const field = new BurnField(source,'paper',7,etch)
+    hold(field,2)
+    field.step(.011,213,200,0)
+    const snapshot = field.snapshot()
+    assert.equal(Object.values(snapshot).filter(v=>typeof v==='object').length,1)
+    assert.ok(snapshot.level.byteLength < 50000)
+    const copy = new BurnField(source,'paper',7,etch).restore(snapshot)
+    assert.deepEqual(render(field),render(copy))
+    const ctx = {putImageData(){}}
+    copy.paint(ctx)
+    assert.equal(copy.surfaceChange,true)
+    copy.paint(ctx)
+    assert.equal(copy.surfaceChange,false)
+    field.step(.012,145,178,1)
+    copy.step(.012,145,178,1)
+    copy.paint(ctx)
+    assert.equal(copy.surfaceChange,true)
+    hold(field,1,145,178)
+    hold(copy,1,145,178)
+    assert.deepEqual(field.snapshot(),copy.snapshot())
+    assert.deepEqual(render(field),render(copy))
+    assert.notDeepEqual(field.level,snapshot.level)
+    if (etch) assert.equal(copy.charAt(145,178),0)
+  }
+})

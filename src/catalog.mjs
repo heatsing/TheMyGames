@@ -5,8 +5,8 @@ export const games = [
   {
     i: 9, slug: 'pocket-sun', entry: 'sun', mode: 'arcade', nextId: 3,
     name: "Pocket Sun", cat: 'Simulation',
-    desc: "Magnifying glass game · Focus sunlight, trace scorch marks and light up 16 objects.",
-    help: "Drag the magnifying glass over a maple leaf, a paper crane or 14 other objects. Hold to focus, then trace a glowing trail and complete your collection.",
+    desc: "Magnifying glass game · Light 16 objects, brush away ash, draw with light or trace patterns.",
+    help: "Move the magnifying glass, hold to focus and swipe away the ash. Explore 16 objects, draw with light or trace each pattern to beat your best score.",
     base: 1256, interval: 43
   },
   {

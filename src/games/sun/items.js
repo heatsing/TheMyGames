@@ -18,12 +18,13 @@ export const items = [
   ['Wood heart', 'wood', 1091, 1096, 300],
 ].map(([name, material, x, y, size]) => ({name, material, x, y, size}))
 
-export function paintSprite(ctx, atlas, index) {
+export function paintSprite(ctx, atlas, index, maple) {
   const {x, y, size} = items[index]
   const side = ctx.canvas.width
   const d = side * .94
   ctx.clearRect(0, 0, side, side)
-  ctx.drawImage(atlas, x - size/2, y - size/2, size, size, (side-d)/2, (side-d)/2, d, d)
+  if (index === 0 && maple) ctx.drawImage(maple, (side-d)/2, (side-d)/2, d, d)
+  else ctx.drawImage(atlas, x - size/2, y - size/2, size, size, (side-d)/2, (side-d)/2, d, d)
   // Drop stray translucent pixels outside the cutout. Leave a soft edge.
   const image = ctx.getImageData(0, 0, side, side)
   for (let i = 3; i < image.data.length; i += 4) {

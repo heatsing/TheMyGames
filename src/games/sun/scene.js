@@ -1,4 +1,5 @@
 import {drawLens} from './lens.js'
+import {paintSprite} from './items.js'
 
 function layer(size = 1) {
   const canvas = document.createElement('canvas')
@@ -10,13 +11,13 @@ export function drawTable(c, table) {
   const {width:w, height:h} = c.canvas
   const zoom = Math.max(w/table.width, h/table.height)
   const sw = table.width*zoom, sh = table.height*zoom
-  c.drawImage(table, (w-sw)/2, (h-sh)/2, sw, sh)
+  c.drawImage(table,(w-sw)/2,(h-sh)/2,sw,sh)
   const shade = c.createRadialGradient(w*.47,h*.43,0,w*.5,h*.5,Math.hypot(w,h)*.56)
-  shade.addColorStop(0, '#fffacd18')
-  shade.addColorStop(.56, '#5a210d21')
-  shade.addColorStop(1, '#260d09a3')
+  shade.addColorStop(0,'#fffacd0d')
+  shade.addColorStop(.63,'#5a210d0a')
+  shade.addColorStop(1,'#260d0966')
   c.fillStyle = shade
-  c.fillRect(0, 0, w, h)
+  c.fillRect(0,0,w,h)
 }
 
 export class Scene {
@@ -26,73 +27,149 @@ export class Scene {
     this.base = layer()
     this.scene = layer()
     this.surface = layer(420)
+    this.shadow = layer(240)
+    this.mask = layer(420)
+    this.maskData = this.mask.createImageData(420,420)
+    this.zoom = 1
+    this.drop = 0
   }
 
   resize() {
     const screen = this.screen.canvas
-    const ratio = Math.min(devicePixelRatio || 1, 2, 1850/Math.max(screen.clientWidth, screen.clientHeight))
-    const w = Math.max(1, Math.round(screen.clientWidth * ratio))
-    const h = Math.max(1, Math.round(screen.clientHeight * ratio))
+    const ratio = Math.min(devicePixelRatio || 1, 2, 1850/Math.max(screen.clientWidth,screen.clientHeight))
+    this.w = Math.max(1,Math.round(screen.clientWidth * ratio))
+    this.h = Math.max(1,Math.round(screen.clientHeight * ratio))
     for (const c of [screen, this.base.canvas, this.scene.canvas]) {
-      c.width = w
-      c.height = h
+      c.width = this.w
+      c.height = this.h
     }
-    // Reserve room for the HUD in portrait and let the object fill short screens.
-    const side = Math.min(w*.99, h*(h/ratio < 460 ? .97 : .84))
-    this.scale = side/420
-    this.left = (w-side)/2
-    this.top = (h-side)/2
-    this.radius = side * (w < h ? .18 : .207)
-    this.backdrop()
+    // Leave space for the tray in portrait. A macro view can fill that space.
+    const side = Math.min(this.w*.99,this.h*(this.h/ratio < 460 ? .94 : .84))
+    this.unit = side/420
+    this.camera(1)
+    drawTable(this.base,this.table)
   }
 
-  backdrop() {
-    const c = this.base, s = this.scale
-    drawTable(c, this.table)
-    // Bake contact and soft shadows once per object, leaving the surface dynamic.
+  camera(zoom, anchor={x:210,y:210}, destination=anchor) {
+    const contain = (pos, shift) => Math.max(-shift, Math.min(shift, pos))
+    this.zoom = Math.min(2.5,Math.max(1,zoom))
+    this.scale = this.unit*this.zoom
+    const range = 210*(this.scale - this.unit)
+    this.panX = contain((destination.x-210)*this.unit-(anchor.x-210)*this.scale,range)
+    this.panY = contain((destination.y-210)*this.unit-(anchor.y-210)*this.scale,range)
+    this.left = this.w/2+this.panX-this.scale*210
+    this.top = this.h/2+this.panY-this.scale*210
+    this.radius = this.unit*(this.w<this.h ? 74 : 84)*Math.sqrt(this.zoom)
+  }
+
+  toLocal(x, y, neutral = false) {
+    const rect = this.screen.canvas.getBoundingClientRect()
+    const u = (x-rect.left)*this.w/rect.width
+    const v = (y-rect.top)*this.h/rect.height
+    return neutral ? {x:(u-this.w/2)/this.unit+210,y:(v-this.h/2)/this.unit+210} :
+      {x:(u-this.left)/this.scale,y:(v-this.top)/this.scale}
+  }
+
+  select(index, atlas, maple) {
+    this.camera(1)
+    // The first object has its own macro photograph. Retain the original
+    // high-frequency veins wherever the simulation has not marked the leaf.
+    if (index === 0) {
+      this.photo ??= layer(1120)
+      this.detail ??= layer(1120)
+      if (!this.ready) paintSprite(this.photo,atlas,0,maple)
+      this.ready = true
+    }
+    this.macro = index===0
+    this.depth = [5,3,12,14,5,7,5,17,24,4,8,12,4,11,5,10][index]
+    this.nextShadow = 0
+    return paintSprite(this.surface,atlas,index,maple)
+  }
+
+  finishSurface(board,force=false) {
+    const {field,ash} = board
+    const brushed = ash.changed
+    ash.apply(field.image,this.surface)
+    if (!field.surfaceChange && !brushed && !force) return
+    if (this.macro) {
+      const source = new Uint32Array(field.source.buffer,field.source.byteOffset,420*420)
+      const current = new Uint32Array(field.image.data.buffer,field.image.data.byteOffset,420*420)
+      const mask = this.maskData.data
+      for(let i=0;i<source.length;i++) {
+        mask[4*i+3] = source[i]===current[i] && !ash.mask?.[i] ? 0 : 255
+      }
+      this.mask.putImageData(this.maskData,0,0)
+      const d = this.detail
+      d.clearRect(0,0,1120,1120)
+      d.drawImage(this.photo.canvas,0,0)
+      d.globalCompositeOperation='destination-out'
+      d.drawImage(this.mask.canvas,0,0,1120,1120)
+      d.globalCompositeOperation='source-over'
+    }
+    this.shadowDirty = true
+  }
+
+  castShadow() {
+    // Recompute the silhouette as the holes open up. The unmarked wood
+    // underneath then catches the same sunlight as the rest of the table.
+    const c = this.shadow
+    c.clearRect(0,0,240,240)
     c.save()
-    c.translate(this.left, this.top)
-    c.scale(s, s)
-    for (const [blur, depth, opacity] of [[11,9,.45],[2,2,.55]]) {
-      c.shadowColor = 'rgba(45,15,2,' + opacity + ')'
-      c.shadowBlur = blur*s
-      c.shadowOffsetX = depth*s*.72 + c.canvas.width
-      c.shadowOffsetY = depth*s
-      c.drawImage(this.surface.canvas,-c.canvas.width/s,0)
+    for(const [blur,offset,alpha] of [[this.depth*.67,this.depth*.52,.51],[1.4,1,.56]]) {
+      c.shadowColor = 'rgba(39,19,9,'+alpha+')'
+      c.shadowBlur = blur
+      c.shadowOffsetX = 240+offset*.72
+      c.shadowOffsetY = offset
+      c.drawImage(this.surface.canvas,-225,15,210,210)
     }
     c.restore()
+    this.shadowDirty=false
   }
 
-  toLocal(x, y) {
-    const rect = this.screen.canvas.getBoundingClientRect()
-    return {
-      x: ((x-rect.left)*this.screen.canvas.width/rect.width - this.left)/this.scale,
-      y: ((y-rect.top)*this.screen.canvas.height/rect.height - this.top)/this.scale
-    }
-  }
-
-  draw(embers, lens, t) {
-    const c = this.scene
-    c.drawImage(this.base.canvas,0,0)
-    c.save()
-    c.translate(this.left, this.top)
-    c.scale(this.scale, this.scale)
+  artwork(c) {
     c.drawImage(this.surface.canvas,0,0)
-    embers.draw(c)
+    if(this.macro) c.drawImage(this.detail.canvas,0,0,420,420)
+  }
+
+  draw(board,lens,t) {
+    const c = this.scene
+    const z = this.zoom
+    c.drawImage(this.base.canvas,this.w*(1-z)/2+this.panX,this.h*(1-z)/2+this.panY,this.w*z,this.h*z)
+    c.save()
+    c.translate(this.left,this.top)
+    c.scale(this.scale,this.scale)
+    if (this.shadowDirty && t>=this.nextShadow) {
+      this.castShadow()
+      this.nextShadow = t+.09
+    }
+    const drop = this.drop
+    if (drop) {
+      c.translate(210+drop*22,210-drop*22)
+      c.rotate(drop*.09)
+      c.translate(-210,-210)
+    }
+    c.globalAlpha = 1-drop*.45
+    c.drawImage(this.shadow.canvas,-30+drop*8,-30+drop*22,480,480)
+    if(drop) c.translate(0,-drop*12)
+    c.globalAlpha = 1
+    this.artwork(c)
+    board.guide?.draw(c)
+    board.embers.draw(c)
+    board.ash.draw(c)
     c.restore()
     this.screen.drawImage(c.canvas,0,0)
     const x = this.left + this.scale*lens.x, y = this.top + this.scale*lens.y
-    drawLens(this.screen, c.canvas, x, y, this.radius, lens.focus, lens.heat, t, lens.side)
+    drawLens(this.screen,c.canvas,x,y,this.radius,lens.focus,lens.heat,t,1,lens.tilt)
   }
 
   postcard() {
-    const c = layer(960)
-    drawTable(c, this.table)
-    c.shadowColor = '#30110599'
-    c.shadowOffsetX = 6
-    c.shadowOffsetY = 10
-    c.shadowBlur = 16
-    c.drawImage(this.surface.canvas, 60, 60, 840, 840)
+    const c = layer(1200)
+    drawTable(c,this.table)
+    c.translate(75,75)
+    c.scale(2.5,2.5)
+    if(this.shadowDirty) this.castShadow()
+    c.drawImage(this.shadow.canvas,-30,-30,480,480)
+    this.artwork(c)
     return c.canvas.toDataURL('image/png')
   }
 }

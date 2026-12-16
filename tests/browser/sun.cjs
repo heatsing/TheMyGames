@@ -41,6 +41,18 @@ async function verify() {
     await desk.mouse.down()
     await game.locator('.ps-label.earned').waitFor({timeout:30000})
     await desk.mouse.up()
+    // A fast sweep on a cooled patch should change the surface without
+    // destroying the completion record.
+    await game.getByText(/Maple leaf complete/).waitFor()
+    await desk.mouse.move(640,426)
+    await desk.mouse.down()
+    await desk.mouse.move(806,422,{steps:4})
+    await desk.mouse.up()
+    await game.locator('.ps-label.earned').waitFor()
+    await desk.mouse.wheel(0,-280)
+    await game.locator('.ps-fit').waitFor()
+    await game.locator('.ps-fit').click()
+    assert.ok(!await game.locator('.ps-fit').isVisible())
     await game.locator('.ps-reset').click()
     assert.equal(await game.locator('.ps-label span').textContent(),'0%')
     await game.locator('[data-feedback-open]').click()
@@ -71,6 +83,34 @@ async function verify() {
     await phone.waitForSelector('.ps-board')
     const touch = await phone.context().newCDPSession(phone)
     const move = (type,x,y) => touch.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]})
+    const pinch = (type,ps) => touch.send('Input.dispatchTouchEvent',{type,
+      touchPoints:ps.map((x,id)=>({id,x,y:360}))})
+    await pinch('touchStart',[150,220])
+    await pinch('touchMove',[93,285])
+    await pinch('touchEnd',[])
+    await phone.waitForSelector('.ps-fit',{timeout:5000})
+    await phone.tap('.ps-fit')
+    assert.equal(await phone.textContent('.ps-label span'),'0%')
+
+    await phone.tap('.ps-trace')
+    const boxPhone=await phone.locator('.ps-board').boundingBox()
+    const scale=boxPhone.width*.99/420
+    const path=[[214,299],[169,270],[140,246],[128,220],[139,194],[163,184],[190,190],
+      [214,209],[241,189],[267,184],[289,198],[297,221],[280,254],[243,282],[214,299]]
+    for (const [i,[x,y]] of path.entries()) {
+      await move(i?'touchMove':'touchStart',boxPhone.x+boxPhone.width/2+(x-210)*scale,
+        boxPhone.y+boxPhone.height/2+(y-210)*scale)
+    }
+    await move('touchEnd')
+    await phone.waitForSelector('.ps-label.earned',{timeout:5000})
+    await phone.waitForSelector('.ps-download',{timeout:5000})
+    const record=await phone.textContent('.ps-label small')
+    assert.match(record,/Best (?:[89][0-9]|100)%/)
+    await phone.tap('.ps-reset')
+    assert.equal(await phone.textContent('.ps-label small'),record)
+    assert.equal(await phone.textContent('.ps-label span'),'0%')
+    await phone.tap('.ps-burn')
+    console.log('Brush, wheel, pinch, touch heart, score, reset and record passed')
     await phone.tap('.ps-objects')
     const objects = phone.locator('.ps-grid button')
     assert.equal(await objects.count(),16)

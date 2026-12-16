@@ -137,7 +137,8 @@ jobs:
             [[ $(wc -l < games) -ge 9 ]] || return 1
             grep -qx '/games/pocket-sun/' games || return 1
             grep -q '/games/pocket-sun/' index.html || return 1
-            get /sun-table.webp table.webp && grep -aq '^RIFF' table.webp || return 1
+            get /sun-bench.webp table.webp && grep -aq '^RIFF' table.webp || return 1
+            get /sun-maple.webp leaf.webp && grep -aq '^RIFF' leaf.webp || return 1
             get /sun-things.webp objects.webp && grep -aq '^RIFF' objects.webp || return 1
             grep -q 'data-feedback-open' index.html || return 1
             get /feedback.js feedback.js && grep -q 'feedback.php' feedback.js || return 1

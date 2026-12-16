@@ -1,6 +1,6 @@
-// All motion is in object space. A single sprite sheet is shared by every item.
+// Flame sprites sample a periodic field carried upward by the draft.
 const frames = 40, width = 56, height = 88, columns = 8
-const smoke = frames, glow = smoke + 3
+const smoke = frames, glow = smoke + 7
 const unit = x => Math.min(1, Math.max(0, x))
 let sheet
 
@@ -18,7 +18,6 @@ function makeSheet(canvas) {
   const pixels = ctx.createImageData(w, h)
   const data = pixels.data
 
-  // Advect periodic noise upwards, looping without a seam at the last frame.
   const rng = random(451)
   const field = Float32Array.from({length: 256}, () => rng() * 2 - 1)
   function noise(x, y) {
@@ -34,44 +33,64 @@ function makeSheet(canvas) {
     const offset = frame % columns * width + Math.floor(frame / columns) * w * height
     const phase = frame * 16 / frames
     for (let row = 0; row < height; row++) {
-      const y = 1.06 - (row + .5) / height * 1.2
-      const z = 6 * y - phase
-      const bend = (.09 + .27 * y) * noise(5, z)
+      const y = 1.05 - (row + .5) / height * 1.15
+      const z = 5 * y - phase
+      const bend = (.033 + .51 * y) * noise(5.9, z)
+      const plume = .72 + noise(12, z) * .18
       for (let col = 0; col < width; col++) {
         const x = (col + .5) / width * 2 - 1
         const p = (offset + row * w + col) * 4
         if (frame < frames) {
-          const swirl = noise(3 * x, 4.4 * y - phase)
-          const dx = x - bend + (.12 + .24 * y) * swirl
-          const eddy = noise(7 * dx + 5, 11 * y - phase)
-          const envelope = 1 - y * 1.38 - dx * dx * (2.2 + y)
-          const heat = envelope + (.18 + .38 * y) * (swirl + .52 * eddy + .22 * noise(17 * x, 24 * y - 2 * phase))
-          const foot = unit((y + .11 - x * x * .14 + .06 * eddy) * 6.5)
+          if (Math.abs(x-bend) > .91 - .24*y) continue
+          const swirl = noise(2.8 * x + 8, z - .5 * x)
+          const dx = x - bend + (.08 + .32 * y) * swirl
+          if (Math.abs(dx) > .84 - .27*y) continue
+          const roll = noise(5 * dx + 11, z * 2 + swirl)
+          const wisp = noise(12 * dx + roll + 3, z * 3 - swirl)
+          const across = dx + (.075 + .093*y) * (roll + .3 * wisp)
+          const taper = .55 * (1 - y / plume)
+          const inside = taper - Math.abs(across) + (.065 + .104*y) * (swirl + roll + .6*wisp)
+          if (inside < -.032) continue
+          const depth = unit(inside * 6)
+          const root = unit((y + .08 - x*x*.14 + .05*roll)*6)
+          const heat = unit(.77 - 1.03*y + .25*swirl + .18*roll + .08*wisp)
+          const edge = unit(1 - Math.abs(inside-.06)*18)
+          const brightness = unit((heat*.81 + .15*depth + .22*edge)*(.47+.53*root))
           data[p] = 255
-          data[p + 1] = 53 + 222 * heat
-          data[p + 2] = 12 + 240 * Math.max(0, heat - .55)
-          data[p + 3] = 246 * unit(heat * 3.8) * foot * unit((1 - y) * 5) * unit((1 - Math.abs(x)) * 6)
+          data[p+1] = 33 + brightness*242
+          data[p+2] = 4 + 239*unit((brightness-.45)*1.72)**2
+          const opacity = unit((inside+.032)*12) * (.38 + .58*brightness + edge*.3)
+          data[p+3] = 254 * opacity * root * unit((1-y)*5) * unit((1-Math.abs(x))*10)
         } else {
-          const dy = (row + .5) / height * 2 - 1
-          const falloff = unit(1 - x * x - dy * dy)
+          const v = (row + .5) / height * 2 - 1
+          const falloff = unit(1 - x * x - v * v)
+          if (!falloff) continue
           if (frame === glow) {
             data[p] = 255
-            data[p + 1] = 42 + 95 * falloff ** 5
-            data[p + 2] = 8
-            data[p + 3] = 176 * falloff ** 3
+            data[p + 1] = 50 + 104 * falloff ** 6
+            data[p + 2] = 17
+            data[p + 3] = 172 * falloff ** 3
           } else {
-            const n = noise(x * 4, dy * 4 + frame * 5) + .55 * noise(x * 11, dy * 11)
-            const gray = 46 + 72 * (frame - smoke) + 18 * n
-            data[p] = gray
-            data[p + 1] = gray - 3
-            data[p + 2] = gray - 4
-            data[p + 3] = 230 * falloff ** 1.8 * unit(.66 + n * .5)
+            const a = frame - smoke
+            const nx = noise(x*1.57 + 3*a, v*1.6 + a)
+            const ny = noise(x*1.7 + a, v*1.7 - a)
+            const u = x + .34 * ny, b = v + .27 * nx
+            const roll = noise(u*2.65-a, b*3+a)
+            const n = noise(5*u + roll + a, 5*b - a + ny)
+            const fine = noise(13*u + .4*n,13*b)
+            const filament = unit(1-Math.abs(roll+.25*n-.25)*6)
+            const density = unit(.4 + .38*nx + .09*n + .09*fine + .25*roll + .30*filament)
+            const gray = (a<3 ? 106 : 238) + 20 * n
+            data[p] = gray - 6
+            data[p+1] = gray
+            data[p+2] = gray + 8
+            data[p+3] = unit(falloff*2) * falloff * density * 238
           }
         }
       }
     }
   }
-  ctx.putImageData(pixels, 0, 0)
+  ctx.putImageData(pixels,0,0)
   return atlas
 }
 
@@ -81,24 +100,34 @@ function sprite(ctx, frame, x, y, w, h, alpha) {
     width, height, x - w / 2, y - h / 2, w, h)
 }
 
+// Plume height, visible smoke and escaping flecks.
+const reactions = {
+  paper: [1, 1, 1], leaf: [1, 1, 1.2], cloth: [.88, 1.24, .77],
+  cork: [.69, 1.32, .57], wood: [.72, 1.4, .63], bread: [.33, .98, .12],
+  sweet: [.26, 1.04, 0], wax: [0, .59, 0]
+}
+
 export class Embers {
-  constructor(seed = 1) {
+  constructor(seed = 1, material = 'paper') {
     this.rand = random(seed)
     this.flames = []
     this.motes = []
     this.time = 0
+    const [height, smoke, flecks] = reactions[material] || reactions.paper
+    this.height = height
+    this.smoke = smoke
+    this.flecks = flecks
   }
 
   step(dt, emitters, wind = 0) {
     dt = Math.min(.1, Math.max(0, dt))
     this.time += dt
     const rand = this.rand, flames = this.flames, motes = this.motes
-    // Match nearby points as the glowing edge advances, retaining phase and
-    // emission timers. Retire disappearing tips over a few frames.
+    // Track the same tongue across simulation cells to keep its phase continuous.
     for (const f of flames) f.active = false
-    for (const {x, y, power} of emitters) {
+    for (const {x, y, power, dx = 0, dy = 0} of emitters) {
       if (!(power > 0)) continue
-      let hit, best = 18 ** 2
+      let hit, best = 20 ** 2
       for (const f of flames) {
         if (f.active) continue
         const distance = (f.x - x) ** 2 + (f.y - y) ** 2
@@ -108,38 +137,52 @@ export class Embers {
         }
       }
       if (!hit) {
-        hit = {x, y, heat: 0, phase: rand() * frames, flip: rand() < .5 ? -1 : 1,
-          puff: 0, spark: rand(), size: .82 + rand() * .36}
+        hit = {x, y, heat:0, peak:power, phase:rand()*frames, flip:rand()<.5 ? -1 : 1,
+          size:.64 + rand()*.66, speed:.73 + rand()*.55, puff:0, spark:rand()}
         flames.push(hit)
       }
       hit.active = true
-      hit.x += (x - hit.x) * unit(dt * 20)
-      hit.y += (y - hit.y) * unit(dt * 20)
-      const target = power < .26 ? 0 : .16 + (power - .26) * .84 / .74
-      hit.heat += (target - hit.heat) * unit(dt * 12)
+      hit.dx = dx
+      hit.dy = dy
+      hit.peak = Math.max(power, hit.peak)
+      const advance = 11 * (1 - power / hit.peak)
+      hit.x += (x + dx * advance - hit.x) * unit(dt * 22)
+      hit.y += (y + dy * advance - hit.y) * unit(dt * 22)
+      const target = power < .26 ? 0 : .18 + (power - .26) * .82 / .74
+      // Neighbouring tongues alternately rise into a shared plume, then subside.
+      const breeze = Math.sin(this.time*7 + x*.064 + y*.051)
+      const angle = hit.phase * 8 * Math.PI / frames
+      const pulse = Math.sin(angle) + Math.sin(angle*2)*.46
+      const crest = unit(.53 + .5*breeze + .38*pulse + (hit.size-.87)*.9)
+      const strength = this.height < .4 ? unit(crest*2.4-1.58)*.65 : .13+.87*crest
+      hit.heat += (target*strength - hit.heat) * unit(dt * 15)
       hit.puff -= dt
-      hit.spark -= dt * target * 3
-      if (hit.puff <= 0 && motes.length < 125) {
-        hit.puff = (.175 + rand() * .1) / (.52 + power)
-        motes.push({kind: 'smoke', x: x + rand() * 7 - 3.5, y: y - target * 12,
-          vx: rand() * 15 - 7.5, vy: -38 - 30 * power - rand() * 30,
-          age: 0, life: 1.3 + rand() * .86, phase: rand() * 6.28, size: .7 + rand() * .5,
-          alpha: .33 + power * .13})
+      hit.spark -= dt * target * 2.2 * this.flecks
+      if (hit.puff <= 0 && motes.length < 74) {
+        hit.puff = (.16 + rand() * .1) * (target ? 2.10 : .68)
+        const lift = target * this.height
+        motes.push({kind:'smoke', x:hit.x, y:hit.y - lift*16, vx:rand()*12-6,
+          vy:-52 - 26*lift - rand()*21, phase:rand()*6.28,
+          variant:smoke+(target ? Math.floor(rand()*7) : 3+Math.floor(rand()*4)),
+          age:0, life:1.27 + rand()*.77, size:.7 + rand()*.55, alpha:this.smoke * (target ? .62 : .68)})
       }
-      if (target && hit.spark <= 0 && motes.length < 160) {
-        hit.spark = .45 + rand()
-        const ash = rand() < .26
-        motes.push({kind: ash ? 'ash' : 'spark', x, y: y - target * 5,
-          vx: rand() * 54 - 27, vy: -55 - rand() * 92, phase: rand() * 6.28,
-          age: 0, life: (ash ? 1 : .32) + rand() * .57, size: .55 + rand() * 1.3})
+      if (target && this.flecks && hit.spark <= 0 && motes.length < 120) {
+        hit.spark = .6 + rand()
+        const ash = rand() < .39
+        motes.push({kind:ash ? 'ash' : 'spark', x, y:y-target*5, vx:rand()*54-27,
+          vy:-53-rand()*(ash ? 42 : 143), phase:rand()*6.28, age:0,
+          life:(ash ? .87 : .26)+rand()*.59, size:.61+rand()*.94})
       }
     }
     for (let i = flames.length - 1; i >= 0; i--) {
       const f = flames[i]
       if (!f.active) f.heat -= dt * 6
-      if (!f.active && f.heat <= 0) flames.splice(i, 1)
-      f.phase = (f.phase + dt * 30 * f.size) % frames
-      f.lean = wind * .4 + Math.sin(this.time * 6 + f.x * .08) * .09
+      if (!f.active && f.heat <= 0) {
+        flames.splice(i, 1)
+        continue
+      }
+      f.phase = (f.phase + dt * 32 * f.speed) % frames
+      f.lean = wind * .44 + Math.sin(this.time*5.3 + f.x*.032 + f.y*.009)*.123
     }
     for (let i = motes.length - 1; i >= 0; i--) {
       const m = motes[i]
@@ -149,9 +192,14 @@ export class Embers {
         motes.pop()
         continue
       }
-      m.x += dt * (m.vx + wind * 49 + Math.sin(m.phase + m.age * 6) * 18)
+      // The larger drift is shared across the object. Smaller eddies widen as
+      // smoke lifts off, so adjacent wisps stay together before dispersing.
+      const curl = Math.sin(this.time*3.24 + m.y*.066 + m.x*.019)
+      const drift = wind * 52 + curl * Math.min(38, m.age*57)
+      m.sway = drift*.009
+      m.x += dt * (m.vx + drift + Math.sin(m.phase + m.age*6) * 8)
       m.y += dt * m.vy
-      if (m.kind !== 'smoke') m.vy += dt * 68
+      if (m.kind !== 'smoke') m.vy += dt * (m.kind === 'ash' ? 110 : 64)
     }
   }
 
@@ -162,40 +210,66 @@ export class Embers {
     for (const m of this.motes) {
       if (m.kind !== 'smoke') continue
       const t = m.age / m.life
-      const s = (11 + t * 78) * m.size
-      const opacity = m.alpha * unit(t * 14) * (1 - t) ** 1.35
-      if (opacity < .018) continue
-      const shade = Math.floor(t * 3)
-      const mix = shade === 2 ? 0 : unit((t * 3 - shade - .7) / .3)
-      sprite(ctx, smoke + shade, m.x, m.y, s, s * 1.25, opacity * (1 - mix))
-      if (mix > 0) sprite(ctx, smoke + shade + 1, m.x, m.y, s, s * 1.25, opacity * mix)
+      const alpha = m.alpha * unit(t*13) * (1-t)**1.5
+      if (alpha < .025) continue
+      const s = (7 + 83*t) * m.size
+      const h = Math.min(s*3.5,22+s*1.15)
+      if (m.age < .24 || alpha < .09) {
+        sprite(ctx,m.variant,m.x,m.y,s,h,alpha)
+      } else {
+        ctx.save()
+        ctx.translate(m.x, m.y)
+        const fade = unit((m.age-.24)*4) * unit((alpha-.09)*9)
+        ctx.rotate(fade*(m.sway + t*.88*Math.sin(m.phase+t*3)))
+        sprite(ctx,m.variant,0,0,s,h,alpha)
+        ctx.restore()
+      }
     }
     for (const f of this.flames) {
-      if (f.heat <= .01) continue
-      const s = 22 + f.heat * 65
-      sprite(ctx, glow, f.x, f.y - s * .1, s * 1.3, s, f.heat * .78)
+      if (f.heat <= .09 || !this.height) continue
+      const s = (25 + f.heat * 49) * this.height
+      sprite(ctx,glow,f.x,f.y-s*.09,s*1.32,s,f.heat*.73)
     }
     for (const f of this.flames) {
-      if (f.heat <= .01) continue
-      const h = (14 + f.heat * 57) * f.size
+      if (f.heat <= .09 || !this.height) continue
+      const lick = 1 + .16*Math.sin(f.phase*6.28/frames*5) + .09*Math.sin(7*this.time + f.x*.12)
+      const h = (8 + f.heat*87*this.height)*f.size*lick
+      const w = (12 + f.heat*36*this.height)*(.71 + .28*f.size)
+      // A narrow hot seam follows the tangent, even where a burnt hole curves.
       ctx.save()
-      ctx.translate(f.x, f.y)
-      ctx.transform(f.flip, 0, -f.lean, 1, 0, 0)
-      sprite(ctx, Math.floor(f.phase), 0, -h * .38, h * .75, h, unit(f.heat * 3))
+      ctx.translate(f.x,f.y)
+      ctx.rotate(Math.atan2(-f.dx,f.dy))
+      sprite(ctx,glow,0,0,w*1.29,14,unit(f.heat*1.45))
+      ctx.restore()
+      ctx.save()
+      ctx.translate(f.x,f.y)
+      ctx.transform(f.flip,0,-f.lean,1,0,0)
+      const phase = Math.floor(f.phase)
+      if (f.heat > .42) {
+        sprite(ctx,(phase+13)%frames,w*.24,-h*.203,w*.67,h*.49,unit(f.heat*1.45)*.9)
+      }
+      sprite(ctx,phase,0,-h*.413,w,h,unit(f.heat*1.94))
       ctx.restore()
     }
     for (const m of this.motes) {
       if (m.kind === 'smoke') continue
-      const t = m.age / m.life
+      const t = m.age/m.life
       if (m.kind === 'ash') {
-        ctx.globalAlpha = .8 * (1 - t)
-        ctx.fillStyle = Math.sin(m.phase + m.age * 15) > 0 ? '#49443e' : '#b8aea2'
-        ctx.fillRect(m.x, m.y, m.size * 1.8, m.size)
+        const roll = Math.sin(m.phase + m.age*13)
+        ctx.globalAlpha = .7 * (1-t)
+        ctx.fillStyle = roll < 0 ? '#453932' : '#d1cbc3'
+        ctx.beginPath()
+        ctx.ellipse(m.x,m.y,m.size*1.7,m.size*(.15+.53*Math.abs(roll)),roll*.95,0,Math.PI*2)
+        ctx.fill()
       } else {
-        sprite(ctx, glow, m.x, m.y, m.size * 6, m.size * 8, 1 - t)
-        ctx.globalAlpha = 1 - t * t
-        ctx.fillStyle = t < .55 ? '#fff9a4' : '#ff8424'
-        ctx.fillRect(m.x - m.size / 2, m.y, m.size, m.size * 1.8)
+        sprite(ctx,glow,m.x,m.y,m.size*7,m.size*10,1-t)
+        ctx.globalAlpha = 1-t*t
+        ctx.strokeStyle = t < .44 ? '#fffbd4' : '#ff9432'
+        ctx.lineWidth = m.size
+        ctx.beginPath()
+        ctx.moveTo(m.x,m.y)
+        ctx.lineTo(m.x-m.vx*.016,m.y-m.vy*.016)
+        ctx.stroke()
       }
     }
     ctx.restore()
