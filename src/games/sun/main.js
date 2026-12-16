@@ -113,7 +113,17 @@ async function start() {
   for (const [button,key] of [[ui.burn,'burn'],[ui.etch,'draw'],[ui.trace,'trace']]) {
     button.onclick=()=>{ if (mode!==key) choose(index,key) }
   }
-  ui.reset.onclick = () => choose(index,mode,true)
+  function resetBoard() { choose(index,mode,true) }
+  ui.reset.onclick=resetBoard
+  // A tap immediately after a swipe can lose its compatibility click in
+  // mobile browsers. Handle that gesture directly without a second reset.
+  ui.reset.addEventListener('touchend',e=>{
+    if (!e.cancelable || e.touches.length || e.changedTouches.length!==1) return
+    const {clientX,clientY}=e.changedTouches[0]
+    if (document.elementFromPoint(clientX,clientY)!==ui.reset) return
+    e.preventDefault()
+    resetBoard()
+  },{passive:false})
   ui.prev.onclick = () => choose(index-1)
   ui.next.onclick = () => choose(index+1)
   ui.objects.onclick = () => {
