@@ -78,7 +78,7 @@ async function verify() {
     console.log('Low frame rate hold passed')
 
     const phone = await browser.newPage({viewport:{width:375,height:720},hasTouch:true,isMobile:true})
-    phone.on('pageerror',e=>errors.push(e.message))
+    phone.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
     await phone.goto(site+'/games/pocket-sun/')
     await phone.waitForSelector('.ps-board')
     const touch = await phone.context().newCDPSession(phone)
@@ -107,6 +107,16 @@ async function verify() {
     const record=await phone.textContent('.ps-label small')
     assert.match(record,/Best (?:[89][0-9]|100)%/)
     await phone.tap('.ps-reset')
+    await phone.waitForFunction(()=>document.querySelector('.ps-label span').textContent==='0%',
+      null,{timeout:3000}).catch(async error=>{
+        console.error('Trace reset',await phone.evaluate(()=>({
+          panel:document.querySelector('.ps-label').textContent,
+          focused:document.activeElement.className,
+          reset:document.querySelector('.ps-reset').getBoundingClientRect().toJSON(),
+          activeMode:document.querySelector('.ps-mode [aria-pressed=true]').textContent
+        })))
+        throw error
+      })
     assert.equal(await phone.textContent('.ps-label small'),record)
     assert.equal(await phone.textContent('.ps-label span'),'0%')
     await phone.tap('.ps-burn')
