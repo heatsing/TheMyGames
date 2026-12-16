@@ -35,6 +35,8 @@ jobs:
 
   publish:
     needs: check
+    outputs:
+      skipped: ${{ steps.release.outputs.skipped }}
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -52,6 +54,7 @@ jobs:
           name: static-site
           path: site
       - name: Publish the verified static files to the hosting branch
+        id: release
         working-directory: repository
         shell: bash
         run: |
@@ -61,6 +64,7 @@ jobs:
           test -s ../site/robots.txt
           head=$(git ls-remote origin refs/heads/main | cut -f1)
           if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
             echo "Newer main commit exists. Skipping this build."
             exit 0
           fi
@@ -85,6 +89,7 @@ jobs:
   verify:
     name: Verify live Hostinger release
     needs: publish
+    if: needs.publish.outputs.skipped != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -103,7 +108,28 @@ jobs:
               --retry 0 -H 'Cache-Control: no-cache' -o "$2" \
               -w '%{http_code} %{url_effective}\n' "$base$1?build=$GITHUB_SHA"
           }
-          for attempt in {1..12}; do
+          inspect() {
+            if get / home.html; then
+              if grep -q 'data-id="7"' home.html && grep -q 'TheMyGames' home.html; then
+                echo "TheMyGames game catalog is present."
+              elif grep -qi 'hostinger' home.html; then
+                echo "Homepage is a Hostinger placeholder."
+              else
+                echo "Expected game catalog missing on homepage."
+              fi
+            fi
+            if get /games/smoke-break/ game.html && grep -q 'data-entry="smoke"' game.html; then
+              echo "Smoke Break HTML is present."
+            fi
+            if get /sitemap.xml sitemap && grep -q 'themygames.com/games/smoke-break/' sitemap; then
+              echo "TheMyGames sitemap is present."
+            fi
+            if get /public/home.js source-home && grep -q 'function updateCounts' source-home; then
+              echo "::warning::Source layout detected. Set the connected branch to hostinger, source ./ and root public_html."
+            fi
+          }
+          inspect
+          for attempt in {1..10}; do
             if get /version.txt revision && grep -Fxq "$GITHUB_SHA" revision; then
               if get / index.html && grep -q 'TheMyGames' index.html && \
                  get /games/smoke-break/ smoke.html && grep -q 'data-entry="smoke"' smoke.html; then
@@ -111,7 +137,7 @@ jobs:
                 exit 0
               fi
             fi
-            if [ "$attempt" -lt 12 ]; then sleep 10; fi
+            if [ "$attempt" -lt 10 ]; then sleep 10; fi
           done
           echo "::error::The hostinger branch is ready but the domain did not return the matching release. Check the Hostinger deployment log, branch and web root."
           exit 1
