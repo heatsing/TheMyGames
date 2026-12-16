@@ -30,7 +30,7 @@ onpageshow=()=>{likes=read('likes');show()}
 show()
 
 ;(()=>{
- const root=document.documentElement
+ const root=document.documentElement, lobbyTitle=document.title
  let frame,origin
  function openGame(path){
    if(frame)frame.remove()
@@ -40,12 +40,17 @@ show()
    frame.src=path
    frame.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:100;background:#071719'
    root.style.overflow='hidden'
+   frame.onload=event=>{
+     if(event.target!==frame)return
+     document.title=frame.contentDocument?.title||lobbyTitle
+     frame.focus()
+   }
    document.body.append(frame)
-   frame.onload=()=>frame?.focus()
    frame.focus()
  }
  function closeGame(){
    frame?.remove();frame=null
+   document.title=lobbyTitle
    root.style.overflow=''
    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
    origin?.focus({preventScroll:true})
