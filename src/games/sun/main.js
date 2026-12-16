@@ -28,7 +28,7 @@ async function start() {
   const lens = {x:280, y:160, focus:0, heat:0, side:1}
   let board, index = 0, etch = false
   let pointer = null, offsetX = 0, offsetY = 0, travel = 0, wind = 0
-  let t = 0, last = performance.now(), idle = 0, fresh = true
+  let t = 0, last = performance.now(), idle = 0, liftOnIdle = false
   const holding = () => pointer !== null || keys.has(' ')
   const blocked = () => document.hidden || feedback?.open || picker.open
   const repaint = () => scene.draw(board.embers, lens, t)
@@ -49,6 +49,7 @@ async function start() {
   }
 
   function release() {
+    if (holding()) advance(performance.now())
     if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
     pointer = null
     keys.clear()
@@ -78,7 +79,7 @@ async function start() {
     board = work.get(key)
     board.field.paint(scene.surface)
     Object.assign(lens, {x:280, y:157, focus:0, heat:0, side:1})
-    fresh = !board.marked
+    liftOnIdle = board.marked
     wind = travel = 0
     ui.update(index, etch, earned)
     ui.progress(board.field)
@@ -145,6 +146,8 @@ async function start() {
     if (e.button !== 0 || holding() || blocked()) return
     e.preventDefault()
     canvas.focus({preventScroll:true})
+    last = performance.now()
+    keys.clear()
     pointer = e.pointerId
     canvas.setPointerCapture(pointer)
     playClick()
@@ -156,7 +159,7 @@ async function start() {
     offsetX = handle ? dx : 0
     offsetY = handle ? dy : 0
     aim(p.x-offsetX,p.y-offsetY)
-    fresh = false
+    liftOnIdle = true
     travel = wind = idle = 0
     updateHint()
   }
@@ -173,15 +176,25 @@ async function start() {
     if (blocked() || pointer !== null || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) return
     e.preventDefault()
     if (e.repeat) return
+    if (!keys.size) last = performance.now()
+    if (liftOnIdle && idle > .28) {
+      lens.x = lens.y = 210
+      travel = 0
+    }
     if (e.key === ' ') playClick()
     keys.add(e.key)
-    fresh = false
+    liftOnIdle = false
     idle = 0
     updateHint()
   }
   canvas.onkeyup = e => {
+    if (!keys.has(e.key)) return
+    advance(performance.now())
     keys.delete(e.key)
-    if (e.key === ' ' && pointer === null) release()
+    if (e.key === ' ') {
+      if (etch) board.field.step(0,0,0,0)
+      updateHint()
+    }
   }
   canvas.onblur = release
   window.addEventListener('blur', release)
@@ -191,23 +204,30 @@ async function start() {
     sound.dispose()
   })
 
-  function frame(now) {
+  function frame() {
     requestAnimationFrame(frame)
-    const dt = Math.max(0, Math.min(.14,(now-last)/1000))
+    advance(performance.now())
+  }
+
+  function advance(now) {
+    // Integrate the elapsed hold, including the part before pointer-up.
+    // Discard time spent in a hidden tab or a modal.
+    const dt = Math.min(1,(now-last)/1000)
     last = now
-    if (blocked() || !dt) return
+    if (blocked() || dt <= 0) return
     const {field, embers} = board
     if (keys.size) {
       const dx = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
       const dy = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))
       const bound = v => Math.min(415, Math.max(5,v))
-      aim(bound(lens.x+dx*dt*150),bound(lens.y+dy*dt*150))
+      const distance = Math.min(.2,dt)*150
+      aim(bound(lens.x+dx*distance),bound(lens.y+dy*distance))
     }
     const active = holding()
     idle = active || keys.size ? 0 : idle + dt
-    if (idle > 5 && !board.cool) return
+    if (idle > 1.6 && !board.cool) return
     t += dt
-    if (!fresh && idle > .28) {
+    if (liftOnIdle && idle > .28) {
       // Lift the glass after release so it doesn't cover the player's marks.
       const lift = 1-Math.exp(-dt*8)
       const portrait = canvas.clientWidth < canvas.clientHeight
@@ -215,15 +235,20 @@ async function start() {
       lens.y += ((portrait ? 16 : 104)-lens.y)*lift
     }
     const target = !active ? 0 : etch ? 1 : 1/(1+travel/(dt*360))
-    lens.focus += (target-lens.focus)*(1-Math.exp(-dt*9))
     travel = 0
     wind *= Math.exp(-dt*4)
+    const settle = step => { lens.focus += (target-lens.focus)*(1-Math.exp(-step*9)) }
     if (active || board.cool) {
       const won = field.complete
-      field.step(dt,lens.x,lens.y,active ? (etch ? 1 : lens.focus) : 0)
+      // Keep fire and particles in sync even if the display is very slow.
+      const steps = Math.ceil(dt*10)
+      for (let i=0; i<steps; i++) {
+        settle(dt/steps)
+        field.step(dt/steps,lens.x,lens.y,active ? (etch ? 1 : lens.focus) : 0)
+        embers.step(dt/steps,field.emitters,wind)
+      }
       if (field.heat > 0) board.marked = true
       field.paint(scene.surface)
-      embers.step(dt,field.emitters,wind)
       board.cool = active ? 4.5 : Math.max(0,board.cool-dt)
       if (field.complete && !won) {
         earned.add(index)
@@ -233,7 +258,7 @@ async function start() {
         updateHint()
       }
       ui.progress(field)
-    }
+    } else settle(dt)
     lens.heat = active ? field.heat : 0
     sound.update(field.activity,active ? lens.focus : 0)
     repaint()

@@ -48,8 +48,22 @@ async function verify() {
     await game.locator('.feedback-close').click()
     await game.locator('#lobby').click()
     await desk.locator('iframe').waitFor({state:'detached'})
-    await desk.close()
     console.log('Lobby, mouse hold, completion, reset, feedback and return passed')
+
+    // A long press must still work on a device drawing only two frames per second.
+    await desk.addInitScript(() => {
+      const frame = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = callback => setTimeout(()=>frame(callback),500)
+    })
+    await desk.goto(site+'/games/pocket-sun/')
+    await desk.waitForSelector('.ps-board')
+    await desk.mouse.move(640,425)
+    await desk.mouse.down()
+    await desk.waitForFunction(()=>parseInt(document.querySelector('.ps-label span').textContent)>0,
+      null,{polling:100,timeout:4000})
+    await desk.mouse.up()
+    await desk.close()
+    console.log('Low frame rate hold passed')
 
     const phone = await browser.newPage({viewport:{width:375,height:720},hasTouch:true,isMobile:true})
     phone.on('pageerror',e=>errors.push(e.message))
