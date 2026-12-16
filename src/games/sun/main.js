@@ -7,6 +7,8 @@ import {Scene} from './scene.js'
 import {createPanel} from './panel.js'
 import {PrintGuide} from './prints.js'
 import {Ash} from './ash.js'
+import {StrokeHistory} from './history.js'
+import {Treasure,charmIds} from './treasure.js'
 
 async function loadImage(url) {
   const image = new Image()
@@ -25,6 +27,9 @@ async function start() {
   const scene = new Scene(canvas,table)
   const sound = new SunSound(read('sun-sound') !== 'off')
   const saved = read('sun-complete')
+  const collection = read('sun-charms')
+  const found = new Set(charmIds.filter(i=>Array.isArray(collection) && collection.includes(i)))
+  ui.album(found)
   const earned = new Set(Array.isArray(saved) ? saved.filter(i=>Number.isInteger(i) && items[i]) : [])
   const best = read('sun-traces')
   const scores = items.map((_,i)=>Number.isInteger(best[i]) && best[i]>=0 && best[i]<=100 ? best[i] : 0)
@@ -42,26 +47,34 @@ async function start() {
   function refresh() {
     ui.update(index,mode,earned,scores,board.guide)
     ui.progress(board.field,board.guide)
+    ui.history(board.history)
     ui.zoom(scene.zoom)
   }
 
   function hint() {
-    const {field,guide,marked,ash} = board
+    const {field,guide,marked,ash,treasure} = board
     ui.active(holding())
     if (holding() || pinch) return ui.hint('')
     if (guide) {
       if (guide.complete) return ui.hint('',true)
-      if (guide.coverage>.97) return ui.hint('Reset for a cleaner line')
+      if (guide.coverage>.97) return ui.hint('Undo to tidy the line')
       return ui.hint(marked ? 'Fill in the dotted line' : 'Trace the dotted line')
     }
     if (mode==='draw') return ui.hint(marked?'':'Drag to draw with light',marked)
+    if (treasure && !treasure.found && field.ignited) {
+      const ready=ash.canBrush(field,treasure.x,treasure.y)
+      if(!field.complete) return ui.hint(ready?'Swipe the sparkle':'Hold on the sparkle')
+      if(ready) return ui.hint(items[index].name+' complete · Swipe the sparkle')
+    }
     if (field.complete) return ui.hint(earned.size===items.length ? 'All 16 complete!' : '✓ '+items[index].name+' complete')
-    if (!field.ignited) return ui.hint('Hold on the object to focus')
-    if (ash.thin && !ash.mask) return ui.hint('Swipe across the ash to brush it away')
-    ui.hint('Move to a fresh spot')
+    if (!field.ignited) return ui.hint('Hold to focus')
+    if (ash.thin && !ash.mask) return ui.hint('Swipe to brush away ash')
+    ui.hint('Reach 70% to finish')
   }
 
   function paint(force=false) {
+    // The lens and loose embers can move without changing any surface pixels.
+    if (!force && !board.ash.changed && !board.field.dirty.includes(1)) return
     board.field.paint(scene.surface)
     scene.finishSurface(board,force)
   }
@@ -69,15 +82,16 @@ async function start() {
   // Rebuild surface textures from the seed and a small lattice. Even after
   // switching through all 48 boards, only the active one needs a full renderer.
   function choose(i,nextMode=mode,reset=false) {
+    ui.clearPrize()
     const previous = board
     if (previous) {
       interrupt()
-      if (previous.marked && !reset) {
-        const {key,field,seed,guide,ash,marked,cool} = previous
+      if ((previous.marked || previous.history?.canRedo) && !reset) {
+        const {key,field,seed,guide,ash,marked,cool,history,treasure} = previous
         if (guide) guide.source=null
         ash.bits.length=0
         ash.output=null
-        work.set(key,{state:field.snapshot(),guide,ash,seed,marked,cool})
+        work.set(key,{state:field.snapshot(),guide,ash,seed,marked,cool,history,treasure})
       }
     }
     index=(i+items.length)%items.length
@@ -93,6 +107,9 @@ async function start() {
     const guide = mode==='trace' ? memo?.guide || new PrintGuide(index,original) : null
     if (guide) guide.source=original.data
     board={key,field,guide,seed,embers:new Embers(seed,material),ash:memo?.ash || new Ash(material),
+      history:field.etch ? memo?.history || new StrokeHistory() : null,
+      treasure:mode==='burn' && charmIds.includes(index) ? memo?.treasure || new Treasure(index) : null,
+      chimed:!!guide?.complete,
       cool:memo?.cool || 0,marked:!!memo?.marked}
     paint(true)
     sound.material(material)
@@ -101,7 +118,7 @@ async function start() {
       sound.switchItem()
     }
     scene.drop = previous && !reduced ? 1 : 0
-    Object.assign(lens,{x:guide?346:239,y:guide?102:180,focus:0,heat:0,tilt:0})
+    Object.assign(lens,{x:guide?346:239,y:guide?102:180,focus:0,heat:0,tilt:0,touch:false})
     liftOnIdle=board.marked || !!guide
     wind=travel=idle=0
     last=performance.now()
@@ -114,6 +131,31 @@ async function start() {
     button.onclick=()=>{ if (mode!==key) choose(index,key) }
   }
   function resetBoard() { choose(index,mode,true) }
+  function edit(action) {
+    if (holding() || pinch || blocked() || !board.history?.[action](board)) return
+    board.embers=new Embers(board.seed,items[index].material)
+    board.cool=0
+    board.chimed=!!board.guide?.complete
+    idle=0
+    liftOnIdle=true
+    hover=null
+    lens.heat=lens.focus=0
+    paint(true)
+    refresh()
+    hint()
+    repaint()
+    sound.unlock()
+    sound.lift()
+  }
+  ui.undo.onclick=()=>edit('undo')
+  ui.redo.onclick=()=>edit('redo')
+  window.addEventListener('keydown',e=>{
+    if (blocked() || !board.history || !(e.ctrlKey || e.metaKey) || e.altKey) return
+    const key=e.key.toLowerCase()
+    if (key!=='z' && key!=='y') return
+    e.preventDefault()
+    edit(key==='y' || e.shiftKey ? 'redo' : 'undo')
+  })
   ui.reset.onclick=resetBoard
   // A tap immediately after a swipe can lose its compatibility click in
   // mobile browsers. Handle that gesture directly without a second reset.
@@ -128,6 +170,7 @@ async function start() {
   ui.next.onclick = () => choose(index+1)
   ui.objects.onclick = () => {
     interrupt()
+    ui.clearPrize()
     sound.unlock()
     sound.pick()
     picker.showModal()
@@ -138,6 +181,7 @@ async function start() {
     picker.close()
     if (index!==i) choose(i)
   } })
+  ui.pins.forEach((pin,j)=>{ pin.onclick=()=>ui.choices[charmIds[j]].click() })
   ui.download.onclick = () => {
     const link=document.createElement('a')
     link.download='pocket-sun-'+items[index].name.toLowerCase().replaceAll(' ','-')+'.png'
@@ -175,12 +219,14 @@ async function start() {
 
   function finishStroke() {
     const {guide,field} = board
+    scene.releaseTouch(lens)
     if (mode!=='burn') {
       field.step(0,0,0,0)
       paint()
     }
+    guide?.lift()
+    if (board.history?.commit(board)) ui.history(board.history)
     if (guide) {
-      guide.lift()
       if (guide.score>scores[index]) {
         scores[index]=guide.score
         save('sun-traces',scores)
@@ -191,6 +237,7 @@ async function start() {
     }
     hint()
     idle=0
+    repaint()
     sound.update(0,0)
   }
 
@@ -202,6 +249,22 @@ async function start() {
     keys.clear()
     if (board && wasHolding) finishStroke()
     sound.silence()
+  }
+
+  function brush(a,b) {
+    const {field,ash,treasure}=board
+    const force=ash.sweep(field,a.x,a.y,b.x,b.y)
+    if (!force) return false
+    board.cool=2.2
+    sound.brush(force)
+    if (treasure?.collect(ash)) {
+      found.add(index)
+      save('sun-charms',[...found])
+      ui.album(found)
+      ui.collect(treasure,scene,found.size,reduced)
+      sound.charm()
+    }
+    return true
   }
 
   // The pointer can grip the wooden handle, or control the focus point
@@ -221,6 +284,7 @@ async function start() {
       return
     }
     if (pinch) return
+    ui.clearPrize()
     last=performance.now()
     keys.clear()
     sound.unlock()
@@ -228,10 +292,12 @@ async function start() {
     const p=scene.toLocal(e.clientX,e.clientY)
     const dx=p.x-lens.x, dy=p.y-lens.y, r=scene.radius/scene.scale
     const along=(dx*.743+dy*.669)/r
-    const handle=along>1 && along<3.25 && Math.abs(dx*.669-dy*.743)<r*.34
+    const handle=mode==='burn' && along>1 && along<3.25 && Math.abs(dx*.669-dy*.743)<r*.34
+    lens.touch=e.pointerType==='touch' && !handle
+    board.history?.begin(board)
     press={id:e.pointerId,at:last,from:p,point:p,ox:handle?dx:0,oy:handle?dy:0,
       pending:e.pointerType==='touch' && mode!=='burn',
-      canBrush:!handle && mode==='burn' && board.ash.canBrush(board.field,p.x,p.y)}
+      canBrush:!handle && mode==='burn' && board.field.ignited}
     scene.drop=0
     hover=null
     aim(p.x-press.ox,p.y-press.oy)
@@ -260,15 +326,13 @@ async function start() {
       press.pending=false
       engrave(lens.x,lens.y)
     }
-    if (press.canBrush && distance>7 && performance.now()-press.at<420) press.brushing=true
-    if (press.brushing) {
-      const a=press.point
-      const force=board.ash.sweep(board.field,a.x,a.y,p.x,p.y)
-      if (force) {
-        board.cool=2.2
-        sound.brush(force)
-      }
-    } else aim(p.x-press.ox,p.y-press.oy)
+    // Test the entire swept segment so brushing can start outside the ash.
+    if (press.brushing) brush(press.point,p)
+    else if (press.canBrush && distance>7 && performance.now()-press.at<420 && brush(press.point,p)) {
+      press.brushing=true
+      scene.releaseTouch(lens)
+    }
+    if (!press.brushing) aim(p.x-press.ox,p.y-press.oy)
     press.point=p
   }
   canvas.onpointerleave = () => {
@@ -306,15 +370,22 @@ async function start() {
     hover=null
     repaint()
   }
-  canvas.onwheel=e=>{
+  // Keep zoom anchored to the pointer even as a reward flies across the table.
+  root.addEventListener('wheel',e=>{
     if (holding() || blocked()) return
     e.preventDefault()
     const delta=e.deltaY*(e.deltaMode===1?16:1)
     zoom(scene.zoom*Math.exp(-delta*.0018),scene.toLocal(e.clientX,e.clientY),e.clientX,e.clientY)
-  }
+  },{passive:false})
   ui.fit.onclick=()=>{scene.camera(1);ui.zoom(1);repaint()}
 
   canvas.onkeydown=e=>{
+    if (!blocked() && mode==='burn' && !holding() && !pinch && e.key.toLowerCase()==='b') {
+      e.preventDefault()
+      sound.unlock()
+      if (brush({x:lens.x-46,y:lens.y},{x:lens.x+46,y:lens.y})) { idle=0; hint() }
+      return
+    }
     if (blocked() || fingers.size || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) return
     e.preventDefault()
     if (e.repeat) return
@@ -323,7 +394,7 @@ async function start() {
       lens.x=lens.y=210
       travel=0
     }
-    if (e.key===' ') {sound.unlock();sound.pick()}
+    if (e.key===' ') {board.history?.begin(board);sound.unlock();sound.pick()}
     keys.add(e.key)
     hover=null
     liftOnIdle=false
@@ -345,7 +416,7 @@ async function start() {
     const dt=Math.min(1,(now-last)/1000)
     last=now
     if (blocked() || dt<=0 || pinch) return
-    const {field,embers,ash,guide}=board
+    const {field,embers,ash,guide,treasure}=board
     const active=holding() && !press?.brushing
     idle=holding() || keys.size ? 0 : idle+dt
     if (idle>1.6 && !board.cool && !ash.bits.length) return
@@ -380,6 +451,7 @@ async function start() {
     const settle = step => {lens.focus+=(target-lens.focus)*(1-Math.exp(-step*9))}
     if (active || board.cool || ash.changed) {
       const won=field.complete
+      const ready=treasure && !treasure.found && ash.canBrush(field,treasure.x,treasure.y)
       const steps=Math.ceil(dt*10)
       for (let i=0;i<steps;i++) {
         settle(dt/steps)
@@ -391,6 +463,7 @@ async function start() {
       if (field.heat>0) board.marked=true
       paint()
       board.cool=active?4.5:Math.max(0,board.cool-dt)
+      if (!active && treasure && !treasure.found && !ready && ash.canBrush(field,treasure.x,treasure.y)) hint()
       if (field.complete && !won) {
         earned.add(index)
         save('sun-complete',[...earned])
@@ -400,6 +473,10 @@ async function start() {
       }
       ui.progress(field,guide)
     } else settle(dt)
+    if (treasure && !treasure.found) {
+      treasure.visible=field.ignited && (!active || ash.canBrush(field,treasure.x,treasure.y))
+      treasure.still=reduced
+    }
     lens.heat=active?field.heat:0
     sound.update(field.activity,active?lens.focus:0,active?Math.min(1,speed/460):0)
     repaint()

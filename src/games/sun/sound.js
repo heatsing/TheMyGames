@@ -180,6 +180,14 @@ export class SunSound {
     this.hit(1978,.008,.36,.117)
   }
 
+  charm() {
+    this.hit(2100,.09,.085,0,2.9)
+    for (const [i,note] of [784,987.77,1318.51].entries()) {
+      this.hit(note,.044,.62,i*.082)
+      this.hit(note*2.01,.009,.33,i*.082)
+    }
+  }
+
   silence() {
     if (this.bus) this.bus.gain.value = 0
     for (const source of this.sources) source.stop()

@@ -129,7 +129,9 @@ body.arcade main .stage[data-entry="sun"] .gamebar [data-feedback-open] {order:1
 .ps .ps-fit {position:absolute;top:calc(var(--gap) + 62px);right:var(--gap);padding:8px 12px;background:#3a2923c9;color:#fff;border-radius:24px;font-size:13px}
 .ps-active :is(.ps-mode,.ps-prev,.ps-next,.ps-objects,.ps-fit) {opacity:.23}
 .ps-active .ps-label {opacity:.87}
-.ps-active :is(.ps-mode,.ps-objects,.ps-next,.ps-prev):hover {opacity:1}
+@media(hover:hover) {
+  .ps-active :is(.ps-mode,.ps-objects,.ps-next,.ps-prev):hover {opacity:1}
+}
 .ps .ps-note {animation:ps-appear .3s ease-out;line-height:1.25}
 @keyframes ps-appear {from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(max-width:636px) {
@@ -155,4 +157,42 @@ body.arcade main .stage[data-entry="sun"] .gamebar [data-feedback-open] {order:1
 }
 @media(prefers-reduced-motion:reduce) {
   .ps * {animation:none!important;transition:none!important}
+}
+
+body.arcade .stage[data-entry="sun"] .ps-board {cursor:crosshair}
+body.arcade .stage[data-entry="sun"] .ps-board:active {cursor:grabbing}
+.ps-grid:not(.patterns) .ps-pattern,.ps-grid.patterns canvas:first-child {display:none}
+.ps .ps-next.ps-ready {background:#ffd365;color:#4e290b}
+.ps .ps-album {background:#f1dfc2;border-radius:15px;margin-bottom:12px;padding:8px 10px 10px}
+.ps-album>div:first-child {display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:14px}
+.ps-album span {color:#755030;font-size:13px;font-variant-numeric:tabular-nums}
+.ps-pins {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.ps .ps-pins button {position:relative;border-radius:50%;background:#dbc19a;aspect-ratio:1;padding:0;box-shadow:inset 0 2px 4px #49200b34}
+.ps .ps-pins button:not(.found)::after {position:absolute;content:'?';color:#84532b;font-size:clamp(14px,3.5vw,21px)}
+.ps .ps-pins .found {background:#fff3d9}
+.ps .ps-pins button:is(:hover,:focus-visible) {background:#fff5d5}
+.ps-pins canvas {width:100%;height:auto;pointer-events:none}
+.ps-prize {position:absolute;top:0;left:0;width:clamp(80px,28vmin,168px);height:auto;z-index:1;pointer-events:none}
+.ps-reward {position:absolute;left:50%;top:calc(47% + clamp(52px,16vmin,96px));translate:-50% 0;
+  width:max-content;pointer-events:none;font-weight:900;font-size:16px;color:#452607;background:#ffd76b;
+  padding:10px 18px;border-radius:50px;box-shadow:var(--elevate);z-index:1}
+body.arcade main .stage[data-entry="sun"] .gamebar .actions :is(.ps-undo,.ps-redo) {
+  padding:0;width:36px;height:36px;border-radius:50%;flex:none;touch-action:manipulation
+}
+body.arcade main .stage[data-entry="sun"] .actions :is(.ps-undo,.ps-redo):disabled {opacity:.38;cursor:default}
+@media(max-width:636px) {
+  .ps.ps-active .ps-mode {opacity:0;pointer-events:none}
+  .ps-active .ps-mode button {pointer-events:none}
+  .ps .ps-album {padding:7px;margin-bottom:8px}
+  .ps .ps-pins {gap:2px}
+  .ps-album>div:first-child {font-size:13px}
+}
+@media(max-width:355px) {
+  body.arcade main .stage[data-entry="sun"] .gamebar .actions {gap:3px}
+  body.arcade main .stage[data-entry="sun"] .gamebar .actions :is(.ps-undo,.ps-redo) {width:32px;height:32px}
+}
+@media(max-height:470px) and (orientation:landscape) {
+  .ps .ps-album {display:flex;align-items:center;gap:15px;padding:5px 10px;margin-bottom:6px}
+  .ps-album>div:first-child {font-size:12px;gap:8px;margin:0;flex-wrap:wrap}
+  .ps .ps-pins {width:min(70%,440px);margin-left:auto}
 }

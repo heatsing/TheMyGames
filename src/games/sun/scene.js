@@ -37,6 +37,8 @@ export class Scene {
   resize() {
     const screen = this.screen.canvas
     const ratio = Math.min(devicePixelRatio || 1, 2, 1850/Math.max(screen.clientWidth,screen.clientHeight))
+    this.ratio = ratio
+    this.touchSide = 0
     this.w = Math.max(1,Math.round(screen.clientWidth * ratio))
     this.h = Math.max(1,Math.round(screen.clientHeight * ratio))
     for (const c of [screen, this.base.canvas, this.scene.canvas]) {
@@ -152,14 +154,67 @@ export class Scene {
     c.drawImage(this.shadow.canvas,-30+drop*8,-30+drop*22,480,480)
     if(drop) c.translate(0,-drop*12)
     c.globalAlpha = 1
+    board.treasure?.draw(c,t)
     this.artwork(c)
     board.guide?.draw(c)
     board.embers.draw(c)
     board.ash.draw(c)
+    board.treasure?.glint(c,t)
     c.restore()
     this.screen.drawImage(c.canvas,0,0)
     const x = this.left + this.scale*lens.x, y = this.top + this.scale*lens.y
+    if (lens.touch) return this.drawTouchLens(x,y,lens,t)
+    this.touchSide = 0
     drawLens(this.screen,c.canvas,x,y,this.radius,lens.focus,lens.heat,t,1,lens.tilt)
+  }
+
+  drawTouchLens(x,y,lens,t) {
+    // Keep the loupe at a fixed screen size while the artwork is zoomed.
+    // The finger still works directly on the surface, including near edges.
+    const {w,h,ratio} = this
+    if (!this.touchSide) {
+      this.touchSide = x<w/2 ? 1 : -1
+      const label = this.screen.canvas.parentElement?.querySelector('.ps-label')
+      this.touchTop = (label ? label.getBoundingClientRect().bottom-this.screen.canvas.getBoundingClientRect().top+4 : 0)*ratio
+    }
+    const tall = h>w*.88
+    const size = Math.min(w*.19,h*.205,(h-this.touchTop)*.40,ratio*110)
+    const r = tall ? Math.min(size,Math.max(size*.64,(y-this.touchTop)/2.64)) : size
+    if (r<=0) {
+      this.touchSide = 0
+      return
+    }
+    const margin = r*1.11
+    const top = Math.min(h-margin,Math.max(this.touchTop+margin,y-r*(tall?2.12:.63)))
+    // Ease sideways only near the top. On short screens, keep the glass
+    // beside the object for the whole stroke, clear of the upcoming line.
+    const gap = tall ? Math.min(1.7*r,Math.max(0,(r*1.7-y+top)*1.8)) : r*2.68
+    const place = side => {
+      const rail = w/2+side*(this.unit*210+margin)
+      const pos = x+side*gap
+      const target = tall ? pos : side<0 ? Math.min(rail,pos) : Math.max(rail,pos)
+      return Math.min(w-margin,Math.max(margin,target))
+    }
+    let left = place(this.touchSide)
+    if (Math.hypot(left-x,top-y)<r*1.31 && Math.abs(place(-this.touchSide)-x)>Math.abs(left-x)+r*.28) {
+      this.touchSide *= -1
+      left = place(this.touchSide)
+    }
+    this.touchX = (left-this.left)/this.scale
+    this.touchY = (top-this.top)/this.scale
+    drawLens(this.screen,this.scene.canvas,left,top,r,lens.focus,lens.heat,t,1,lens.tilt,{x,y})
+  }
+
+  releaseTouch(lens) {
+    // Lift from the visible loupe instead of jumping back onto the fingertip.
+    if (!lens.touch) return
+    if (this.touchSide) {
+      lens.x = this.touchX
+      lens.y = this.touchY
+      lens.heat = lens.focus = 0
+    }
+    this.touchSide = 0
+    lens.touch = false
   }
 
   postcard() {

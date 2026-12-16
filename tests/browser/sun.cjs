@@ -44,17 +44,26 @@ async function verify() {
     // A fast sweep on a cooled patch should change the surface without
     // destroying the completion record.
     await game.getByText(/Maple leaf complete/).waitFor()
-    await desk.mouse.move(640,426)
+    await desk.mouse.move(520,426)
     await desk.mouse.down()
     await desk.mouse.move(806,422,{steps:4})
     await desk.mouse.up()
     await game.locator('.ps-label.earned').waitFor()
+    await game.locator('.ps-pins .found').waitFor({state:'attached',timeout:3500})
+    // Wait for the transient reward to reach its slot, then zoom the table.
+    await game.locator('.ps-prize').waitFor({state:'hidden',timeout:3500})
+    await desk.mouse.move(758,421)
     await desk.mouse.wheel(0,-280)
     await game.locator('.ps-fit').waitFor()
     await game.locator('.ps-fit').click()
     assert.ok(!await game.locator('.ps-fit').isVisible())
     await game.locator('.ps-reset').click()
     assert.equal(await game.locator('.ps-label span').textContent(),'0%')
+    await game.locator('.ps-objects').click()
+    const pin=game.locator('.ps-pins .found')
+    assert.equal(await pin.getAttribute('aria-label'),'Sun charm · Maple leaf')
+    await pin.click()
+    await game.locator('.ps-picker').waitFor({state:'hidden'})
     await game.locator('[data-feedback-open]').click()
     assert.equal(await game.locator('#feedback-game').inputValue(),'pocket-sun')
     await game.locator('.feedback-close').click()
@@ -69,6 +78,7 @@ async function verify() {
     })
     await desk.goto(site+'/games/pocket-sun/')
     await desk.waitForSelector('.ps-board')
+    assert.equal(await desk.locator('.ps-pins .found').count(),1)
     await desk.mouse.move(640,425)
     await desk.mouse.down()
     await desk.waitForFunction(()=>parseInt(document.querySelector('.ps-label span').textContent)>0,
@@ -93,6 +103,10 @@ async function verify() {
     assert.equal(await phone.textContent('.ps-label span'),'0%')
 
     await phone.tap('.ps-trace')
+    await phone.tap('.ps-objects')
+    assert.equal(await phone.locator('.ps-grid .ps-pattern:visible').count(),16)
+    assert.equal(await phone.locator('.ps-grid button').nth(3).getAttribute('aria-label'),'Cat on Toast')
+    await phone.tap('.ps-title button')
     const boxPhone=await phone.locator('.ps-board').boundingBox()
     const scale=boxPhone.width*.99/420
     const path=[[214,299],[169,270],[140,246],[128,220],[139,194],[163,184],[190,190],
@@ -106,6 +120,16 @@ async function verify() {
     await phone.waitForSelector('.ps-download',{timeout:5000})
     const record=await phone.textContent('.ps-label small')
     assert.match(record,/Best (?:[89][0-9]|100)%/)
+    const score=await phone.textContent('.ps-label span')
+    await phone.tap('.ps-undo')
+    assert.equal(await phone.textContent('.ps-label span'),'0%')
+    assert.equal(await phone.textContent('.ps-label small'),record)
+    assert.equal(await phone.isVisible('.ps-download'),false)
+    await phone.tap('.ps-etch')
+    await phone.tap('.ps-trace')
+    await phone.tap('.ps-redo')
+    assert.equal(await phone.textContent('.ps-label span'),score)
+    assert.equal(await phone.isVisible('.ps-download'),true)
     await phone.tap('.ps-reset')
     await phone.waitForFunction(()=>document.querySelector('.ps-label span').textContent==='0%',
       null,{timeout:3000}).catch(async error=>{
@@ -120,6 +144,7 @@ async function verify() {
     assert.equal(await phone.textContent('.ps-label small'),record)
     assert.equal(await phone.textContent('.ps-label span'),'0%')
     await phone.tap('.ps-burn')
+    console.log('Charm collection and reload, pattern picks, trace undo and redo across mode changes passed')
     console.log('Brush, wheel, pinch, touch heart, score, reset and record passed')
     await phone.tap('.ps-objects')
     const objects = phone.locator('.ps-grid button')
@@ -135,6 +160,10 @@ async function verify() {
     const png = await save
     assert.equal(png.suggestedFilename(),'pocket-sun-wood-slice.png')
     assert.equal(await png.failure(),null)
+    await phone.keyboard.press('Control+z')
+    assert.equal(await phone.isVisible('.ps-download'),false)
+    await phone.keyboard.press('Control+Shift+z')
+    assert.equal(await phone.isVisible('.ps-download'),true)
     await phone.tap('.ps-burn')
     await move('touchStart',187,390)
     await phone.waitForFunction(()=>document.querySelector('.ps-label span').textContent!=='0%')
@@ -145,7 +174,7 @@ async function verify() {
     assert.equal(await phone.textContent('.ps-label b'),'Marshmallow')
     for(const [width,height] of [[320,568],[390,844],[844,390]]) {
       await phone.setViewportSize({width,height})
-      const bounds = await phone.locator('.gamebar, .ps-hud, .ps-mode button, .ps-objects, .ps-next, .ps-prev').evaluateAll(nodes=>
+      const bounds = await phone.locator('.gamebar, .gamebar button:visible, .ps-hud, .ps-mode button, .ps-objects, .ps-next, .ps-prev').evaluateAll(nodes=>
         nodes.map(el=>{const r=el.getBoundingClientRect();return [el.className,r.left,r.top,r.right,r.bottom]}))
       for(const [name,x,y,r,b] of bounds) assert.ok(x>=-1 && y>=-1 && r<=width+1 && b<=height+1, name+' out of bounds '+[width,height,x,y,r,b])
     }

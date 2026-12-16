@@ -298,14 +298,18 @@ function sky() {
   return reflection
 }
 
-function glass(c, scene, x, y, r, focus, tilt, view, t) {
-  const zoom = 1.32 + .25*focus
-  const dx = tilt*r*.034*(1-focus)
+function glass(c, scene, x, y, r, focus, tilt, view, t, offset) {
+  const zoom = offset ? 2.08 : 1.32 + .25*focus
+  const dx = offset ? 0 : tilt*r*.034*(1-focus)
   c.save()
   c.beginPath()
   c.arc(0,0,90,0,TAU)
   c.clip()
   const reach = r*.91/zoom
+  if (offset && (x<reach || y<reach || x>scene.width-reach || y>scene.height-reach)) {
+    c.fillStyle = '#492f20'
+    c.fillRect(-91,-91,182,182)
+  }
   c.drawImage(scene,x+dx-reach,y-reach,reach*2,reach*2,-91,-91,182,182)
   // Fade in a wider field near the edge. The feathered radial mask avoids
   // abrupt jumps in straight lines crossing the curved sides of the glass.
@@ -403,8 +407,16 @@ function sunlight(c, focus, heat, t) {
   c.restore()
 }
 
-export function drawLens(ctx, scene, x, y, r, focus, heat, t, side = 1, tilt = 0) {
+export function drawLens(ctx, scene, x, y, r, focus, heat, t, side = 1, tilt = 0, sample = null) {
   if (!(r > 0)) return
+  if (sample) {
+    ctx.save()
+    ctx.translate(sample.x,sample.y)
+    ctx.scale(r/135,r/135)
+    sunlight(ctx,focus,heat,t)
+    circle(ctx,0,0,3,'#fff9da')
+    ctx.restore()
+  }
   tilt = Math.min(1,Math.max(-1,tilt))
   const view = x/scene.width-y/scene.height
   const frame = metalwork(side,r)
@@ -413,7 +425,7 @@ export function drawLens(ctx, scene, x, y, r, focus, heat, t, side = 1, tilt = 0
   ctx.scale(r/100,r/100)
   ctx.scale(1-.028*tilt*tilt,1)
   if (frame) projection(ctx,frame,tilt,focus)
-  glass(ctx,scene,x,y,r,focus,tilt,view,t)
+  glass(ctx,scene,sample?.x??x,sample?.y??y,r,focus,tilt,view,t,!!sample)
   if (frame) ctx.drawImage(frame.surface,frame.left,-129,415,401)
   else hardware(ctx,side,r/100)
   glints(ctx,tilt,view,focus,heat,t,side)

@@ -42,6 +42,12 @@ The PHP tests start an isolated local server with test data and credentials in a
 
 ## Pocket Sun
 
-Open `/games/pocket-sun/` or pick Pocket Sun in the lobby. In Burn mode, hold on an object, then move the glass to spread the glow. The mark at 70% earns a check. Swipe across cooled ash to clear it. Use the mouse wheel or pinch to zoom. In Draw mode, drag to sketch and choose Save picture to export a PNG. In Trace mode each object has a unique design. Trace at least 85% accurately to unlock a clean export. Progress and best scores are local to the browser. With the canvas focused, use arrows to move and Space to apply light. Reset affects only the current object and mode. Completed items and sound preferences persist locally. In-progress surfaces stay in memory only until leaving the game.
+Open `/games/pocket-sun/` or pick Pocket Sun in the lobby. Use the mouse wheel or pinch to zoom. On a touchscreen the magnifier shows the detail under your finger from a clear spot nearby. With the canvas focused use the arrows to aim and Space to apply light.
+
+- **Burn** — Reach 70% to earn a check. Nine thin objects hide enamel charms. Follow the glint and swipe through the ash or press B at the glint to collect one. Choose a question mark in Objects to go to its hiding place.
+- **Trace** — Choose any of the 16 pattern previews. A score of at least 85% unlocks a clean PNG export.
+- **Draw** — Sketch freely and save a picture. In both Draw and Trace, use the undo and redo buttons, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to edit recent strokes. Each board keeps up to 24 recent strokes within a 192 KiB budget for typed arrays.
+
+Reset affects only the current object and mode. Collected charms, checks, best scores and sound preferences persist in the browser. Surfaces and stroke history stay in memory only until leaving the game.
 
 The object picker uses an atlas and a separate high-resolution maple leaf. Keep their indices stable in `src/games/sun/items.js`. Fire and char are game effects. The private feedback form pauses input. CI runs the browser test in Chrome with Playwright Core 1.57.0 in a temporary folder, without adding a dependency to the published game.
