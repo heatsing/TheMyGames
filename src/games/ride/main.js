@@ -89,8 +89,9 @@ function act(a){
  else if(a==='park'){if(g.near){g.p.speed=0;g.clock(0)}}
  else if(a==='new'){g=new Shift();t=0;cars=traffic(0)}
  else if(a==='share'){
-   let text='Dinner Dash · '+money(g.earn)+' in '+g.p.km.toFixed(2)+' km · '+g.log.filter(r=>!r.cancel).length+' deliveries'
-   if(navigator.share)navigator.share({text}).catch(()=>{})
+   const title=$('.gamebar h1').textContent
+   const text=title+' · '+money(g.earn)+' in '+g.p.km.toFixed(2)+' km · '+g.log.filter(r=>!r.cancel).length+' deliveries'
+   if(navigator.share)navigator.share({title,text,url:location.origin+location.pathname}).catch(()=>{})
    else if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>notice('Copied!'),()=>notice(text))
    else notice(text)
    return

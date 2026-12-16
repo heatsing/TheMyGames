@@ -73,11 +73,16 @@ for (const [index, game] of games.entries()) {
     assert.ok(statSync(file).size > 0, 'Empty file ' + fileURLToPath(file))
   }
   const card = cards[index]
+  assert.ok(card.includes('<h2>' + name + '</h2>'), 'Card title ' + slug)
+  assert.ok(card.includes('aria-label="Favorite ' + name + '"'), 'Favorite label ' + slug)
   assert.ok(tags(card, 'a').some(t => attr(t, 'href') === url), 'Card link ' + slug)
   assert.ok(tags(card, 'img').some(t => attr(t, 'src') === '/' + i + '.webp'), 'Cover ' + slug)
   const players = tags(card, 'small').find(t => attr(t, 'class')?.split(/\s+/).includes('players'))
   assert.equal(attr(players, 'data-base'), String(base), 'Player count ' + slug)
   const html = page(url)
+  assert.ok(html.includes('<h1>' + name + '</h1>'), 'Game heading ' + slug)
+  const title = [name,game.subtitle].filter(Boolean).join(' – ')
+  assert.ok(html.includes('<title>' + title + ' | TheMyGames</title>'), 'Page title ' + slug)
   const stage = tags(html, 'section').find(t => attr(t, 'data-i') === String(i))
   assert.equal(attr(stage, 'data-entry'), entry, 'Game entry ' + slug)
   const next = tags(html, 'a').find(t => attr(t, 'id') === 'next')

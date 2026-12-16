@@ -45,9 +45,9 @@ export const games = [
   },
   {
     i: 1, slug: 'dinner-dash', entry: 'ride', mode: 'drive', nextId: 6,
-    name: "Dinner Dash", cat: 'Simulation',
-    desc: "Pick a job and ride your own route across town.",
-    help: "Drive a scooter around 25 city blocks, collect meals and deliver to apartment doors.",
+    name: "Food Delivery Rush", subtitle: "3D Scooter Simulator", cat: 'Simulation',
+    desc: "Dinner Dash · Food delivery simulator · Scooter rider · Deliver takeout across town.",
+    help: "Three orders, 25 city blocks. Ride your scooter through traffic, pick up hot meals and get them to the right door before time runs out.",
     base: 12864, interval: 29
   },
   {

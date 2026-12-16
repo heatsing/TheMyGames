@@ -49,6 +49,10 @@ assert.deepEqual(visible(),[6,1,5])
 els['#recent'].onclick()
 els.select.selectedIndex=1
 assert.deepEqual(visible().slice(0,3),[1,6,5])
+for(const query of ['food delivery rush','food delivery simulator','dinner dash','scooter']){
+  els.input.value=query
+  assert.deepEqual(visible(),[1],query)
+}
 els.input.value='aquarium'
 assert.deepEqual(visible(),[8])
 els.input.value=''
