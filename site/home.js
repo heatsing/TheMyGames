@@ -1,0 +1,90 @@
+const $=s=>document.querySelector(s),cards=[...document.querySelectorAll('article')],cats=[...document.querySelectorAll('[data-c]')],search=$('input'),sort=$('select')
+const order = new Map(cards.map((el,index)=>[Number(el.dataset.id),index]))
+let view='',cat='All',likes=read('likes'),visible=[]
+function show(){
+ const recent=read('recent'),counts=read('counts')
+ $('#heading').textContent=view==='fav'?'Favorites':view?'Recently Played':'All Games'
+ for(let v of ['recent','fav'])$('#'+v).setAttribute('aria-pressed',view===v)
+ cats.forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cat))
+ sort.hidden=view==='recent'
+ visible=cards.filter(el=>{
+ const i=Number(el.dataset.id)
+ el.querySelector('button').setAttribute('aria-pressed',likes.includes(i))
+ el.hidden=!!((view==='fav'&&!likes.includes(i))||(view==='recent'&&!recent.includes(i))||(cat!=='All'&&cat!==el.dataset.cat)||!el.querySelector('h2').textContent.concat(' ',el.dataset.search || '').toLowerCase().includes(search.value.trim().toLowerCase()))
+ return !el.hidden
+ })
+ const rank=i=>view==='recent'?recent.indexOf(i):sort.selectedIndex===1?-(counts[i]||0):order.get(i)
+ visible.sort((a,b)=>view!=='recent'&&sort.selectedIndex===2?a.querySelector('h2').textContent.localeCompare(b.querySelector('h2').textContent):rank(a.dataset.id*1)-rank(b.dataset.id*1)).forEach(a=>$('.cards').append(a))
+ $('#empty').hidden=!!visible.length
+ $('#empty p').textContent=view==='fav'&&!likes.length?'Tap a heart to save a game here.':view==='recent'&&!recent.length?'Start a game to see it here.':'No games match your search.'
+ $('#surprise').disabled=!visible.length
+}
+cards.forEach(el=>el.querySelector('button').onclick=()=>{const i=Number(el.dataset.id);likes=likes.includes(i)?likes.filter(x=>x!==i):[...likes,i];save('likes',likes);show()})
+function reset(v){view=v;cat='All';search.value='';show()}
+for(let v of ['recent','fav'])$('#'+v).onclick=()=>reset(view===v?'':v)
+$('#empty button').onclick=()=>reset('')
+cats.forEach(b=>b.onclick=()=>{cat=b.dataset.c;show()})
+search.oninput=sort.onchange=show
+$('#surprise').onclick=()=>visible[Math.floor(Math.random()*visible.length)].querySelector('a').click()
+onpageshow=()=>{likes=read('likes');show()}
+show()
+
+;(()=>{
+ const root=document.documentElement
+ let frame,origin
+ function openGame(path){
+   if(frame)frame.remove()
+   frame=document.createElement('iframe')
+   frame.title='Game player'
+   frame.allow='fullscreen'
+   frame.src=path
+   frame.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:100;background:#071719'
+   root.style.overflow='hidden'
+   document.body.append(frame)
+   frame.onload=()=>frame?.focus()
+   frame.focus()
+ }
+ function closeGame(){
+   frame?.remove();frame=null
+   root.style.overflow=''
+   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+   origin?.focus({preventScroll:true})
+   dispatchEvent(new Event('pageshow'))
+ }
+ document.addEventListener('click',e=>{
+   const a=e.target.closest('.cards a')
+   if(!a||e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+   e.preventDefault()
+   origin=a
+   history.pushState({player:true},'',a.pathname)
+   openGame(a.pathname)
+   if(document.fullscreenEnabled&&!document.fullscreenElement)root.requestFullscreen().catch(()=>{})
+ })
+ window.addEventListener('popstate',e=>e.state?.player?openGame(location.pathname):closeGame())
+ window.addEventListener('message',e=>{
+   if(!frame||e.origin!==location.origin||e.source!==frame.contentWindow)return
+   if(e.data==='all-games')history.back()
+   if(e.data?.game&&[...document.querySelectorAll('.cards a')].some(a=>a.pathname===e.data.game)){
+     history.replaceState({player:true},'',e.data.game)
+     openGame(e.data.game)
+   }
+ })
+})()
+
+const simulated=!!document.querySelector('.players[data-base]')
+function updateCounts(now=Date.now()){
+ const elapsed=Math.max(0,Math.floor((now-Date.UTC(2026,11,15,19,8))/1000))
+ for(const card of cards){
+  const id=Number(card.dataset.id),label=card.querySelector('.players')
+  const interval=Number(label.dataset.interval)||90
+  const total=Number(label.dataset.base)+Math.floor((elapsed+(id*13)%interval)/interval)
+  const span=label.querySelector('span')
+  const value=total.toLocaleString('en-US')+' players'
+  if(span.textContent!==value)span.textContent=value
+ }
+}
+if(simulated){
+ updateCounts()
+ setInterval(()=>{if(!document.hidden)updateCounts()},1000)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateCounts()})
+}

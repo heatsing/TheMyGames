@@ -23,8 +23,9 @@ Run `npm run check` to build the complete static site and run the test suite. Us
 
 ## Hosting
 
-- `main` contains source. Pull requests build and test without publishing. Merges to main run the same checks before updating `hostinger`.
-- Connect a Hostinger PHP/HTML website for **themygames.com** to the **hostinger** branch at repository root. That branch contains the contents of `dist/`, including `index.html` and the `games/` and `_astro/` directories. Back up any previous website before the first deployment.
-- Use the Git deployment history to verify the deployed commit. To roll back, revert the responsible source change on main and allow the checks to run again. Avoid editing generated files directly.
+- `main` contains the source and a generated `site/` directory. The root `.htaccess` serves only the static site on Hostinger PHP/HTML hosting. Use the existing Git connection at the repository root.
+- Pull requests run all checks. For a source push to main, GitHub Actions also updates `site/` and the standalone `hostinger` branch with the same release. Generated-only pushes do not retrigger the build.
+- `version.txt` identifies the tested source commit. The live check requests that revision, the game catalog, each game page and shared assets from the production domain.
+- To roll back, revert the source change on main and allow the checks to publish again. Leave generated files under `site/` untouched.
 - No production Node process, API, database or hosting credentials are required by the site. Game saves, preferences, favorites and recent games are local to the browser and origin. A different domain starts with fresh local storage.
 - Fonts are bundled with their license in `public/LICENSE`.

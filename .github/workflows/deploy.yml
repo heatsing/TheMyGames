@@ -4,6 +4,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+    paths-ignore: ['site/**']
   workflow_dispatch:
 
 permissions:
@@ -53,7 +54,7 @@ jobs:
         with:
           name: static-site
           path: site
-      - name: Publish the verified static files to the hosting branch
+      - name: Publish the same verified site for both Hostinger branch layouts
         id: release
         working-directory: repository
         shell: bash
@@ -79,12 +80,24 @@ jobs:
           git read-tree --empty
           git --work-tree="$GITHUB_WORKSPACE/site" add -f -A -- .
           tree=$(git write-tree)
-          if [[ "${#parent[@]}" -gt 0 && "$tree" == "$(git rev-parse 'FETCH_HEAD^{tree}')" ]]; then
-            echo "No site changes"
-            exit 0
+          # Hostinger can be connected to the repository root on main. Keep
+          # generated files under site/ and mirror the same tree to hostinger.
+          refs=()
+          if [[ "${#parent[@]}" -eq 0 || "$tree" != "$(git rev-parse 'FETCH_HEAD^{tree}')" ]]; then
+            commit=$(git commit-tree "$tree" "${parent[@]}" -m "Deploy $GITHUB_SHA")
+            refs+=("$commit:refs/heads/hostinger")
           fi
-          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Deploy $GITHUB_SHA")
-          git push origin "$commit:refs/heads/hostinger"
+          git read-tree "$GITHUB_SHA"
+          git rm -r -q --cached --ignore-unmatch -- site
+          git read-tree --prefix=site/ "$tree"
+          combined=$(git write-tree)
+          if [[ "$combined" != "$(git rev-parse 'HEAD^{tree}')" ]]; then
+            mirror=$(git commit-tree "$combined" -p "$GITHUB_SHA" -m "Refresh static site for ${GITHUB_SHA:0:10}")
+            refs+=("$mirror:refs/heads/main")
+          fi
+          if [[ "${#refs[@]}" -gt 0 ]]; then
+            git push --atomic origin "${refs[@]}"
+          fi
 
   verify:
     name: Verify live Hostinger release
@@ -108,36 +121,32 @@ jobs:
               --retry 0 -H 'Cache-Control: no-cache' -o "$2" \
               -w '%{http_code} %{url_effective}\n' "$base$1?build=$GITHUB_SHA"
           }
-          inspect() {
-            if get / home.html; then
-              if grep -q 'data-id="7"' home.html && grep -q 'TheMyGames' home.html; then
-                echo "TheMyGames game catalog is present."
-              elif grep -qi 'hostinger' home.html; then
-                echo "Homepage is a Hostinger placeholder."
-              else
-                echo "Expected game catalog missing on homepage."
-              fi
-            fi
-            if get /games/smoke-break/ game.html && grep -q 'data-entry="smoke"' game.html; then
-              echo "Smoke Break HTML is present."
-            fi
-            if get /sitemap.xml sitemap && grep -q 'themygames.com/games/smoke-break/' sitemap; then
-              echo "TheMyGames sitemap is present."
-            fi
-            if get /public/home.js source-home && grep -q 'function updateCounts' source-home; then
-              echo "::warning::Source layout detected. Set the connected branch to hostinger, source ./ and root public_html."
-            fi
+          verify_pages() {
+            get / index.html && grep -q 'TheMyGames' index.html || return 1
+            get /sitemap.xml sitemap && grep -q 'themygames.com/games/smoke-break/' sitemap || return 1
+            get /home.js home.js && grep -q 'function updateCounts' home.js || return 1
+            get /player.js player.js && grep -q 'Game player' player.js || return 1
+            get /style.css style.css && grep -q 'cards' style.css || return 1
+            grep -oE '/games/[a-z0-9-]+/' sitemap | sort -u > games || return 1
+            [[ $(wc -l < games) -ge 9 ]] || return 1
+            while read -r route; do
+              get "$route" game.html && grep -q "https://themygames.com$route" game.html && grep -q 'data-entry=' game.html || return 1
+            done < games
+            loader=$(grep -oE '/_astro/[-a-zA-Z0-9_.]+\.js' game.html | head -1)
+            [[ -n "$loader" ]] && get "$loader" loader.js && grep -q 'smoke/main.js' loader.js || return 1
+            echo "Verified the catalog, game pages, sitemap, controls, styles and game loader."
           }
-          inspect
           for attempt in {1..10}; do
             if get /version.txt revision && grep -Fxq "$GITHUB_SHA" revision; then
-              if get / index.html && grep -q 'TheMyGames' index.html && \
-                 get /games/smoke-break/ smoke.html && grep -q 'data-entry="smoke"' smoke.html; then
+              if verify_pages; then
                 echo "Live release matches $GITHUB_SHA"
                 exit 0
               fi
             fi
             if [ "$attempt" -lt 10 ]; then sleep 10; fi
           done
+          get / home.html || true
+          get /site/version.txt mirror && grep -Fxq "$GITHUB_SHA" mirror && echo "::warning::The mirror is current but root routing failed."
+          get /games/smoke-break/ smoke.html || true
           echo "::error::The hostinger branch is ready but the domain did not return the matching release. Check the Hostinger deployment log, branch and web root."
           exit 1
