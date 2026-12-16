@@ -25,6 +25,11 @@ jobs:
       - run: npm ci
       - run: php --version
       - run: npm run check
+      - name: Test Pocket Sun on desktop and mobile in Chrome
+        timeout-minutes: 3
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sun-test" --ignore-scripts --no-audit --no-fund playwright-core@1.57.0
+          NODE_PATH="$RUNNER_TEMP/sun-test/node_modules" node tests/browser/sun.cjs
       - name: Identify the exact source revision on the web host
         run: printf '%s\n' "$GITHUB_SHA" > dist/version.txt
       - uses: actions/upload-artifact@v4
@@ -129,7 +134,11 @@ jobs:
             get /player.js player.js && grep -q 'Game player' player.js || return 1
             get /style.css style.css && grep -q 'cards' style.css || return 1
             grep -oE '/games/[a-z0-9-]+/' sitemap | sort -u > games || return 1
-            [[ $(wc -l < games) -ge 8 ]] || return 1
+            [[ $(wc -l < games) -ge 9 ]] || return 1
+            grep -qx '/games/pocket-sun/' games || return 1
+            grep -q '/games/pocket-sun/' index.html || return 1
+            get /sun-table.webp table.webp && grep -aq '^RIFF' table.webp || return 1
+            get /sun-things.webp objects.webp && grep -aq '^RIFF' objects.webp || return 1
             grep -q 'data-feedback-open' index.html || return 1
             get /feedback.js feedback.js && grep -q 'feedback.php' feedback.js || return 1
             get /feedback-inbox.php inbox && grep -q 'id="inbox-access"' inbox || return 1

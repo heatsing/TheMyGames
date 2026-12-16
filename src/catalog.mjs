@@ -3,6 +3,13 @@
 // Each entry is a folder in src/games/ with a main.js. The thumbnail is /{i}.webp.
 export const games = [
   {
+    i: 9, slug: 'pocket-sun', entry: 'sun', mode: 'arcade', nextId: 3,
+    name: "Pocket Sun", cat: 'Simulation',
+    desc: "Magnifying glass game · Focus sunlight, trace scorch marks and light up 16 objects.",
+    help: "Drag the magnifying glass over a maple leaf, a paper crane or 14 other objects. Hold to focus, then trace a glowing trail and complete your collection.",
+    base: 1256, interval: 43
+  },
+  {
     i: 3, slug: 'wok-star', entry: 'wok', mode: 'arcade', nextId: 2,
     name: "Wok Star", cat: 'Simulation',
     desc: "Stir fry six dishes · Cooking simulator · Fried rice, prawns, lo mein, tomato and egg, beef, kung pao chicken.",
@@ -31,7 +38,7 @@ export const games = [
     base: 3917, interval: 97
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 3,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 9,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road.",

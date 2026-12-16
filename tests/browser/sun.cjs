@@ -1,0 +1,94 @@
+// Exercise the production build in Chrome, including real touch input.
+const {chromium} = require('playwright-core')
+const {createServer} = require('node:http')
+const {readFile} = require('node:fs/promises')
+const {extname,resolve,sep} = require('node:path')
+const assert = require('node:assert/strict')
+
+const dist = resolve('dist')
+const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.webp':'image/webp', '.woff2':'font/woff2', '.png':'image/png'}
+const server = createServer(async (req,res) => {
+  const {pathname} = new URL(req.url,'http://localhost')
+  const file = resolve(dist,'.'+pathname+(pathname.endsWith('/')?'index.html':''))
+  try {
+    const type = types[extname(file)]
+    if (!type || !file.startsWith(dist+sep)) throw Error()
+    const content = await readFile(file)
+    res.writeHead(200, {'Content-Type':type})
+    res.end(content)
+  } catch {
+    res.writeHead(404)
+    res.end()
+  }
+})
+
+async function verify() {
+  await new Promise(r => server.listen(0,'127.0.0.1',r))
+  const site = 'http://127.0.0.1:'+server.address().port
+  const browser = await chromium.launch({channel:'chrome',headless:true})
+  const errors = []
+  try {
+    const desk = await browser.newPage({viewport:{width:1280,height:800}})
+    desk.on('pageerror',e=>errors.push(e.message))
+    await desk.goto(site)
+    await desk.locator('article[data-id="9"] a').click()
+    const game = desk.frameLocator('iframe[title="Game player"]')
+    const field = game.locator('.ps-board')
+    await field.waitFor({timeout:8000})
+    const box = await field.boundingBox()
+    assert.ok(box.width >= 1278 && box.height >= 730)
+    await desk.mouse.move(box.x+box.width/2, box.y+box.height/2)
+    await desk.mouse.down()
+    await game.locator('.ps-label.earned').waitFor({timeout:30000})
+    await desk.mouse.up()
+    await game.locator('.ps-reset').click()
+    assert.equal(await game.locator('.ps-label span').textContent(),'0%')
+    await game.locator('[data-feedback-open]').click()
+    assert.equal(await game.locator('#feedback-game').inputValue(),'pocket-sun')
+    await game.locator('.feedback-close').click()
+    await game.locator('#lobby').click()
+    await desk.locator('iframe').waitFor({state:'detached'})
+    await desk.close()
+    console.log('Lobby, mouse hold, completion, reset, feedback and return passed')
+
+    const phone = await browser.newPage({viewport:{width:375,height:720},hasTouch:true,isMobile:true})
+    phone.on('pageerror',e=>errors.push(e.message))
+    await phone.goto(site+'/games/pocket-sun/')
+    await phone.waitForSelector('.ps-board')
+    const touch = await phone.context().newCDPSession(phone)
+    const move = (type,x,y) => touch.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]})
+    await phone.tap('.ps-objects')
+    const objects = phone.locator('.ps-grid button')
+    assert.equal(await objects.count(),16)
+    await objects.nth(7).tap()
+    assert.equal(await phone.textContent('.ps-label b'),'Wood slice')
+    await phone.tap('.ps-etch')
+    await move('touchStart',130,375)
+    for(let x=135;x<=240;x+=5) await move('touchMove',x,350+Math.sin(x/20)*28)
+    await move('touchEnd')
+    const save = phone.waitForEvent('download',{timeout:8000})
+    await phone.tap('.ps-download')
+    const png = await save
+    assert.equal(png.suggestedFilename(),'pocket-sun-wood-slice.png')
+    assert.equal(await png.failure(),null)
+    await phone.tap('.ps-burn')
+    await move('touchStart',187,390)
+    await phone.waitForFunction(()=>document.querySelector('.ps-label span').textContent!=='0%')
+    await move('touchEnd')
+    await phone.tap('.ps-etch')
+    await phone.waitForSelector('.ps-download')
+    await phone.tap('.ps-next')
+    assert.equal(await phone.textContent('.ps-label b'),'Marshmallow')
+    for(const [width,height] of [[320,568],[390,844],[844,390]]) {
+      await phone.setViewportSize({width,height})
+      const bounds = await phone.locator('.gamebar, .ps-hud, .ps-mode button, .ps-objects, .ps-next, .ps-prev').evaluateAll(nodes=>
+        nodes.map(el=>{const r=el.getBoundingClientRect();return [el.className,r.left,r.top,r.right,r.bottom]}))
+      for(const [name,x,y,r,b] of bounds) assert.ok(x>=-1 && y>=-1 && r<=width+1 && b<=height+1, name+' out of bounds '+[width,height,x,y,r,b])
+    }
+    assert.deepEqual(errors,[])
+    console.log('16 choices, touch drawing, PNG, touch burn, mode restore, next and viewport bounds passed')
+  } finally {
+    await browser.close()
+  }
+}
+verify().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>server.close())

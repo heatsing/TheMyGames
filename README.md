@@ -1,6 +1,6 @@
 # TheMyGames
 
-Eight original browser games for [themygames.com](https://themygames.com/). The home page and each game have their own static HTML documents. Opening a game loads its JavaScript on demand. Rendering uses Canvas, WebGL and Three.js where appropriate, with Web Audio for sound.
+Nine original browser games for [themygames.com](https://themygames.com/). The home page and each game have their own static HTML documents. Opening a game loads its JavaScript on demand. Rendering uses Canvas, WebGL and Three.js where appropriate, with Web Audio for sound.
 
 ## Develop
 
@@ -39,3 +39,9 @@ Open [the private inbox](https://themygames.com/feedback-inbox.php) and use Host
 Keep the private folder outside the document root and outside Git. Never put the key in JavaScript or the repository. Ensure the PHP process can create and write the folder. Back it up separately from releases. For permanent removal of a spam ticket or a privacy request, remove only the corresponding TM-… JSON file through File Manager. Rate counters use temporary keyed digests and are pruned on new attempts. New submissions are limited to five per network address per ten minutes, 300 globally per ten minutes and 10,000 total stored tickets. When at capacity, archive old tickets privately before removing them from the working folder.
 
 The PHP tests start an isolated local server with test data and credentials in a temporary folder. The normal Astro preview serves static assets only. The production endpoints accept browser POSTs from the production origins only. If the store is unavailable, no success receipt is issued.
+
+## Pocket Sun
+
+Open `/games/pocket-sun/` or pick Pocket Sun in the lobby. In Burn mode, hold on an object, then move the glass to spread the glow. The mark at 70% earns a check. In Draw mode, drag to sketch and choose Save picture to export a PNG. With the canvas focused, use arrows to move and Space to apply light. Reset affects only the current object and mode. Completed items and sound preferences persist locally. In-progress surfaces stay in memory only until leaving the game.
+
+The 16 objects share an atlas. Keep their indices stable in `src/games/sun/items.js`. Fire and char are game effects. The private feedback form pauses input. CI runs the browser test in Chrome with Playwright Core 1.57.0 in a temporary folder, without adding a dependency to the published game.

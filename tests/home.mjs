@@ -54,6 +54,8 @@ for(const query of ['food delivery rush','food delivery simulator','dinner dash'
   els.input.value=query
   assert.deepEqual(visible(),[1],query)
 }
+els.input.value='magnifying glass'
+assert.deepEqual(visible(),[9])
 els.input.value='the interview'
 assert.deepEqual(visible(),[])
 els.input.value='aquarium'
