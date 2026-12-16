@@ -157,15 +157,17 @@ async function start() {
     edit(key==='y' || e.shiftKey ? 'redo' : 'undo')
   })
   ui.reset.onclick=resetBoard
-  // A tap immediately after a swipe can lose its compatibility click in
-  // mobile browsers. Handle that gesture directly without a second reset.
-  ui.reset.addEventListener('touchend',e=>{
-    if (!e.cancelable || e.touches.length || e.changedTouches.length!==1) return
-    const {clientX,clientY}=e.changedTouches[0]
-    if (document.elementFromPoint(clientX,clientY)!==ui.reset) return
-    e.preventDefault()
-    resetBoard()
-  },{passive:false})
+  // A swipe can suppress the next compatibility click. Activate on touch
+  // release, including over the nested SVG, then suppress the duplicate.
+  for (const button of [ui.undo,ui.redo,ui.reset,ui.burn,ui.trace,ui.etch,ui.prev,ui.next,ui.objects,ui.download,ui.fit,ui.audio]) {
+    button.addEventListener('touchend',e=>{
+      if (!e.cancelable || e.touches.length || e.changedTouches.length!==1 || button.disabled) return
+      const {clientX,clientY}=e.changedTouches[0]
+      if (!button.contains(document.elementFromPoint(clientX,clientY))) return
+      e.preventDefault()
+      button.click()
+    },{passive:false})
+  }
   ui.prev.onclick = () => choose(index-1)
   ui.next.onclick = () => choose(index+1)
   ui.objects.onclick = () => {
