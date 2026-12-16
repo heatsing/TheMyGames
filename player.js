@@ -57,7 +57,7 @@
  const stage=document.querySelector('.stage')
  // Record a session on the first real interaction, once per game document.
  function mark(event){
-  if(!event.isTrusted || event.target.closest('.gamebar a,#expand'))return
+  if(!event.isTrusted || event.target.closest('.gamebar a,#expand,[data-feedback-open],#feedback-dialog'))return
   if(event.type==='keydown'&&(event.ctrlKey||event.altKey||event.metaKey||['Tab','Escape','Shift'].includes(event.key)))return
   const id=Number(stage.dataset.i)
   const counts=read('counts'),recent=read('recent')
