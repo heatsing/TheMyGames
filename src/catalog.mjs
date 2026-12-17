@@ -3,6 +3,27 @@
 // Each entry is a folder in src/games/ with a main.js. The thumbnail is /{i}.webp.
 export const games = [
   {
+    i: 11, slug: 'dont-spill', entry: 'spill', mode: 'arcade', nextId: 12,
+    name: "Don’t Spill", cat: 'Simulation',
+    desc: "Don't Spill · Weave through a ramen shop with a full bowl. Mind the cat.",
+    help: "Carry a bowl of hot ramen through a busy 3D restaurant. Hold to walk, slide to steer and ease past diners without spilling the broth.",
+    base: 0, interval: 73
+  },
+  {
+    i: 12, slug: 'automatic-door', entry: 'door', mode: 'arcade', nextId: 13,
+    name: "Automatic Door", cat: 'Quick Play',
+    desc: "Let the shoppers in. Keep the pigeons out.",
+    help: "You control the automatic doors at the mall. Hold to open them for shoppers, then let go before a pigeon sneaks inside.",
+    base: 0, interval: 79
+  },
+  {
+    i: 13, slug: 'unplug-it', entry: 'unplug', mode: 'arcade', nextId: 10,
+    name: "Unplug It", cat: 'Puzzle',
+    desc: "Trace the tangled cords and pull the right plug.",
+    help: "Follow a cable across a messy desk and pull the right plug. Solve six rounds before three mistakes leave the room in the dark.",
+    base: 0, interval: 87
+  },
+  {
     i: 10, slug: 'one-more-puff', entry: 'balloon', mode: 'arcade', nextId: 9,
     name: "One More Puff", cat: 'Quick Play',
     desc: "Balloon game · A hand pump, a balloon and a hidden breaking point.",
@@ -45,7 +66,7 @@ export const games = [
     base: 3917, interval: 97
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 10,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 11,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road.",

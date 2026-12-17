@@ -1,0 +1,36 @@
+#door-game {
+  position:absolute; inset:0; background:#19424a; user-select:none;
+  -webkit-user-select:none; -webkit-touch-callout:none;
+}
+#door-view { display:block; width:100%; height:100%; touch-action:none; cursor:pointer; outline:none; }
+#door-overlay {
+  position:absolute; inset:0; display:grid; place-items:center; overflow:auto;
+  background:#11202b99; backdrop-filter:blur(5px); padding:12px; color:#fff;
+}
+#door-overlay section {
+  text-align:center; padding:28px 20px; border-radius:26px; width:min(350px,100%);
+  background:#132f3c; box-shadow:0 9px 0 #09232d,0 20px 50px #10223070;
+  border:2px solid #3e6167;
+}
+#door-overlay h2 {font-size:30px; line-height:1.1; margin:0; color:#fff;}
+#door-overlay strong {display:block; font-size:75px; color:#ffcb60; line-height:1.15;}
+#door-overlay small {font-size:14px; color:#a2d2ca;}
+#door-overlay p {color:#e2f7f0; font-size:16px; margin:18px 0;}
+#door-overlay button {
+  background:#ffc55e; box-shadow:0 5px 0 #c3733b; color:#1a3036; font-size:18px;
+  padding:11px 32px; border:none; border-radius:12px; font-weight:800; cursor:pointer;
+}
+#door-overlay button:active {transform:translateY(3px); box-shadow:0 2px 0 #c3733b;}
+body.arcade.door main .stage[data-i] .gamebar .actions button {
+  background:none; box-shadow:none; width:36px; height:36px; padding:0; border:none;
+}
+body.arcade.door main .stage[data-i] .gamebar .actions button:disabled {opacity:.45;}
+body.arcade.door main .stage[data-i] .gamebar .actions button:hover {background:#ffffff20;}
+@media(min-width:350px) and (max-width:550px) {
+  body.arcade.door main .stage[data-i] .gamebar h1 {display:block; font-size:14px;}
+}
+@media(max-height:450px){
+  #door-overlay section {padding:12px;}
+  #door-overlay p {margin:7px 0;}
+  #door-overlay strong {font-size:46px;}
+}
