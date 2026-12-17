@@ -26,14 +26,15 @@ export function build(canvas,screen){
    const obj=new T.Mesh(geo,depth?new T.MeshStandardMaterial({color:col,roughness:.4,metalness:.42}):new T.MeshBasicMaterial({map:tint}))
    obj.position.set(0,(386-h)/2,z);phone.add(obj)
  }
- slab(192,386,32,-12,23,0xb9bdc6);slab(191,385,32,10,2,0x101013);slab(182,376,29,13.5,0,0)
+ slab(192,386,32,-12,23,0xbcc3c6);slab(191,385,32,10,2,0x101013);slab(182,376,29,13.5,0,0)
  box(phone,-97,240,0,4,49,7,1,0x999aa2,.5);box(phone,97,216,0,4,60,7,1,0xc9c8c7,.55)
  box(phone,0,-1,0,32,2.5,10,1,0x07080c)
  box(phone,0,-2.5,0,21,.5,2,.2,0x9b9290)
  for(let i of [-1,1])for(let j=0;j<5;j++)box(phone,i*(35+j*7),-1,0,3.7,2,4,1,0x272832)
- box(plug,0,-11,0,24,22,8,2,0xaaaeb2,.42)
+ box(plug,0,-11,0,24,22,8,2,0xbac0c9,.26)
  box(plug,-7,-10,4.1,2,20,.3,.1,0xffffff)
- box(plug,0,-46,0,38,56,22,5,0xe4e3dd)
+ for(const x of [-5.5,5.5])box(plug,x,-9,4.2,4,3,.35,.15,0x363638)
+ box(plug,0,-46,0,38,56,22,5,0xf2f1ed)
  box(plug,0,-82,0,18,25,15,3,0xd5d3cf)
  for(let i=0;i<3;i++)box(plug,0,-80-i*4,0,18.2,1,15.3,.4,0xa5a5a4)
  for(let i of [-1,1]){const z=box(plug,i*1.4,-45+i*4,11,3,11,.6,.3,0x8e938f);z.rotation.z=-.49}
@@ -46,7 +47,7 @@ export function build(canvas,screen){
    last=pose
    phone.rotation.x=-.43;phone.position.set(g.phone.x,-g.phone.y,0)
    plug.position.set(g.plug.x,-g.plug.y+(g.lock?17:0),32)
-   plug.rotation.set(-.32,0,-g.angle,'ZXY');plug.visible=!hide
+   plug.rotation.set(-.32,0,g.angle,'ZXY');plug.visible=!hide
    if(key!==prev){tint.needsUpdate=true;prev=key}
    r.render(scene,camera)
  }}

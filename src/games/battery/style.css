@@ -45,3 +45,29 @@ body.battery main.wrap .stage[data-i] #status{font-size:13px;padding:4px 6px;min
 body.battery .stage[data-i] .gamebar #levels{width:auto;max-width:none;padding:0 5px;flex-shrink:0}
 body.battery .stage[data-i] .gamebar #hud button{border-radius:10px}
 @media(max-width:370px){body.battery #hud #levels{font-size:11px;gap:2px}#hud #levels span{font-size:11px}#hud #clock{font-size:14px;width:51px;min-width:48px}}
+body.battery .stage[data-i] .gamebar{background:#0e1c1d;gap:5px}
+body.battery main.wrap .stage[data-i] #status{background:#142a2a;color:#fff2d8;min-height:36px;padding:6px 10px}
+body.battery #hud #levels{background:#ffffff0d;padding:0 12px;font-size:15px;height:34px}
+body.battery #clock{font-size:16px}
+body.battery #clock i{transition:width .09s linear}
+body.battery #panel p{line-height:1.5}
+body.battery #panel .grid button:disabled{opacity:.55}
+body.battery #panel:not([hidden]){background:#06151494;backdrop-filter:blur(4px)}
+body.battery #panel section{box-shadow:0 18px 50px #06151580;background:#112324fa}
+body.battery #panel .options{grid-auto-flow:row dense}
+body.battery #panel button:active:not(:disabled){transform:scale(.98)}
+body.battery #panel :focus-visible{outline:2px solid white;outline-offset:2px}
+@media(max-width:640px),(max-height:500px){
+ body.battery main.wrap .stage[data-i] #status{font-size:13px;height:40px;padding:2px 7px}
+ body.battery .stage[data-i] .gamebar{gap:0}
+ body.battery #hud #levels{padding:0 5px;font-size:12px}
+ body.battery #hud{gap:0}
+}
+@media(max-width:355px){
+ body.battery #hud #levels{font-size:10px;padding:0 2px}
+ body.battery #hud #clock{min-width:44px}
+ body.battery .stage[data-i] .gamebar :is(#lobby,#expand,[data-feedback-open]){width:31px}
+}
+@media(prefers-reduced-motion:reduce){
+ body.battery #clock i{transition:none}
+}

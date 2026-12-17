@@ -24,3 +24,45 @@ for(let n=0;n<8;n++){
  wait(2);console.log(n+1,g.phase,g.stars);assert.equal(g.phase,'won')
  g=new Round(n);g.down(n===3?g.nodes[1]:n===4?g.adapter:g.plug);wait(45);assert.equal(g.phase,'lost')
 }
+
+// A brief wobble pauses the hold. Slipping longer drains it, and lifting resets it.
+{
+ const g=new Round(5,()=>.8)
+ g.down({x:-70,y:566});g.move({x:0,y:468})
+ assert.equal(g.drag.kind,'angle')
+ const right={x:59,y:524},center={x:0,y:524}
+ g.move(right);g.step(.75);assert.equal(g.fill,.5)
+ g.move(center);g.step(.08);assert.equal(g.fill,.5)
+ g.step(.1);assert.ok(g.fill>0&&g.fill<.5)
+ g.move(right);g.step(.25);g.up()
+ assert.equal(g.fill,0)
+ g.down(right);g.step(1.5);assert.equal(g.phase,'won')
+}
+{
+ const g=new Round(7)
+ g.down(g.plug);g.move(g.phone);g.step(.12)
+ const held=g.fill;assert.ok(held>0)
+ g.move({x:-120,y:578});g.step(.08);assert.equal(g.fill,held)
+ g.up(true);assert.equal(g.fill,0)
+}
+{
+ const g=new Round(2)
+ assert.ok(!g.reachable)
+ g.down(g.phone);g.move({x:-60,y:520});g.up()
+ assert.ok(g.reachable);assert.ok(g.hint.includes('Within reach'))
+}
+{
+ const g=new Round(6)
+ g.down({x:0,y:400});g.move({x:32,y:400});g.up()
+ assert.equal(g.messages.length,2)
+ g.down({x:0,y:400});g.move({x:112,y:400});g.up()
+ assert.equal(g.messages.length,1)
+ g.down({x:0,y:276});assert.equal(g.drag,null)
+ g.step(3.6);assert.equal(g.messages.length,2)
+}
+{
+ const g=new Round(5,()=>.25)
+ g.down(g.plug);g.move(g.phone);g.move({x:-59,y:524})
+ g.left=.2;g.fill=.8;g.step(.6)
+ assert.equal(g.phase,'lost')
+}
