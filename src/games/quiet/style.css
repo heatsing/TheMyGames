@@ -1,0 +1,38 @@
+body.arcade main.wrap .stage[data-entry="quiet"] .gamebar{background:#1d1b39;color:#f8f2e6}
+body.arcade main.wrap .stage[data-entry="quiet"] .gamebar .actions button{background:none;border:0;box-shadow:none;width:36px;height:36px;padding:0}
+body.arcade main.wrap .stage[data-entry="quiet"] .gamebar .actions button:hover{background:#ffffff22}
+#quiet-task{color:#ffe2a9;font-size:14px;margin:0 6px}
+#quiet-game{position:absolute;inset:0;isolation:isolate;background:#282947;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#quiet-scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+#quiet-scene.dragging:focus{outline:none}
+#quiet-scene:not(.dragging):focus-visible{outline:3px solid #ffe495;outline-offset:-3px}
+#quiet-grip{position:absolute;top:0;left:0;width:0;height:0;pointer-events:none;transform-origin:0 0;filter:drop-shadow(0 2px 3px #32132169)}
+#quiet-grip svg{position:absolute;overflow:visible;left:-20px;top:-20px;width:88px;height:40px;stroke-linecap:round;stroke-linejoin:round}
+#quiet-grip circle{fill:#fff5cd44;stroke:#fffad9;stroke-width:3}
+#quiet-grip path{fill:none;stroke:#2a1a34;stroke-width:10px}
+#quiet-grip path:last-child{stroke:#ffec90;stroke-width:5px}
+@media(prefers-reduced-motion:no-preference){
+  #quiet-grip path{animation:quiet-nudge 1.65s ease-in-out infinite}
+  #quiet-grip.pulse circle{animation:quiet-ask .5s ease-in-out infinite alternate}
+}
+@keyframes quiet-nudge{0%,100%{transform:translateX(0)}55%{transform:translateX(9px)}}
+@keyframes quiet-ask{to{r:23px;fill:#fff5cd99}}
+#quiet-panel{position:absolute;inset:0;background:linear-gradient(transparent 26%,#1b14222b 45%,#130e29cc);display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px;touch-action:pan-y}
+#quiet-panel section{margin:auto;background:#262341f7;color:#faf0dd;border:2px solid #a38ab9;box-shadow:0 6px #18122e,0 16px 48px #130b3977;border-radius:24px;padding:21px 26px;width:min(360px,100%)}
+#quiet-panel h2{font-size:clamp(22px,3.8vmin,30px);margin:0;line-height:1.15;color:#fff3d6}
+#quiet-panel p{font-size:15px;margin:11px auto 14px;line-height:1.4;color:#dad5ef}
+#quiet-panel strong{display:block;font-size:32px;color:#ffdb77}
+#quiet-panel button{background:#ffd479;color:#322039;box-shadow:0 4px #c7744d;font-weight:900;min-width:145px;padding:11px 20px;border-radius:19px}
+#quiet-panel button:hover{background:#ffe59c}
+#quiet-game[data-state="ended"] #quiet-panel{padding-top:42vh}
+#quiet-game[data-state="paused"] #quiet-panel{background:#17142685}
+@media(max-width:500px){#quiet-task{font-size:13px;margin:0 2px}}
+@media(max-width:350px){#quiet-task{font-size:11px}}
+@media(max-height:500px){
+  #quiet-panel section{padding:10px 16px}
+  #quiet-panel h2{font-size:20px}
+  #quiet-panel p{margin:5px auto 8px;font-size:13px}
+  #quiet-panel button{padding:6px 18px;font-size:15px}
+  #quiet-panel strong{font-size:20px}
+  #quiet-game[data-state="ended"] #quiet-panel{padding-top:min(39vh,150px)}
+}

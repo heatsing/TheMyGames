@@ -3,6 +3,13 @@
 // Each entry is a folder in src/games/ with a main.js. The thumbnail is /{i}.webp.
 export const games = [
   {
+    i: 14, slug: 'dont-wake-him', entry: 'quiet', mode: 'arcade', nextId: 11,
+    name: "Don’t Wake Him", cat: 'Quick Play',
+    desc: "Don't Wake Him · Sneak a midnight snack without waking your roommate.",
+    help: "Tear open the chips, pop a soda and sneak out of the bedroom. Time your moves with your roommate’s snores in this free stealth game.",
+    base: 0, interval: 89
+  },
+  {
     i: 11, slug: 'dont-spill', entry: 'spill', mode: 'arcade', nextId: 12,
     name: "Don’t Spill", cat: 'Simulation',
     desc: "Don't Spill · Weave through a ramen shop with a full bowl. Mind the cat.",
@@ -66,7 +73,7 @@ export const games = [
     base: 3917, interval: 97
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 11,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 14,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road.",

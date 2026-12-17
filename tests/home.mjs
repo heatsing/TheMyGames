@@ -56,7 +56,8 @@ for(const query of ['food delivery rush','food delivery simulator','dinner dash'
 }
 els.input.value='magnifying glass'
 assert.deepEqual(visible(),[9])
-for(const [query,id] of [["don't spill",11],["don’t spill",11],['automatic door',12],['unplug it',13]]){
+for(const [query,id] of [["don't spill",11],["don’t spill",11],['automatic door',12],['unplug it',13],
+  ["don't wake him",14],['don’t wake him',14],['midnight snack',14]]){
   els.input.value=query
   assert.deepEqual(visible(),[id],query)
 }
