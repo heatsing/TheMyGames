@@ -3,6 +3,13 @@
 // Each entry is a folder in src/games/ with a main.js. The thumbnail is /{i}.webp.
 export const games = [
   {
+    i: 10, slug: 'one-more-puff', entry: 'balloon', mode: 'arcade', nextId: 9,
+    name: "One More Puff", cat: 'Quick Play',
+    desc: "Balloon game · Blow up the balloon as close to its bursting point as you dare. Pop it and score zero.",
+    help: "Hold the screen or Space to inflate the balloon. Release to pause. Choose Bank score or press Enter. Get closer to popping for more points. Pop it and score zero.",
+    base: 0, interval: 83
+  },
+  {
     i: 9, slug: 'pocket-sun', entry: 'sun', mode: 'arcade', nextId: 3,
     name: "Pocket Sun", cat: 'Simulation',
     desc: "Magnifying glass game · Explore 16 objects, sweep away ash to find 9 hidden charms, or trace patterns with light.",
@@ -38,7 +45,7 @@ export const games = [
     base: 3917, interval: 97
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 9,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 10,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road.",
