@@ -56,13 +56,22 @@ for(const query of ['food delivery rush','food delivery simulator','dinner dash'
 }
 els.input.value='magnifying glass'
 assert.deepEqual(visible(),[9])
+for(const [query,id] of [["don't spill",11],["don’t spill",11],['automatic door',12],['unplug it',13]]){
+  els.input.value=query
+  assert.deepEqual(visible(),[id],query)
+}
 els.input.value='the interview'
 assert.deepEqual(visible(),[])
 els.input.value='aquarium'
 assert.deepEqual(visible(),[8])
 els.input.value=''
 filters.find(f=>f.dataset.c==='Puzzle').onclick()
-assert.deepEqual(visible(),games.filter(g=>g.cat==='Puzzle').map(g=>g.i))
+// Filtering preserves the current sort. This player has played 1% Battery
+// twice and has no history for Unplug It. Check both sort modes.
+const puzzles=games.filter(g=>g.cat==='Puzzle').map(g=>g.i)
+assert.deepEqual(visible(),[...puzzles].sort((a,b)=>(stored.counts[b]||0)-(stored.counts[a]||0)))
+els.select.selectedIndex=0
+assert.deepEqual(visible(),puzzles)
 const update = vm.runInContext('updateCounts',context)
 const previous = new Map(games.map(g=>[g.i,g.base]))
 for(let sec=0;sec<=180;sec++) {
