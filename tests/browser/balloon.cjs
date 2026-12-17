@@ -14,7 +14,7 @@ async function play(browser,site,mobile) {
   })
   page.setDefaultTimeout(5000)
   await page.clock.install()
-  const path = '/games/one-more-puff/'
+  const path = '/games/extreme-balloon/'
   let game = page
   if(mobile) await page.goto(site+path)
   else {
@@ -107,7 +107,7 @@ async function play(browser,site,mobile) {
   }
   assert.deepEqual(errors,[])
   await page.close()
-  console.log('One More Puff passed:',mobile?'touch and cancellation':'lobby, mouse and keyboard','+ manual strokes, bank, replay, pop and saved best')
+  console.log('Extreme Balloon passed:',mobile?'touch and cancellation':'lobby, mouse and keyboard','+ manual strokes, bank, replay, pop and saved best')
 }
 
 async function verify() {

@@ -69,6 +69,8 @@ jobs:
           test -s ../site/index.html
           test -s ../site/sitemap.xml
           test -s ../site/robots.txt
+          # The artifact excludes hidden files. Ship just the standalone redirect rules.
+          cp public/.htaccess ../site/.htaccess
           head=$(git ls-remote origin refs/heads/main | cut -f1)
           if [[ "$head" != "$GITHUB_SHA" ]]; then
             echo "skipped=true" >> "$GITHUB_OUTPUT"
@@ -136,6 +138,14 @@ jobs:
             grep -oE '/games/[a-z0-9-]+/' sitemap | sort -u > games || return 1
             [[ $(wc -l < games) -ge 9 ]] || return 1
             grep -qx '/games/pocket-sun/' games || return 1
+            grep -qx '/games/extreme-balloon/' games || return 1
+            grep -q '/games/extreme-balloon/' index.html || return 1
+            for old in one-more-puff one-more-puff/ one-more-puff/index.html; do
+              redirect=$(curl -sS --max-time 8 --connect-timeout 4 -o /dev/null \
+                -w '%{http_code} %{redirect_url}' "$base/games/$old?utm_source=youtube&build=$GITHUB_SHA") || return 1
+              echo "$old -> $redirect"
+              [[ "$redirect" == "301 $base/games/extreme-balloon/?utm_source=youtube&build=$GITHUB_SHA" ]] || return 1
+            done
             grep -q '/games/pocket-sun/' index.html || return 1
             get /sun-bench.webp table.webp && grep -aq '^RIFF' table.webp || return 1
             get /sun-maple.webp leaf.webp && grep -aq '^RIFF' leaf.webp || return 1

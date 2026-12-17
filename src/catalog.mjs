@@ -31,7 +31,7 @@ export const games = [
     base: 0, interval: 87
   },
   {
-    i: 10, slug: 'one-more-puff', entry: 'balloon', mode: 'arcade', nextId: 9,
+    i: 10, slug: 'extreme-balloon', entry: 'balloon', mode: 'arcade', nextId: 9,
     name: "Extreme Balloon", cat: 'Quick Play',
     desc: "Balloon game · A hand pump, a balloon and a hidden breaking point.",
     help: "Play Extreme Balloon, a hand pump balloon game. How close can you get to bursting?",

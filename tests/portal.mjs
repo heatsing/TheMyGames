@@ -61,6 +61,9 @@ function page(path) {
 }
 
 const home = page('/')
+assert.equal(byId.get(10).url, '/games/extreme-balloon/')
+assert(!urls.has(origin + '/games/one-more-puff/'))
+assert(!home.includes('/games/one-more-puff/'))
 assert(!urls.has(origin + '/games/the-interview/'))
 assert(!home.includes('/games/the-interview/'))
 const cards = home.match(/<article\b[^>]*>[\s\S]*?<\/article>/gi) ?? []
