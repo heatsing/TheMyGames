@@ -1,0 +1,3 @@
+# Standalone Hostinger build, without the main branch's site/ prefix.
+RewriteEngine On
+RewriteRule ^games/one-more-puff(?:/index\.html|/)?$ /games/extreme-balloon/ [R=301,L]
