@@ -14,7 +14,7 @@ export class BalloonSound {
       if (!this.bus) {
         this.bus = ctx.createGain()
         this.bus.connect(ctx.destination)
-        this.beat = this.creak = 0
+        this.lastStop = -1
       }
     } catch { this.silence() }
   }
@@ -45,7 +45,7 @@ export class BalloonSound {
     src.stop(t + duration)
   }
 
-  endBreath() {
+  stopAir() {
     if (!this.air) return
     const t = this.ctx.currentTime
     this.air.env.gain.setTargetAtTime(0, t, .012)
@@ -53,42 +53,45 @@ export class BalloonSound {
     this.air = null
   }
 
-  update(fill, blowing) {
+  // Signed pump strokes per second. Airflow depends only on handle motion.
+  update(speed) {
     if (!this.bus) return
+    if (!Number.isFinite(speed) || Math.abs(speed) < .01) return this.stopAir()
     const ctx = this.ctx, t = ctx.currentTime
-    if (!blowing) this.endBreath()
-    else if (!this.air) {
+    const push = speed > 0, strength = Math.min(1, Math.sqrt(Math.abs(speed) / 4))
+    if (!this.air) {
       const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), env = ctx.createGain()
       src.buffer = this.noise
       src.loop = true
       filter.type = 'bandpass'
-      filter.Q.value = 1.1
+      filter.Q.value = .9
       env.gain.value = 0
       src.connect(filter).connect(env).connect(this.bus)
       src.start()
-      this.air = {src, filter, env, start:t, next:t}
+      this.air = {src, filter, env, next:t}
     }
-    if (this.air && t >= this.air.next) {
-      const phase = (t - this.air.start) * 4.8
-      this.air.env.gain.setTargetAtTime(.12 + .03 * Math.cos(phase), t, .028)
-      this.air.filter.frequency.setTargetAtTime(750 + 1400 * fill + 100 * Math.sin(phase), t, .04)
-      this.air.next = t + .032
+    const air = this.air
+    if (t >= air.next || air.push !== push) {
+      const gain = air.env.gain
+      gain.cancelScheduledValues(t)
+      gain.setTargetAtTime((push ? .17 : .103) * strength, t, .009)
+      gain.setTargetAtTime(0, t + .065, .014)
+      air.filter.frequency.setTargetAtTime(push ? 1100 + 1550 * strength : 540 + 620 * strength, t, .012)
+      air.next = t + .018
+      air.push = push
     }
-    if (blowing && fill > .35 && t >= this.creak) {
-      const pitch = 240 + 430 * fill ** 2
-      this.pulse(pitch, pitch * 1.48, .022, .16, 0, 'triangle')
-      this.creak = t + .95 - .64 * fill
-    }
-    if (fill > .8 && t >= this.beat) {
-      this.pulse(135, 64, .078, .21)
-      this.pulse(118, 55, .048, .17, .13)
-      this.beat = t + .44 + (1 - fill) * 2.1
-    }
+  }
+
+  stopper(bottom) {
+    if (!this.bus || this.ctx.currentTime - this.lastStop < .06) return
+    this.lastStop = this.ctx.currentTime
+    this.pulse(bottom ? 192 : 275, bottom ? 83 : 138, .067, .12, 0, 'triangle')
+    this.pulse(0, bottom ? 1240 : 1960, .108, .063)
   }
 
   pop() {
     if (!this.bus) return
-    this.endBreath()
+    this.stopAir()
     this.pulse(0, 5300, .21, .09)
     this.pulse(300, 52, .13, .15)
     this.pulse(0, 1200, .12, .21, .018)
@@ -96,14 +99,14 @@ export class BalloonSound {
 
   score(fill) {
     if (!this.bus) return
-    this.endBreath()
+    this.stopAir()
     const count = fill >= .98 ? 5 : fill >= .9 ? 4 : fill >= .7 ? 3 : 2
     const notes = [392, 494, 587, 784, 988]
     for (let i = 0; i < count; i++) this.pulse(notes[i], notes[i], .082, .48, .08 * i)
   }
 
   silence() {
-    this.endBreath()
+    this.stopAir()
     this.bus?.disconnect()
     this.bus = null
   }

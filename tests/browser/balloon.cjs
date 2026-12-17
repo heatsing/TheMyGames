@@ -24,91 +24,90 @@ async function play(browser,site,mobile) {
   }
   const state = value=>game.locator('#puff-game[data-state="'+value+'"]').waitFor()
   const score = async id=>{
-    const text = (await game.locator(id).innerText()).trim().replaceAll(',','')
+    const node = game.locator(id)
+    await node.waitFor()
+    const text = (await node.innerText()).trim().replaceAll(',','')
     assert.match(text,/^\d+$/)
     return Number(text)
   }
-  await state('ready')
-  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+500))
-  // Advance across long gaps as a single frame, then let the UI paint.
-  async function advance(ms) {
-    await page.clock.fastForward(ms)
-    await page.clock.runFor(48)
+  async function quiet() {
+    assert.equal(await game.locator('#points:visible,#best:visible').count(),0)
+    assert.doesNotMatch(await game.locator('#puff-game').innerText(),/\d|%|\b(hold|release|press|drag|pull|swipe|tap|points|best)\b/i)
   }
-  if(mobile) {
-    const cdp = await page.context().newCDPSession(page)
-    const touch = (type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
-    async function hold(selector) {
-      const {x,y,width,height} = await game.locator(selector).boundingBox()
-      await touch('touchStart',{x:x+width/2,y:y+height/2})
-      await advance(900)
-      await state('blowing')
+  const cdp = mobile && await page.context().newCDPSession(page)
+  const touch = (type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const handle = ()=>game.locator('#pump-handle').boundingBox()
+  const release = (cancel=false)=>mobile?touch(cancel?'touchCancel':'touchEnd'):page.mouse.up()
+  const click = id=>mobile?game.locator(id).tap():game.locator(id).click()
+  async function grab() {
+    const box = await handle()
+    const x = box.x+box.width/2, top = box.y+box.height/2
+    const h = page.viewportSize().height, bottom = Math.min(top+h*.45,h-2)
+    if(mobile) await touch('touchStart',{x,y:top})
+    else {
+      await page.mouse.move(x,top)
+      await page.mouse.down()
     }
-    await hold('#inflate')
-    await touch('touchCancel')
-    await advance(9000)
-    await state('paused')
-    await hold('#sky')
-    await touch('touchEnd')
-    await advance(9000)
-    await state('paused')
-    await game.locator('#bank').tap()
-  } else {
-    await page.keyboard.down('Space')
-    await advance(1500)
-    await state('blowing')
-    await page.keyboard.up('Space')
-    await advance(9000)
-    await state('paused')
-    await page.keyboard.press('Enter')
+    return down=>{
+      const y = down?bottom:top
+      return mobile?touch('touchMove',{x,y}):page.mouse.move(x,y)
+    }
   }
-  await advance(800)
+
+  await state('ready')
+  await quiet()
+  const initial = await handle()
+  let move = await grab()
+  await page.clock.fastForward(12000)
+  await state('ready') // Holding still must never pump air.
+  await move(true)
+  await state('playing')
+  await release(mobile) // A cancelled touch should leave the handle where it stopped.
+  await page.clock.fastForward(12000)
+  await state('playing')
+  assert.ok((await handle()).y>initial.y+10,'handle returned without an upstroke')
+  await quiet()
+  if(mobile) await click('#bank')
+  else await page.keyboard.press('Enter')
   await state('banked')
   const saved = await score('#points')
   assert.ok(saved>0 && saved<10000)
   assert.equal(await score('#best'),saved)
-  await game.locator('#again').click()
+  await click('#again')
   await state('ready')
-  if(mobile) {
-    // A release over the newly visible Play again button must not skip the score.
-    const client=await page.context().newCDPSession(page)
-    const {x,y,width,height}=await game.locator('#inflate').boundingBox()
-    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]})
-    await advance(9000)
-    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-    await advance(500)
-    await state('popped')
-    assert.equal(await score('#points'),0)
-    await game.locator('#again').tap()
-    await state('ready')
-  } else {
-    await game.locator('#sky').hover()
-    await page.mouse.down()
-    await advance(9000)
-    await page.mouse.up()
-    await advance(1200)
-    await state('popped')
-    assert.equal(await score('#points'),0)
-    assert.equal(await score('#best'),saved)
-    await game.locator('#lobby').click()
+  await quiet()
+  if(!mobile) {
+    await click('#lobby')
     await page.locator('iframe[title="Game player"]').waitFor({state:'detached'})
-  }
-  await page.clock.resume()
-  game = page
-  if(mobile) await page.reload()
-  else await page.goto(site+path)
+    game = page
+    await page.goto(site+path)
+  } else await page.reload()
+
+  // Do not let go between strokes. The final release must not dismiss the result.
   await state('ready')
+  move = await grab()
+  for(let i=0;i<26;i++) {
+    await move(true)
+    if(await game.locator('#puff-game').getAttribute('data-state')==='popped') break
+    await move(false)
+  }
+  await release()
+  await state('popped')
+  assert.equal(await score('#points'),0)
   assert.equal(await score('#best'),saved)
-  await page.keyboard.down('Space')
-  await state('blowing')
-  await game.locator('[data-feedback-open]').click()
-  await game.locator('#feedback-dialog[open]').waitFor()
-  // Opening feedback dispatches blur and must stop the hold before keyup.
-  await state('paused')
-  await page.keyboard.up('Space')
+  if(!mobile) {
+    await click('#again')
+    await state('ready')
+    await page.keyboard.press('ArrowDown')
+    await state('playing')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('Enter')
+    await state('banked')
+    assert.ok(await score('#points')>0)
+  }
   assert.deepEqual(errors,[])
   await page.close()
-  console.log('One More Puff passed:',mobile?'touch and cancellation':'lobby, keyboard, mouse and pop','+ bank, replay, best and feedback')
+  console.log('One More Puff passed:',mobile?'touch and cancellation':'lobby, mouse and keyboard','+ manual strokes, bank, replay, pop and saved best')
 }
 
 async function verify() {

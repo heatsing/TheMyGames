@@ -5,8 +5,8 @@ export const games = [
   {
     i: 10, slug: 'one-more-puff', entry: 'balloon', mode: 'arcade', nextId: 9,
     name: "One More Puff", cat: 'Quick Play',
-    desc: "Balloon game · Blow up the balloon as close to its bursting point as you dare. Pop it and score zero.",
-    help: "Hold the screen or Space to inflate the balloon. Release to pause. Choose Bank score or press Enter. Get closer to popping for more points. Pop it and score zero.",
+    desc: "Balloon game · A hand pump, a balloon and a hidden breaking point.",
+    help: "Play One More Puff, a hand pump balloon game. How close can you get to bursting?",
     base: 0, interval: 83
   },
   {

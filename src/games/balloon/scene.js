@@ -123,7 +123,7 @@ function latex(c,tension,palette){
   c.beginPath();c.moveTo(.92,.24);c.quadraticCurveTo(.79,.66,.39,.81);c.quadraticCurveTo(.86,.66,.92,.24)
   c.fillStyle='#ffcaad70';c.fill()
   c.restore()
-  c.beginPath();c.moveTo(-.04,neck);c.lineTo(-.106,neck+.126);c.quadraticCurveTo(0,neck+.17,.102,neck+.126);c.lineTo(.04,neck)
+  c.beginPath();c.moveTo(-.042,neck-.035);c.lineTo(-.055,neck+.034);c.lineTo(.055,neck+.034);c.lineTo(.042,neck-.035)
   c.fillStyle=gradient(c.createLinearGradient(-.09,0,.1,0),e,a,d,deep);c.fill()
   oval(c,0,neck+.016,.069,.038,deep)
   oval(c,-.006,neck+.007,.062,.028,f)
@@ -150,53 +150,38 @@ function burst(c,x,y,r,t,palette){
   c.restore()
 }
 
-export function paint(c,pose){
-  const {x,y,r,time,fill,blowing,ended,state,color,reduce}=pose
-  const popped=state==='popped',banked=state==='banked'
-  const danger=clamp((fill-.76)/.24)
-  const shake=reduce||banked?0:r*.024*danger**2
-  const dx=Math.sin(time*79)*shake+Math.sin(time*39.6)*shake*.5
-  const dy=Math.cos(time*87)*shake*.58
-  const tilt=reduce?0:Math.sin(time*1.78)*.038
-  const bounce=reduce?0:blowing?.012*Math.sin(time*14):.008*Math.sin(time*3.2)
-  const neck=mix(1.29,1.09,fill)+.01
-  const X=x+dx,Y=y+dy
-  if(popped){
-    if(!reduce&&ended<1)burst(c,X,Y,r,ended,colors[color])
+// The stretched neck stays on the nozzle. Motion comes from each stroke,
+// never from the unrevealed breaking point.
+export function paint(c,L,pose){
+  const {time,size,kick,ended,state,color,reduce}=pose
+  const r=L.radius*size
+  const tension=clamp((size-.44)/.56)
+  const banked=state==='banked'
+  const lean=reduce?0:.022*Math.sin(time*1.9)+kick*.037
+  const stretch=reduce?0:kick*.044
+  const neck=mix(1.29,1.09,tension)+.01
+  const x=L.bx, y=L.by-9*L.scale
+  const center=y-r*neck
+  if(state==='popped'){
+    if(!reduce&&ended<1)burst(c,x,center,r,ended,colors[color])
     return
   }
-  if(banked&&fill>=.9&&!reduce&&ended<1.35){
+  if(banked&&!reduce&&ended<1.35){
     c.save()
     c.globalAlpha=clamp((1.35-ended)*3)
     for(let i=0;i<36;i++){
       const side=i%2?1:-1,k=(i*53%37)/37
       c.save()
-      c.translate(x+side*r*(.28+ended*(1.3+k*2)),y+r*(.2-ended*(3.2+2.3*k)+ended**2*4.6))
+      c.translate(x+side*r*(.28+ended*(1.3+k*2)),center+r*(.2-ended*(3.2+2.3*k)+ended**2*4.6))
       c.rotate(i+ended*(i%5+4));c.fillStyle=['#fd4157','#ffb91c','#7352ea','#10ae9d'][i%4]
       c.fillRect(-3,-5,6*Math.cos(ended*10+i),11)
       c.restore()
     }
     c.restore()
   }
-  c.save();c.translate(X,Y);c.rotate(tilt);c.scale(r*(1+bounce),r*(1-bounce))
-  c.beginPath();c.moveTo(0,neck)
-  for(let j=0;j<4;j++){
-    const y0=neck+j*1.35,s=((j%2)*2-1)*.22+Math.sin(time*2-j)*.09
-    c.bezierCurveTo(s,y0+.46,-s*.7,y0+.74,s*.22,y0+1.36)
-  }
-  if(!banked){line(c,'#38668955',3.3/r);line(c,'#fffdf5',1.9/r)}
-  latex(c,fill,colors[color])
-  if(danger&&!banked){
-    c.globalAlpha=.65+Math.sin(time*17)*.23
-    for(const side of [-1,1]){
-      c.save();c.scale(side,1)
-      for(let i=0;i<3;i++){
-        const a=i*.26-.3,inner=1.04,outer=inner+danger*(i===1?.15:.09)
-        c.beginPath();c.moveTo(Math.cos(a)*inner,Math.sin(a)*inner);c.lineTo(Math.cos(a)*outer,Math.sin(a)*outer)
-        line(c,fill>.95?'#ed2244':'#fff',.024)
-      }
-      c.restore()
-    }
-  }
+  c.save()
+  c.translate(x,y);c.rotate(lean)
+  c.scale(r*(1-stretch*.5),r*(1+stretch));c.translate(0,-neck)
+  latex(c,tension,colors[color])
   c.restore()
 }

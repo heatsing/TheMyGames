@@ -2,54 +2,52 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Balloon} from '../src/games/balloon/logic.js'
 
-test('closer is better right up to the bursting point',()=>{
+test('only downward piston travel pumps air, with a hard stop at both ends',()=>{
+  const b=new Balloon()
+  b.bank();b.move(-3);b.move(0)
+  assert.equal(b.state,'ready')
+  b.move(.6);b.move(.6);b.move(.1)
+  assert.equal(b.air,.6)
+  b.move(.3)
+  assert.ok(Math.abs(b.air-.8)<1e-9)
+  b.move(2);b.move(3);b.move(-2)
+  assert.equal(b.position,0)
+  assert.equal(b.air,1.5)
+  assert.equal(b.points,0)
+})
+test('moving slowly, quickly and making partial strokes deliver the same volume',()=>{
+  const trials=[[1],[.1,.4,.55,.85,1],[.25,0,.75],[.5,0,.5]]
+  for(const positions of trials){
+    const b=new Balloon(()=>0)
+    for(const p of positions)b.move(p)
+    b.bank()
+    assert.equal(b.points,1111)
+    b.move(0);b.move(1)
+    assert.equal(b.air,1)
+  }
+})
+test('balloons with different limits look identical with the same amount of air',()=>{
+  const low=new Balloon(()=>0),high=new Balloon(()=>.99)
+  assert.notEqual(low.limit,high.limit)
+  for(let i=0;i<8;i++){
+    for(const b of [low,high]){b.move(1);b.move(0)}
+    assert.equal(low.size,high.size)
+    assert.equal(low.points,0)
+  }
+})
+test('closer to bursting scores higher and the exact limit is terminal',()=>{
   let last=0
-  for(const fraction of [.1,.5,.8,.95,.99,.99999,1,1.1]){
-    const b=new Balloon(()=>.5)
-    b.start(0)
-    b.bank(b.limit*fraction)
-    if(fraction<1){
-      assert.equal(b.state,'banked')
-      assert.ok(b.points>last && b.points<=9999)
+  for(const final of [.01,.55,.94,.99999,1]){
+    const b=new Balloon(()=>0)
+    for(let i=0;i<8;i++){b.move(1);b.move(0)}
+    b.move(final);b.bank()
+    if(final<1){
+      assert.ok(b.points>last&&b.points<=9999)
+      last=b.points
     }else{
+      b.move(0);b.bank()
       assert.equal(b.state,'popped')
       assert.equal(b.points,0)
     }
-    last=b.points
   }
-})
-test('identical total blowing time scores equally after pausing or changing frame rate',()=>{
-  const b=new Balloon(()=>.25), direct=new Balloon(()=>.25)
-  b.bank(0)
-  assert.equal(b.state,'ready')
-  b.start(10);b.start(90);b.advance(100);b.advance(95);b.stop(1010)
-  b.advance(100000)
-  assert.equal(b.air,1000)
-  b.start(100000);b.stop(102500);b.bank(103000)
-  direct.start(0);direct.bank(3500)
-  assert.equal(b.points,direct.points)
-  assert.equal(b.puffs,2)
-  b.start(103100);b.advance(200000)
-  assert.equal(b.state,'banked')
-  assert.equal(b.points,direct.points)
-})
-test('burst is terminal even on release or bank in the same frame',()=>{
-  for(const method of ['advance','stop','bank']){
-    const b=new Balloon(()=>0)
-    b.start(100);b[method](100+b.limit)
-    b.stop(6010);b.bank(6020);b.start(6030)
-    assert.equal(b.state,'popped')
-    assert.equal(b.points,0)
-  }
-  assert.ok(new Balloon(()=>.95).limit>new Balloon(()=>.05).limit)
-})
-test('only the last safe score is shown as missed after an extra puff',()=>{
-  const b=new Balloon(()=>0)
-  b.start(0);b.stop(2900);b.start(4000);b.stop(5220)
-  const safe=b.potential
-  assert.ok(safe>5000)
-  b.start(6000);b.stop(8100)
-  assert.equal(b.state,'popped')
-  assert.equal(b.atRisk,safe)
-  assert.equal(b.points,0)
 })
