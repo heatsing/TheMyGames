@@ -164,7 +164,7 @@ result.addEventListener('click',e=>{
 again.onclick=restart
 copy.onclick=async()=>{
   const current=round
-  const text='I scored '+format(round.points)+' in One More Puff! '+location.origin+location.pathname
+  const text='I scored '+format(round.points)+' in '+$('.gamebar h1').textContent+'! '+location.origin+location.pathname
   try{
     await navigator.clipboard.writeText(text)
     if(current===round)copy.textContent='Copied!'
