@@ -54,20 +54,48 @@
 })()
 
 ;(()=>{
- const stage=document.querySelector('.stage')
- // Record a session on the first real interaction, once per game document.
- function mark(event){
-  if(!event.isTrusted || event.target.closest('.gamebar a,#expand,[data-feedback-open],#feedback-dialog'))return
-  if(event.type==='keydown'&&(event.ctrlKey||event.altKey||event.metaKey||['Tab','Escape','Shift'].includes(event.key)))return
-  const id=Number(stage.dataset.i)
+ const id=Number(document.querySelector('.stage').dataset.i)
+ const key='played-v1-'+id
+ let played=false
+
+ async function report(){
+  let token=read(key)
+  if(token===true)return
+  if(typeof token!=='string'||!/^[a-f0-9]{32}$/.test(token)){
+   token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+   save(key,token)
+   // Without persistent storage a fresh token on every reload would overcount.
+   if(read(key)!==token)return
+  }
+  const r=await fetch('/players.php',{
+   method:'POST',credentials:'omit',keepalive:true,cache:'no-store',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({id,token})
+  })
+  if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return
+  const {counts}=await r.json()
+  if(!Number.isSafeInteger(counts?.[id])||counts[id]<1)return
+  // Only a pending request needs a token. Retry with the same one after a lost reply.
+  save(key,true)
+  if(parent!==window)parent.postMessage({playerCounts:counts},location.origin)
+ }
+ async function send(){
+  try{
+   if(navigator.locks)await navigator.locks.request('tmg-'+key,report)
+   else await report()
+  }catch{} // The next play retries. Counting must never block a game.
+ }
+ // Called by each game when it accepts a play action, including keyboard input.
+ window.markPlayed=()=>{
+  if(played||document.hidden||document.querySelector('dialog[open]'))return
+  played=true
   const counts=read('counts'),recent=read('recent')
   const plays=Array.isArray(counts)?counts:[]
   plays[id]=(Number(plays[id])||0)+1
   save('counts',plays)
   save('recent',[id,...(Array.isArray(recent)?recent:[]).filter(n=>n!==id)])
-  stage.removeEventListener('pointerdown',mark,true)
-  document.removeEventListener('keydown',mark,true)
+  if(read(key)!==true){
+   send()
+   window.addEventListener('online',send)
+  }
  }
- stage.addEventListener('pointerdown',mark,true)
- document.addEventListener('keydown',mark,true)
 })()
