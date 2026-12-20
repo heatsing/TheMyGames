@@ -106,11 +106,13 @@ function point(e){
  return {x:(e.clientX-b.left-ox)/scale,y:(e.clientY-b.top-oy)/scale,scale}
 }
 function flick(){
+ window.markPlayed?.()
  game.tap()
  audio.update(game)
  tipUntil=0
 }
 function snuff(){
+ window.markPlayed?.()
  game.extinguish()
  tipUntil=0;release();audio.update(game)
 }
@@ -126,6 +128,7 @@ function begin(){
  // A late frame may include time from before the finger touched the screen.
  last=performance.now()
  game.begin()
+ window.markPlayed?.()
  if(firstLift)suggest('Release to exhale',3)
  else tipUntil=0
 }
@@ -158,6 +161,7 @@ canvas.addEventListener('pointermove',e=>{
   if(travel>=1)snuff()
  }else{
   const dt=Math.max(12,e.timeStamp-drag.last)*.001
+  window.markPlayed?.()
   game.blow(x,y,(x-drag.x)/dt,(y-drag.y)/dt)
  }
  if(drag){drag.x=x;drag.y=y;drag.last=e.timeStamp}
@@ -187,6 +191,7 @@ window.addEventListener('keydown',e=>{
  if(game.stopped||paused||drag||e.target.closest('a,button'))return
  const arrows={ArrowUp:[0,-810],ArrowDown:[0,810],ArrowLeft:[-810,0],ArrowRight:[810,0]}
  if(Object.hasOwn(arrows,e.key)){
+  if(!e.repeat)window.markPlayed?.()
   game.blow(game.stick.ex,-130,...arrows[e.key])
  }else if(e.code==='Space'){
   if(!e.repeat&&!keys){unlock();keys=true;begin()}

@@ -82,6 +82,7 @@ function show(){
  hud(path())
 }
 function act(a){
+ if(/^(free|take\d+|park|name\d+|yes|no)$/.test(a))window.markPlayed?.()
  if(a==='free'||a.startsWith('take')){
   if(a==='free')g.phase='free';else g.accept(offers[+a.slice(-1)])
   hint=g.t+5
@@ -120,6 +121,7 @@ root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)ac
 canvas.onpointerdown=e=>{
  if(big){toggle();return}
  if(hold||!g.road||paused)return
+ if(e.button===0)window.markPlayed?.()
  const rect=canvas.getBoundingClientRect()
  canvas.setPointerCapture(e.pointerId)
  hold={id:e.pointerId,x:(e.clientX-rect.left)/rect.width,y:(e.clientY-rect.top)/rect.height,sx:e.clientX,sy:e.clientY,turn:0,brake:false}
@@ -142,6 +144,7 @@ window.addEventListener('keydown',e=>{
  if(paused||!g.road)return
  if(k==='m'&&!e.repeat)map.click()
  if(!big&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)){
+  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('button,a,input,select,textarea'))window.markPlayed?.()
   e.preventDefault();keys[k]=true
   if(k===' '&&g.near&&!e.repeat)act('park')
  }

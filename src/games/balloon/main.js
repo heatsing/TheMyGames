@@ -108,7 +108,7 @@ function moveTo(position){
   if(round.position===0||round.position===1)sound.stopper(round.position===1)
   if(delta>0){
     kickSpeed=Math.min(15,kickSpeed+delta*24)
-    if(bank.disabled){bank.disabled=false;app.dataset.state=round.state}
+    if(bank.disabled){window.markPlayed?.();bank.disabled=false;app.dataset.state=round.state}
   }
 }
 handle.onpointerdown=e=>{

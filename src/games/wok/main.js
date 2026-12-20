@@ -62,6 +62,7 @@ function start(i){
   resetInput()
   g=new Kitchen(i)
   g.event=event=>{
+    if(event==='chop')window.markPlayed?.()
     effect(event)
     if(event==='served'){
       best[g.level]=Math.max(best[g.level],g.points.total)

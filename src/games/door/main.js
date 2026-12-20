@@ -112,7 +112,7 @@ function finish(){
   if(g.lives)for(const [i,n] of [523,659,784,1046].entries())tone(n,n,.5,i*.1)
 }
 function down(){
-  if(g.state==='ready'){g.start();then=performance.now();sync()}
+  if(g.state==='ready'){g.start();window.markPlayed?.();then=performance.now();sync()}
   unlock()
   if(g.gap<1)tone(146,272,.3,0,'sine',.046)
 }

@@ -68,6 +68,7 @@ function reset(index){
   draw()
 }
 function start(){
+  if(state==='ready')window.markPlayed?.()
   if(state==='ready'||state==='paused'){
     previous=performance.now()
     setState('playing')

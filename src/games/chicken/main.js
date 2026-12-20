@@ -132,7 +132,7 @@ function resize(){
 }
 function release(){
   charging=false;drag=null
-  if(g.release())audio.launch(g.power)
+  if(g.release()){window.markPlayed?.();audio.launch(g.power)}
   draw()
 }
 canvas.onpointerdown=e=>{

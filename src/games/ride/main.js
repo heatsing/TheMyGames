@@ -88,6 +88,7 @@ function show(){
 }
 function wrong(msg){ding('miss');notice(msg);saveGame()}
 function act(a){
+ if(/^(free|take\d+|answer|park|key.|floor\d+)$/.test(a))window.markPlayed?.()
  if(a.startsWith('take')||a==='free'){
    if(a==='free')g.stage='free';else g.accept(choices[+a.at(-1)])
    hint=t+6
@@ -139,11 +140,13 @@ function point(e){
 function grab(hit,pointerId){
  if(!hit||drag||transfer)return
  if(g.stage==='hall'){
+  window.markPlayed?.()
   if(!g.knock(hit.id))return wrong('Wrong door · Find apartment '+g.room)
   show();return
  }
  const goal=scene.find(q=>q.id===targets[g.stage])
  if(!goal||goal===hit)return
+ window.markPlayed?.()
  if(g.stage==='counter'){
    if(g.time<g.readyAt)return notice('Still cooking…')
    if(hit.id!==g.o.code){
@@ -182,6 +185,7 @@ canvas.onpointerdown=e=>{
  if(big){big=false;show();return}
  const p=point(e)
  if(g.onRoad){
+  window.markPlayed?.()
   canvas.setPointerCapture(e.pointerId)
   hold={x:p.x/view.w,y:p.y/view.h,turn:0,brake:false,id:e.pointerId,sx:e.clientX,sy:e.clientY}
  }else{
@@ -236,6 +240,7 @@ window.addEventListener('keydown',e=>{
  }
  if(!g.onRoad)return
  if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d',' '].includes(k)){
+   if(!big&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('button,a,input,select,textarea'))window.markPlayed?.()
    e.preventDefault();keys[k]=true
    if(k===' '&&g.near&&!e.repeat)act('park')
  }

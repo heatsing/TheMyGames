@@ -123,6 +123,7 @@ function cancel(e){
 }
 function pull(i){
   if(paused()||!shift.pull(i))return
+  window.markPlayed?.()
   drag=null;slot=i;focus=-1;elapsed=tip=0
   state(shift.state)
   tone(410,75,.105)

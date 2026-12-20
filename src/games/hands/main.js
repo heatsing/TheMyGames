@@ -56,6 +56,7 @@ function play(move){
  unlock()
  if(mode==='over'){openMatch(advance(game));tone(600);return}
  if(mode!=='idle')return
+ window.markPlayed?.()
  selected=move
  enter('count')
  tick=0

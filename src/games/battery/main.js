@@ -128,6 +128,7 @@ touch.onpointerdown=e=>{
  if(g.phase==="ready")previous=performance.now()
  g.down(point(e))
  if(!g.drag)return
+ window.markPlayed?.()
  wake();touch.setPointerCapture(e.pointerId);dragId=e.pointerId
  touch.style.cursor='grabbing';sound(275)
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import {games, categories} from '../src/catalog.mjs'
+import {games, categories, playerBase} from '../src/catalog.mjs'
 
 const el = (extra={})=>({
   dataset:{}, setAttribute(key,v){this[key]=v},
@@ -11,8 +11,8 @@ const el = (extra={})=>({
 const stored = {likes: [4,7], recent: [6,4,1,5], counts: [1,8,0,0,25,2,3]}
 const buttons = new Map()
 const labels = new Map()
-const cards = games.map(({i,cat,name,desc,base,interval})=>{
-  const label = el({dataset:{base,interval},span:{},querySelector(){return this.span}})
+const cards = games.map(({i,cat,name,desc})=>{
+  const label = el({dataset:{start:String(playerBase)},span:{textContent:'1,000 players'},querySelector(){return this.span}})
   const button = el()
   labels.set(i,label)
   buttons.set(i,button)
@@ -28,12 +28,12 @@ els['.cards']={append(card){display.push(Number(card.dataset.id))}}
 els.input.value=''
 els.select.selectedIndex=0
 const doc={
-  querySelector:s=>s==='.players[data-base]'?true:els[s],
+  querySelector:s=>els[s],
   querySelectorAll:s=>s==='article'?cards:filters,
   addEventListener(){}
 }
 const context=vm.createContext({
-  document:doc,window:{addEventListener(){}},setInterval(){},
+  document:doc,window:{addEventListener(){}},
   read:key=>stored[key], save:(key,v)=>{stored[key]=v}
 })
 vm.runInContext(readFileSync('dist/home.js','utf8'),context)
@@ -75,14 +75,12 @@ assert.deepEqual(visible(),[...puzzles].sort((a,b)=>(stored.counts[b]||0)-(store
 els.select.selectedIndex=0
 assert.deepEqual(visible(),puzzles)
 const update = vm.runInContext('updateCounts',context)
-const previous = new Map(games.map(g=>[g.i,g.base]))
-for(let sec=0;sec<=180;sec++) {
-  update(Date.UTC(2026,11,15,19,8)+1000*sec)
-  for (const {i} of games) {
-    const number=parseInt(labels.get(i).span.textContent.replaceAll(',',''),10)
-    assert.ok(number>=previous.get(i)&&number<=previous.get(i)+1)
-    previous.set(i,number)
-  }
-}
-for(const {i,base,interval} of games) if(interval<=180)assert.ok(previous.get(i)>base)
-console.log('Search, categories, favorites, history, personal sorting and simulated counters passed')
+for (const {i} of games) assert.equal(labels.get(i).span.textContent,'1,000 players')
+update({0:1, 7:2345})
+assert.equal(labels.get(0).span.textContent,'1,001 players')
+assert.equal(labels.get(7).span.textContent,'3,345 players')
+update({0:0, 7:2345, 3:-5, 5:'5', 10:1.3, 4:100})
+assert.equal(labels.get(0).span.textContent,'1,001 players')
+assert.equal(labels.get(7).span.textContent,'3,345 players')
+for (const {i} of games) if(i!==0&&i!==7)assert.equal(labels.get(i).span.textContent,'1,000 players')
+console.log('Search, categories, favorites, history, personal sorting and player totals passed')

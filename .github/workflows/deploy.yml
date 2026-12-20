@@ -134,6 +134,8 @@ jobs:
             get /sitemap.xml sitemap && grep -q 'themygames.com/games/smoke-break/' sitemap || return 1
             get /home.js home.js && grep -q 'function updateCounts' home.js || return 1
             get /player.js player.js && grep -q 'Game player' player.js || return 1
+            get /players.php totals.json && grep -q '"counts":{' totals.json || return 1
+            grep -q '1,000 virtual players' index.html && grep -q 'markPlayed' player.js || return 1
             get /style.css style.css && grep -q 'cards' style.css || return 1
             grep -oE '/games/[a-z0-9-]+/' sitemap | sort -u > games || return 1
             [[ $(wc -l < games) -ge 9 ]] || return 1

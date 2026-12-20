@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { games } from '../src/catalog.mjs'
+import { games, playerBase } from '../src/catalog.mjs'
 
 const root = new URL('../', import.meta.url)
 const dist = new URL('dist/', root)
@@ -61,6 +61,10 @@ function page(path) {
 }
 
 const home = page('/')
+assert.equal(playerBase, 1000)
+assert.deepEqual(JSON.parse(read('player-games.json')), ids)
+assert.match(home, /1,000 virtual players/)
+assert(!home.includes('data-interval='))
 assert.equal(byId.get(10).url, '/games/extreme-balloon/')
 assert(!urls.has(origin + '/games/one-more-puff/'))
 assert(!home.includes('/games/one-more-puff/'))
@@ -69,12 +73,11 @@ assert(!home.includes('/games/the-interview/'))
 const cards = home.match(/<article\b[^>]*>[\s\S]*?<\/article>/gi) ?? []
 assert.deepEqual(cards.map(card => attr(tags(card, 'article')[0], 'data-id')), ids.map(String))
 for (const [index, game] of games.entries()) {
-  const { i, slug, name, url, entry, mode, base, interval, nextId } = game
+  const { i, slug, name, url, entry, mode, nextId } = game
   assert.ok(Number.isSafeInteger(i) && i >= 0)
   assert.match(slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   assert.equal(url, '/games/' + slug + '/')
   assert.ok(name.trim() && ['arcade', 'drive', 'battery', 'tank'].includes(mode), slug)
-  assert.ok(Number.isSafeInteger(base) && base >= 0 && Number.isFinite(interval) && interval > 0, slug)
   for (const path of ['src/games/' + entry + '/main.js', 'public/' + i + '.webp', 'dist/' + i + '.webp']) {
     const file = new URL(path, root)
     assert.ok(statSync(file).size > 0, 'Empty file ' + fileURLToPath(file))
@@ -85,7 +88,9 @@ for (const [index, game] of games.entries()) {
   assert.ok(tags(card, 'a').some(t => attr(t, 'href') === url), 'Card link ' + slug)
   assert.ok(tags(card, 'img').some(t => attr(t, 'src') === '/' + i + '.webp'), 'Cover ' + slug)
   const players = tags(card, 'small').find(t => attr(t, 'class')?.split(/\s+/).includes('players'))
-  assert.equal(attr(players, 'data-base'), String(base), 'Player count ' + slug)
+  assert.equal(attr(players, 'data-start'), String(playerBase), 'Player count ' + slug)
+  assert.ok(card.includes('<span>1,000 players</span>'), slug)
+  assert.ok(readFileSync(new URL('src/games/' + entry + '/main.js', root), 'utf8').includes('markPlayed'), 'No play event for ' + slug)
   const html = page(url)
   assert.ok(html.includes('<h1>' + name + '</h1>'), 'Game heading ' + slug)
   const title = [name,game.subtitle].filter(Boolean).join(' – ')

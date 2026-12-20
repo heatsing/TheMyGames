@@ -77,6 +77,7 @@ let chosen=null,item='Plant'
 function menu(){drawer.replaceChildren()}
 function choice(name,fn){let b=document.createElement('button');b.textContent=name;b.onclick=fn;drawer.append(b)}
 function addFish(i,baby){
+ window.markPlayed?.()
  state.fish.push({i,mark:Math.random()*40,age:0,full:0,meals:0,baby});spawn(state.fish.length-1)
  say('A young '+breeds[i][0].toLowerCase()+' joined the tank.');persist();refresh()
 }
@@ -104,6 +105,7 @@ action('Fish shop',()=>{
  menu();state.fish.forEach((f,i)=>choice((i+1)+'. '+breeds[f.i][0],()=>{
  if(state.fish.length<2)return say('Keep at least one fish.')
  menu();choice('Confirm rehome '+breeds[f.i][0],()=>{
+ window.markPlayed?.()
  state.fish.splice(i,1);actors.splice(i,1);actors.forEach((a,j)=>a.i=j)
  menu();persist();refresh();say('Fish rehomed.')});choice('Cancel',menu)
  }));choice('Cancel',menu)})
@@ -114,7 +116,7 @@ action('Arrange',()=>{
  for(let type of ['Plant','Stone','Lotus','Driftwood','Remove'])choice(type,()=>{item=type;say(type==='Remove'?'Tap a decoration to remove it.':'Tap empty gravel to place a '+type.toLowerCase()+'. Drag to move.')})
  choice('Done',()=>select(0))
 })
-action('Change water',()=>{state.water=min(100,state.water+30);refresh();persist();say('Fresh water added. Siphon leftover food for clearer water.');canvas.animate([{filter:'brightness(1.4)'},{filter:'none'}],800)})
+action('Change water',()=>{window.markPlayed?.();state.water=min(100,state.water+30);refresh();persist();say('Fresh water added. Siphon leftover food for clearer water.');canvas.animate([{filter:'brightness(1.4)'},{filter:'none'}],800)})
 function decor(t){
  for(let m of state.decor){
  c.save();c.translate(m.x,m.y);oval(c,0,1,53,11,'#05151a66')
@@ -210,6 +212,7 @@ canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);drag=pointer(e);cursor=drag
  let {x,y}=drag
  if(stage.classList.contains('watching'))return
+ if(e.button===0)window.markPlayed?.()
  if(mode===0){
    if(state.moss.some(m=>hypot(x-m.x,y-m.y)<m.r+25))mode=1
    else if(state.food.some(f=>f.y>=f.base&&hypot(x-f.x,y-f.y)<62))mode=2

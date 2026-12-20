@@ -257,6 +257,7 @@ async function start() {
     const {field,ash,treasure}=board
     const force=ash.sweep(field,a.x,a.y,b.x,b.y)
     if (!force) return false
+    window.markPlayed?.()
     board.cool=2.2
     sound.brush(force)
     if (treasure?.collect(ash)) {
@@ -286,6 +287,7 @@ async function start() {
       return
     }
     if (pinch) return
+    window.markPlayed?.()
     ui.clearPrize()
     last=performance.now()
     keys.clear()
@@ -397,6 +399,7 @@ async function start() {
       travel=0
     }
     if (e.key===' ') {board.history?.begin(board);sound.unlock();sound.pick()}
+    window.markPlayed?.()
     keys.add(e.key)
     hover=null
     liftOnIdle=false

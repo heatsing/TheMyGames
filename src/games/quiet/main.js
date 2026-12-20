@@ -211,6 +211,7 @@ function frame(now){
   if(!document.hidden&&g.state!=='ended'&&g.state!=='paused'&&(dt>=1/30||g.state!=='ready')){
     last=now
     if(key&&g.active)g.move(g.target+dt*(slow?.29:.77))
+    if(g.stage===0&&g.progress===0&&g.target>0)window.markPlayed?.()
     const before=g.state
     for(const event of g.advance(dt)){
       if(event==='snap'){audio.snap(g.stage);continue}

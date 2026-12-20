@@ -136,6 +136,7 @@ function move(event) {
 }
 canvas.addEventListener('pointerdown', e => {
  if (!e.isPrimary || e.button !== 0) return
+ if (mode === 'ready' || mode === 'play') window.markPlayed?.()
  canvas.setPointerCapture(e.pointerId)
  if (mode === 'ready') start()
  move(e)
@@ -150,6 +151,7 @@ window.addEventListener('keydown', e => {
  }
  if (mode === 'paused' || mode === 'result' || !controls.includes(e.code)) return
  if (e.code === 'Space' && e.target.closest('button,a')) return
+ if (!e.repeat) window.markPlayed?.()
  e.preventDefault()
  if (mode === 'ready') start()
  held.add(e.code)
