@@ -27,7 +27,7 @@ $('#empty button').onclick=()=>reset('')
 cats.forEach(b=>b.onclick=()=>{cat=b.dataset.c;show()})
 search.oninput=sort.onchange=show
 $('#surprise').onclick=()=>visible[Math.floor(Math.random()*visible.length)].querySelector('a').click()
-onpageshow=()=>{likes=activeIds('likes');show()}
+onpageshow=()=>{likes=activeIds('likes');show();refreshCounts()}
 show()
 
 ;(()=>{
@@ -69,6 +69,7 @@ show()
  window.addEventListener('popstate',e=>e.state?.player?openGame(location.pathname):closeGame())
  window.addEventListener('message',e=>{
    if(!frame||e.origin!==location.origin||e.source!==frame.contentWindow)return
+   if(e.data?.playerCounts)updateCounts(e.data.playerCounts)
    if(e.data==='all-games')history.back()
    if(e.data?.game&&[...document.querySelectorAll('.cards a')].some(a=>a.pathname===e.data.game)){
      history.replaceState({player:true},'',e.data.game)
@@ -77,20 +78,24 @@ show()
  })
 })()
 
-const simulated=!!document.querySelector('.players[data-base]')
-function updateCounts(now=Date.now()){
- const elapsed=Math.max(0,Math.floor((now-Date.UTC(2026,11,15,19,8))/1000))
+// The static page already shows the virtual starting figure. Only the server
+// supplies additional players. A late lobby response must not undo a play.
+const seenCounts = new Map()
+function updateCounts(counts){
  for(const card of cards){
-  const id=Number(card.dataset.id),label=card.querySelector('.players')
-  const interval=Number(label.dataset.interval)||90
-  const total=Number(label.dataset.base)+Math.floor((elapsed+(id*13)%interval)/interval)
-  const span=label.querySelector('span')
-  const value=total.toLocaleString('en-US')+' players'
-  if(span.textContent!==value)span.textContent=value
+  const id=card.dataset.id, value=counts?.[id]
+  if(!Number.isSafeInteger(value)||value<0||value<=(seenCounts.get(id)||0))continue
+  const label=card.querySelector('.players')
+  const total=Number(label.dataset.start)+value
+  if(!Number.isSafeInteger(total))continue
+  seenCounts.set(id,value)
+  label.querySelector('span').textContent=total.toLocaleString('en-US')+' players'
  }
 }
-if(simulated){
- updateCounts()
- setInterval(()=>{if(!document.hidden)updateCounts()},1000)
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateCounts()})
+async function refreshCounts(){
+ try{
+  const r=await fetch('/players.php',{cache:'no-store'})
+  if(r.ok&&r.headers.get('content-type')?.includes('application/json'))updateCounts((await r.json()).counts)
+ }catch{} // Keep the last confirmed totals offline.
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCounts()})
