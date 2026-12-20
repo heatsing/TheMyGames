@@ -1,0 +1,59 @@
+body.arcade main.wrap .stage[data-entry="chicken"] .gamebar{background:#163559;color:#fff7d6}
+body.arcade main.wrap .stage[data-entry="chicken"] .gamebar h1{display:block;white-space:nowrap;letter-spacing:-.035em}
+body.arcade main.wrap .stage[data-entry="chicken"] .gamebar .actions button{width:36px;height:36px;min-width:0;padding:0;box-shadow:none;background:none;color:inherit;border:0}
+body.arcade main.wrap .stage[data-entry="chicken"] .gamebar .actions button:hover{background:#ffffff22}
+#hen-pause svg{stroke-width:4}
+#hen-best{display:flex;align-items:center;gap:5px;font-size:16px;color:#ffdf65;white-space:nowrap;font-variant-numeric:tabular-nums;margin-right:10px}
+#hen-best svg{width:20px;height:20px}
+#hen-game{position:absolute;inset:0;isolation:isolate;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden;background:#48ceff;color:#202f50;font:900 18px/1.1 N,sans-serif}
+#hen-game #hen-scene{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline:none}
+#hen-game[data-state="aim"] #hen-scene{cursor:grabbing}
+#hen-game:is([data-state="fly"],[data-state="tumble"]) #hen-scene{cursor:default}
+#hen-game[data-state="landed"] #hen-scene{cursor:pointer}
+#hen-game button{margin:0;font:inherit;cursor:pointer;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;background:linear-gradient(#ffe96f,#ffb323);border:3px solid #2e253c;color:#2e253c;box-shadow:inset 0 3px #fff5b9,0 4px #c16517,0 7px #2e253c;padding:0 24px;border-radius:18px}
+#hen-game button:hover{filter:brightness(1.08)}
+#hen-game button:active{transform:translateY(3px);box-shadow:inset 0 2px #fff5b9,0 4px #2e253c}
+#hen-game button:focus-visible{outline:3px solid white;outline-offset:6px}
+#hen-game button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round}
+#hen-distance,#hen-game #hen-end h2{font:900 clamp(42px,8vmin,85px)/1.15 N,sans-serif;letter-spacing:-.04em;color:#fffde9;paint-order:stroke fill;-webkit-text-stroke:.13em #1f3052;text-shadow:0 .09em #1f3052;white-space:nowrap;margin:0}
+#hen-distance{pointer-events:none;position:absolute;left:50%;top:5%;transform:translateX(-50%)}
+#hen-distance small,#hen-end small{font-size:.55em;margin-left:.13em;-webkit-text-stroke:.16em #1f3052}
+#hen-game #hen-end{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:12px;align-items:center;width:min(340px,92%);text-align:center}
+#hen-game #hen-end h2{font-size:clamp(62px,12vmin,100px)}
+#hen-ribbon{transform:rotate(-3deg);border-radius:10px;padding:5px 21px;background:#ee482d;box-shadow:inset 0 2px #ff9479,0 3px #762137;border:3px solid #361f38;color:#fffeea;font-size:clamp(17px,3vmin,25px);letter-spacing:.035em;text-transform:uppercase;text-shadow:0 2px #9d223a}
+.hen-row{display:flex;align-items:center;gap:10px;margin-top:4px}
+#hen-game #hen-copy{background:#fffdf1;width:52px;padding:0;box-shadow:0 4px #94a4cc,0 7px #2e253c}
+#hen-copy-note:not(:empty){background:#14324ceb;color:white;font-size:14px;padding:8px 10px;border-radius:10px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;position:absolute;top:calc(100% + 12px)}
+#hen-cover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;background:#0b254990;padding:10px}
+#hen-cover section{margin:auto;width:min(365px,100%);padding:24px 28px 32px;background:#fff8d8;border:4px solid #30243b;box-shadow:0 6px #30243b;border-radius:26px;text-align:center}
+#hen-cover h2{font:900 32px/1.05 N,sans-serif;color:#2e253c;margin:0}
+#hen-cover p{font:700 16px/1.35 N,sans-serif;color:#433a4c;margin:14px 0}
+@media(prefers-reduced-motion:no-preference){
+ #hen-end{animation:hen-result .32s cubic-bezier(.17,.89,.35,1.36)}
+ @keyframes hen-result{from{transform:translate(-50%,-65%) scale(.66);opacity:0}}
+}
+@media(max-width:540px){
+ body.arcade main.wrap .stage[data-entry="chicken"] .gamebar h1{font-size:15px}
+ #hen-best{margin-right:1px;font-size:14px;gap:3px}
+ #hen-best svg{width:16px}
+ body.arcade main.wrap .stage[data-entry="chicken"] .gamebar .actions{gap:1px}
+ body.arcade main.wrap .stage[data-entry="chicken"] .gamebar .actions button{width:33px}
+}
+@media(max-width:409px){
+ body.arcade main.wrap .stage[data-entry="chicken"] .gamebar h1{font-size:14px;margin-right:7px}
+ #hen-best{font-size:13px}
+}
+@media(max-width:355px){
+ body.arcade main.wrap .stage[data-entry="chicken"] .gamebar h1{font-size:13px}
+ #hen-best svg{display:none}
+}
+@media(max-height:510px){
+ #hen-game #hen-end{top:29%;gap:4px}
+ #hen-game #hen-end h2{font-size:clamp(39px,13vh,62px)}
+ #hen-ribbon{font-size:14px;padding:2px 12px}
+ #hen-game button{height:39px;font-size:16px;padding-inline:16px;border-radius:14px}
+ #hen-game #hen-copy{width:39px}
+ #hen-cover section{padding:14px 18px 19px}
+ #hen-cover p{margin:7px 0;font-size:14px}
+ #hen-cover h2{font-size:23px}
+}

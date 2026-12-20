@@ -3,6 +3,13 @@
 // Each entry is a folder in src/games/ with a main.js. The thumbnail is /{i}.webp.
 export const games = [
   {
+    i: 15, slug: 'angry-chicken', entry: 'chicken', mode: 'arcade', nextId: 14,
+    name: "Angry Chicken", cat: 'Quick Play',
+    desc: "Slingshot distance game · Launch a chicken and see how far it flies.",
+    help: "Pull back the slingshot and let go. Your chicken might flap, glide or dive. How far can you fly in Angry Chicken? Every meter counts.",
+    base: 0, interval: 79
+  },
+  {
     i: 14, slug: 'dont-wake-him', entry: 'quiet', mode: 'arcade', nextId: 11,
     name: "Don’t Wake Him", cat: 'Quick Play',
     desc: "Don't Wake Him · Sneak a midnight snack without waking your roommate.",
@@ -73,7 +80,7 @@ export const games = [
     base: 3917, interval: 97
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 14,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 15,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road.",
