@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { games } from '../src/catalog.mjs'
 
-test('player totals count each browser once per game and keep private records outside the site', async t => {
+test('play totals count separate launches, ignore retries and keep records outside the site', async t => {
   const root = mkdtempSync(join(tmpdir(), 'tmg-players-'))
   const web = join(root, 'public_html')
   let server

@@ -7,4 +7,6 @@ const {title,desc}=Astro.props
 <script is:inline>
 window.read=(key)=>{try{return JSON.parse(localStorage.getItem('tmg-'+key))||[]}catch{return []}}
 window.save=(key,v)=>{try{localStorage.setItem('tmg-'+key,JSON.stringify(v))}catch{}}
-</script><slot name="scripts"/></body></html>
+</script>
+<script is:inline src="/plays.js?v=2"></script>
+<slot name="scripts"/></body></html>

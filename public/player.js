@@ -1,6 +1,18 @@
 ;(()=>{
  const expand=document.querySelector('#expand')
  const embedded=parent!==window&&window.frameElement?.title==='Game player'&&parent.history.state?.player
+ // The lobby already counts each card, Surprise Me and Next click.
+ // A standalone tab can also be opened via a site link or a direct URL.
+ let played=embedded
+ function countLaunch(){
+   played=true
+   window.recordPlay?.(Number(document.querySelector('.stage').dataset.i))
+ }
+ if(!embedded&&document.referrer?.startsWith(location.origin+'/')&&performance.getEntriesByType('navigation')[0]?.type==='navigate')countLaunch()
+ window.markPlayed=()=>{
+   if(played||document.hidden||document.querySelector('dialog[open]'))return
+   countLaunch()
+ }
  const doc=embedded?parent.document:document
  function sync(){
    const full=!!doc.fullscreenElement
@@ -51,51 +63,4 @@
  else new MutationObserver(()=>{
    if(bar.children.length&&bar.parentNode!==play)play.append(bar)
  }).observe(bar,{childList:true})
-})()
-
-;(()=>{
- const id=Number(document.querySelector('.stage').dataset.i)
- const key='played-v1-'+id
- let played=false
-
- async function report(){
-  let token=read(key)
-  if(token===true)return
-  if(typeof token!=='string'||!/^[a-f0-9]{32}$/.test(token)){
-   token=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
-   save(key,token)
-   // Without persistent storage a fresh token on every reload would overcount.
-   if(read(key)!==token)return
-  }
-  const r=await fetch('/players.php',{
-   method:'POST',credentials:'omit',keepalive:true,cache:'no-store',
-   headers:{'Content-Type':'application/json'},body:JSON.stringify({id,token})
-  })
-  if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return
-  const {counts}=await r.json()
-  if(!Number.isSafeInteger(counts?.[id])||counts[id]<1)return
-  // Only a pending request needs a token. Retry with the same one after a lost reply.
-  save(key,true)
-  if(parent!==window)parent.postMessage({playerCounts:counts},location.origin)
- }
- async function send(){
-  try{
-   if(navigator.locks)await navigator.locks.request('tmg-'+key,report)
-   else await report()
-  }catch{} // The next play retries. Counting must never block a game.
- }
- // Called by each game when it accepts a play action, including keyboard input.
- window.markPlayed=()=>{
-  if(played||document.hidden||document.querySelector('dialog[open]'))return
-  played=true
-  const counts=read('counts'),recent=read('recent')
-  const plays=Array.isArray(counts)?counts:[]
-  plays[id]=(Number(plays[id])||0)+1
-  save('counts',plays)
-  save('recent',[id,...(Array.isArray(recent)?recent:[]).filter(n=>n!==id)])
-  if(read(key)!==true){
-   send()
-   window.addEventListener('online',send)
-  }
- }
 })()

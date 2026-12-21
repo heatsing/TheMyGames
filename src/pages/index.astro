@@ -11,9 +11,9 @@ const icon=n=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" strok
 <label><Fragment set:html={icon('search')}/><input aria-label="Search games" type="search" placeholder="Search games..." /></label>
 <button class="primary" id="surprise"><Fragment set:html={icon('dice')}/>Surprise Me</button></div>
 <div class="filters">{categories.map((c,i)=><button aria-pressed={i===0} data-c={c}>{c}</button>)}<select aria-label="Sort games"><option>Newest</option><option>Most played by me</option><option>A–Z</option></select></div>
-<small class="count-note">Each game starts with 1,000 virtual players. We count each browser once per game after its first play.</small>
-<section class="cards">{games.map(({name,i,url,desc,cat})=><article data-id={i} data-cat={cat} data-search={desc}><a href={url}><img src={'/'+i+'.webp'} width="144" height="78" alt=""/><h2>{name}</h2><small class="players" data-start={playerBase}><svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="6" r="3"/><path d="M1.5 17v-1a5.5 4.5 0 0 1 11 0v1M13 3a3 3 0 0 1 0 6m1 3q4 1 4 5"/></svg><span>{playerBase.toLocaleString('en-US')+' players'}</span></small></a><button aria-label={'Favorite '+name} aria-pressed="false" class="like"><Fragment set:html={icon('heart')}/></button></article>)}</section>
+<small class="count-note">Each game starts with 1,000 virtual plays. Every time you open a game, it counts as one more play.</small>
+<section class="cards">{games.map(({name,i,url,desc,cat})=><article data-id={i} data-cat={cat} data-search={desc}><a href={url}><img src={'/'+i+'.webp'} width="144" height="78" alt=""/><h2>{name}</h2><small class="players" data-start={playerBase}><svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 3.5v13l11-6.5Z" fill="currentColor"/></svg><span>{playerBase.toLocaleString('en-US')+' plays'}</span></small></a><button aria-label={'Favorite '+name} aria-pressed="false" class="like"><Fragment set:html={icon('heart')}/></button></article>)}</section>
 <div hidden id="empty"><p></p><button class="primary">Show all games</button></div>
 <Footer slot="footer"/>
-<script slot="scripts" is:inline src="/home.js?v=plays1"></script>
+<script slot="scripts" is:inline src="/home.js?v=plays2"></script>
 </Layout>
