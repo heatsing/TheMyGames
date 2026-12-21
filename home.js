@@ -33,6 +33,10 @@ show()
 ;(()=>{
  const root=document.documentElement, lobbyTitle=document.title
  let frame,origin
+ function launch(card){
+   openGame(card.querySelector('a').pathname)
+   window.recordPlay?.(Number(card.dataset.id),updateCounts)
+ }
  function openGame(path){
    if(frame)frame.remove()
    frame=document.createElement('iframe')
@@ -63,23 +67,23 @@ show()
    e.preventDefault()
    origin=a
    history.pushState({player:true},'',a.pathname)
-   openGame(a.pathname)
+   launch(a.closest('article'))
    if(document.fullscreenEnabled&&!document.fullscreenElement)root.requestFullscreen().catch(()=>{})
  })
  window.addEventListener('popstate',e=>e.state?.player?openGame(location.pathname):closeGame())
  window.addEventListener('message',e=>{
    if(!frame||e.origin!==location.origin||e.source!==frame.contentWindow)return
-   if(e.data?.playerCounts)updateCounts(e.data.playerCounts)
    if(e.data==='all-games')history.back()
-   if(e.data?.game&&[...document.querySelectorAll('.cards a')].some(a=>a.pathname===e.data.game)){
+   const next=e.data?.game&&cards.find(card=>card.querySelector('a').pathname===e.data.game)
+   if(next){
      history.replaceState({player:true},'',e.data.game)
-     openGame(e.data.game)
+     launch(next)
    }
  })
 })()
 
 // The static page already shows the virtual starting figure. Only the server
-// supplies additional players. A late lobby response must not undo a play.
+// supplies additional plays. A late lobby response must not undo a play.
 const seenCounts = new Map()
 function updateCounts(counts){
  for(const card of cards){
@@ -89,7 +93,7 @@ function updateCounts(counts){
   const total=Number(label.dataset.start)+value
   if(!Number.isSafeInteger(total))continue
   seenCounts.set(id,value)
-  label.querySelector('span').textContent=total.toLocaleString('en-US')+' players'
+  label.querySelector('span').textContent=total.toLocaleString('en-US')+' plays'
  }
 }
 async function refreshCounts(){
