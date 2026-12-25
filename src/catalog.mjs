@@ -4,6 +4,12 @@
 export const playerBase = 1000
 export const games = [
   {
+    i: 16, slug: 'smile-please', entry: 'smile', mode: 'arcade', nextId: 15,
+    name: "Smile, Please!", cat: 'Quick Play',
+    desc: "Family photo timing game · Catch everyone smiling before the pets jump in.",
+    help: "Take a family photo with one tap. Catch everyone smiling in eight groups of 3 to 30, dodge photobombing pets and save your funniest shots."
+  },
+  {
     i: 15, slug: 'angry-chicken', entry: 'chicken', mode: 'arcade', nextId: 14,
     name: "Angry Chicken", cat: 'Quick Play',
     desc: "Slingshot distance game · Launch a chicken and see how far it flies.",
@@ -70,7 +76,7 @@ export const games = [
     help: "Hold the cigarette to draw, release to exhale and tap to flick off ash. Swipe through the smoke or drag down to put it out."
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 15,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 16,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road."
