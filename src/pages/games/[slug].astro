@@ -3,9 +3,32 @@ import Layout from '../../Layout.astro'
 import {games, byId} from '../../catalog.mjs'
 export function getStaticPaths(){return games.map(game=>({params:{slug:game.slug},props:game}))}
 const {name,subtitle,help,i,entry,mode,nextId}=Astro.props
+const shareTitle='Smile, Please! Can you get everyone smiling?'
+const shareDescription='One tap, up to 30 faces, and a dog with perfect timing. Try the photo challenge.'
+const shareImage=new URL('/smile-please-v1.jpg',Astro.site).href
+const shareAlt='Smile, Please! A waving dog jumps in front of a family at the beach as Grandpa blinks.'
 const gameTitle = subtitle ? name + " – " + subtitle : name
 ---
 <Layout title={gameTitle+' | TheMyGames'} desc={help}><a slot="nav" href="/">All Games</a>
+<Fragment slot="social">
+  {entry==='smile'&&<>
+    <meta property="og:type" content="website"/>
+    <meta property="og:site_name" content="TheMyGames"/>
+    <meta property="og:title" content={shareTitle}/>
+    <meta property="og:description" content={shareDescription}/>
+    <meta property="og:url" content={new URL(Astro.url.pathname,Astro.site).href}/>
+    <meta property="og:image" content={shareImage}/>
+    <meta property="og:image:type" content="image/jpeg"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content={shareAlt}/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content={shareTitle}/>
+    <meta name="twitter:description" content={shareDescription}/>
+    <meta name="twitter:image" content={shareImage}/>
+    <meta name="twitter:image:alt" content={shareAlt}/>
+  </>}
+</Fragment>
 <section class="stage" data-i={i} data-entry={entry} data-mode={mode}><div class="gamebar">
 <a id="lobby" href="/" aria-label="All games" title="All games"><svg viewBox="0 0 24 24"><path d="M19 12H4m7-7-7 7 7 7"/></svg></a>
 <h1>{name}</h1>

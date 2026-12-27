@@ -1,3 +1,5 @@
+import {drawCode} from './print-code.js'
+import {inviteText,inviteURL} from './challenge.js'
 import {background,scene,circleMisses} from './scene.js'
 import {caption,grade} from './logic.js'
 
@@ -10,7 +12,7 @@ export function snapshot(frame,backdrop){
   const scale=1800/Math.max(w,h)
   const width=Math.round(w*scale),height=Math.round(h*scale)
   const margin=Math.round(Math.min(width,height)*.038)
-  const footer=Math.round(Math.min(130,width*.135))
+  const footer=Math.round(width*.151)
   photo.width=width+2*margin
   photo.height=height+2*margin+footer
   const c=photo.getContext('2d',{alpha:false})
@@ -24,46 +26,76 @@ export function snapshot(frame,backdrop){
   const spots=scene(c,w,h,faces,time,reduced)
   circleMisses(c,spots,score.misses)
   c.restore()
-  const base=height+margin+footer*.54
-  c.fillStyle='#16243e'
+  const base=height+margin,mid=base+footer*.55
+  const edge=margin+width
   c.textBaseline='middle'
-  c.font='900 '+footer*.48+'px N, sans-serif'
-  c.fillText('Smile, Please!',margin,base,width*.48)
+  c.fillStyle='#17243f'
+  c.font='900 '+footer*.4+'px N, sans-serif'
+  c.fillText('Smile, Please!',margin,base+footer*.39,width*.455)
+  c.font='700 '+footer*.195+'px N, sans-serif'
+  c.fillStyle='#425573'
+  c.fillText('Level '+(frame.level+1)+'  ·  '+frame.place,margin,base+footer*.8,width*.43)
   c.textAlign='right'
-  c.fillStyle=score.perfect?'#007763':'#c82c4b'
-  c.fillText(score.smiles+' / '+score.total+' smiling',margin+width,base,width*.48)
-  c.fillStyle='#596378'
-  c.font='700 '+footer*.245+'px N, sans-serif'
-  c.fillText('themygames.com',margin+width,base+footer*.42)
-  c.textAlign='left'
-  c.fillText('Level '+(frame.level+1)+'  ·  '+frame.place,margin,base+footer*.42,width*.66)
+  c.fillStyle=score.perfect?'#007860':'#cf3051'
+  c.font='900 '+footer*.33+'px N, sans-serif'
+  c.fillText(score.smiles+'/'+score.total+' smiling',edge-footer*1.02,base+footer*.4,width*.36)
+  c.font='900 '+footer*.205+'px N, sans-serif'
+  c.fillStyle='#17243f'
+  c.fillText('themygames.com',edge-footer*1.02,base+footer*.8,width*.36)
+  drawCode(c,edge,mid,footer)
   return {photo,score,message,name:'smile-please-'+score.smiles+'-of-'+score.total+'.png'}
 }
 
+// Start encoding immediately. All gesture handlers below use the finished PNG
+// synchronously so the browser can still recognize the tap as user activation.
+export function preparePhoto(shot,current,ready){
+  const finish=blob=>{
+    if(!current())return
+    if(blob){
+      shot.blob=blob
+      try{shot.url=URL.createObjectURL(blob)}catch{}
+      try{shot.file=new File([blob],shot.name,{type:'image/png'})}catch{}
+    }
+    if(!shot.url){
+      try{shot.url=shot.photo.toDataURL('image/png')}catch{}
+    }
+    ready()
+  }
+  try{shot.photo.toBlob(finish,'image/png')}catch{finish(null)}
+}
+export function releasePhoto(shot){
+  if(!shot)return
+  if(shot.url?.startsWith('blob:'))URL.revokeObjectURL(shot.url)
+  shot.photo.width=0
+  shot.payload=shot.blob=shot.file=shot.url=null
+}
 export function savePhoto(shot){
   const a=document.createElement('a')
   a.download=shot.name
-  a.href=shot.photo.toDataURL('image/png')
+  a.href=shot.url
   document.body.append(a)
   a.click()
   a.remove()
 }
-
-export async function sharePhoto(shot){
-  const {smiles,total}=shot.score
-  const title='Smile, Please!'
-  const url='https://themygames.com/games/smile-please/'
-  const text='I caught '+smiles+' of '+total+' smiling in '+title+' Can you get everyone?'
-  if(navigator.share){
-    try{
-      const data={title,text,url}
-      if(shot.file&&navigator.canShare?.({files:[shot.file]}))data.files=[shot.file]
-      await navigator.share(data)
-      return ''
-    }catch(e){if(e.name==='AbortError')return ''}
-  }
+export function canCopyPhoto(shot){
   try{
-    await navigator.clipboard.writeText(text+' '+url)
-    return 'Score and link copied!'
-  }catch{return text+' '+url}
+    return !!(shot.blob&&navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'
+      &&ClipboardItem.supports?.('image/png')!==false)
+  }catch{return false}
+}
+export function copyPhoto(shot){
+  return navigator.clipboard.write([new ClipboardItem({'image/png':shot.blob})])
+}
+export function filePayload(shot){
+  if(!shot.file||!navigator.share||!navigator.canShare)return null
+  const files=[shot.file]
+  try{
+    if(!navigator.canShare({files}))return null
+    const data={files,title:'Smile, Please!',text:inviteText(shot.score),url:inviteURL(shot.score,'native')}
+    try{if(navigator.canShare(data))return data}catch{}
+    return {files}
+  }catch{return null}
+}
+export function sharePhoto(shot){
+  return navigator.share(shot.payload)
 }

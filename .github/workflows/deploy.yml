@@ -30,6 +30,9 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/sun-test" --ignore-scripts --no-audit --no-fund playwright-core@1.57.0
           NODE_PATH="$RUNNER_TEMP/sun-test/node_modules" node tests/browser/sun.cjs
+      - name: Test Smile, Please! on desktop and mobile in Chrome
+        timeout-minutes: 2
+        run: NODE_PATH="$RUNNER_TEMP/sun-test/node_modules" node tests/browser/smile.cjs
       - name: Identify the exact source revision on the web host
         run: printf '%s\n' "$GITHUB_SHA" > dist/version.txt
       - uses: actions/upload-artifact@v4
@@ -143,6 +146,8 @@ jobs:
             grep -qx '/games/pocket-sun/' games || return 1
             grep -qx '/games/smile-please/' games || return 1
             grep -q '/games/smile-please/' index.html || return 1
+            get /games/smile-please/ smile.html && grep -q 'property="og:image" content="https://themygames.com/smile-please-v1.jpg"' smile.html && grep -q 'name="twitter:card" content="summary_large_image"' smile.html || return 1
+            get /smile-please-v1.jpg smile.jpg && file -b --mime-type smile.jpg | grep -qx 'image/jpeg' || return 1
             for image in 16 smile-beach smile-lake smile-festival; do
               get "/$image.webp" preview.webp && grep -aq '^RIFF' preview.webp || return 1
             done

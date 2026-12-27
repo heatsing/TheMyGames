@@ -1,6 +1,8 @@
 import {sizes,burst,frameAt} from './logic.js'
 import {background,scene} from './scene.js'
-import {snapshot,savePhoto,sharePhoto} from './snapshot.js'
+import {snapshot,releasePhoto} from './snapshot.js'
+import {readChallenge} from './challenge.js'
+import {mountReview} from './review.js'
 import {shutterSound} from './sound.js'
 import './style.css'
 
@@ -24,16 +26,7 @@ $('.viewport').innerHTML=`
     <button id="sp-shutter" aria-label="Take photo" aria-keyshortcuts="Space" title="Take photo (Space)">${camera}</button>
     <div id="sp-hint"><span>Press <kbd>Space</kbd></span><span>Tap to snap</span></div>
   </div>
-  <div id="sp-review" hidden>
-    <div id="sp-print"></div>
-    <div id="sp-caption" role="status"></div>
-    <div id="sp-buttons">
-      <button id="sp-advance" class="sp-primary"></button>
-      <button id="sp-save">${icon('M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')}Save</button>
-      <button id="sp-share">${icon('M12 15V2m-5 5 5-5 5 5M7 10H4v11h16V10h-3')}Share</button>
-    </div>
-    <div id="sp-notice" role="status"></div>
-  </div>
+  <div id="sp-review" hidden></div>
   <div id="sp-panel" hidden>
     <section>
       <h2>Pick a group</h2>
@@ -48,7 +41,10 @@ $('.viewport').innerHTML=`
 const app=$('#sp-game'),view=$('#sp-view'),canvas=$('#sp-scene'),ctx=canvas.getContext('2d',{alpha:false})
 const plate=document.createElement('canvas'),back=plate.getContext('2d',{alpha:false})
 const portraits=new Map()
-const panel=$('#sp-panel'),review=$('#sp-review'),advance=$('#sp-advance'),notice=$('#sp-notice')
+const panel=$('#sp-panel'),review=$('#sp-review')
+const showPhoto=mountReview(review,icon),advance=$('#sp-advance')
+let challenge=readChallenge(location.search)
+const normalLevel=()=>Math.min(sizes.length-1,cleared)
 const shutter=$('#sp-shutter'),pause=$('#sp-pause'),mute=$('#sp-sound')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'),audio=shutterSound()
 const locations=[['beach','Sunny Pier'],['lake','Alpine Lake'],['festival','Lantern Festival']]
@@ -114,13 +110,17 @@ function resume(){
 function start(index){
   level=index;plan=burst(level)
   backdrop=backdrops[Math.floor(level/3)]
+  releasePhoto(shot)
   clock=elapsed=0;shot=null
   app.dataset.level=level+1
   review.hidden=true
   $('#sp-print').replaceChildren()
   $('#sp-flash').hidden=true
-  notice.textContent=''
-  $('#sp-guide b').textContent=sizes[level]
+  const guide=$('#sp-guide')
+  guide.textContent=challenge?(challenge.smiles===challenge.total?'Match ':'Beat '):'Catch all '
+  const target=document.createElement('b')
+  target.textContent=challenge?challenge.smiles+'/'+challenge.total:sizes[level]
+  guide.append(target,challenge?' smiles!':' smiling!')
   $('#sp-level span').innerHTML='Level '+(level+1)+' <small>/ '+sizes.length+'</small> '+icon('M6 9l6 6 6-6')
   $('#sp-film').innerHTML=sizes.map((_,i)=>'<i class="'+(i===level?'current':i<cleared?'done':'')+'"></i>').join('')
   resume()
@@ -135,6 +135,9 @@ function pauseGame(){
   $('#sp-deck').inert=true
   const list=$('#sp-levels')
   list.replaceChildren()
+  $('#sp-panel h2').textContent=challenge?'Friend challenge':'Pick a group'
+  $('#sp-panel p').textContent=challenge?'You’re playing for fun. Pick an unlocked group to leave this challenge.':
+    'One shot. Get everyone smiling to unlock a bigger group. Watch out for pets!'
   sizes.forEach((n,i)=>{
     const b=document.createElement('button')
     b.textContent=n
@@ -142,7 +145,7 @@ function pauseGame(){
     b.setAttribute('aria-pressed',i===level)
     b.disabled=i>cleared
     if(i<cleared)b.className='complete'
-    b.onclick=()=>start(i)
+    b.onclick=()=>leaveChallenge(i)
     list.append(b)
   })
   panel.hidden=false
@@ -161,27 +164,34 @@ function snap(){
   view.inert=true
   const photo=shot=snapshot(displayed,backdrop)
   const {perfect,total,smiles}=photo.score
-  if(perfect&&level>=cleared){
+  if(!challenge&&perfect&&level>=cleared){
     cleared=level+1
     save('smile-completed',cleared)
   }
-  $('#sp-print').replaceChildren(photo.photo)
-  photo.photo.setAttribute('aria-label','Family photo with '+smiles+' of '+total+' smiling')
-  $('#sp-caption').innerHTML='<b>'+smiles+' / '+total+' smiling</b> '+photo.message
-  advance.innerHTML=perfect?(level+1===sizes.length?'Play again':'Next group')+icon('M4 12h15M13 5l7 7-7 7'):icon('M4 11a8 8 0 1 1 1 6M4 5v6h6')+'Retake'
-  review.hidden=false
-  $('#sp-flash').hidden=false
-  if(navigator.canShare&&typeof File!=='undefined'){
-    photo.photo.toBlob(blob=>{if(blob&&photo===shot)photo.file=new File([blob],photo.name,{type:blob.type})})
+  let verdict
+  if(challenge){
+    verdict=smiles>challenge.smiles?'You beat '+challenge.smiles+'/'+total+'!':
+      smiles===challenge.smiles?'You tied at '+smiles+'/'+total+'!':'Target: '+challenge.smiles+'/'+total+' smiles'
   }
+  showPhoto(photo,()=>shot===photo,verdict)
+  const next=perfect&&!challenge
+  advance.innerHTML=next?(level+1===sizes.length?'Play again':'Next group')+icon('M4 12h15M13 5l7 7-7 7'):icon('M4 11a8 8 0 1 1 1 6M4 5v6h6')+'Retake'
+  $('#sp-exit').hidden=!challenge
+  review.hidden=false
+  review.scrollTop=0
+  $('#sp-flash').hidden=false
 }
-advance.onclick=()=>start(shot.score.perfect?(level+1)%sizes.length:level)
-$('#sp-save').onclick=()=>savePhoto(shot)
-$('#sp-share').onclick=async()=>{
-  const current=shot
-  const message=await sharePhoto(current)
-  if(shot===current)notice.textContent=message
+function leaveChallenge(index){
+  if(challenge){
+    challenge=null
+    const url=new URL(location.href)
+    url.searchParams.delete('sp')
+    try{history.replaceState(history.state,'',url)}catch{}
+  }
+  start(index)
 }
+$('#sp-exit').onclick=()=>leaveChallenge(normalLevel())
+advance.onclick=()=>start(!challenge&&shot.score.perfect?(level+1)%sizes.length:level)
 // Freeze on contact. A long press or the following synthetic click can never
 // take a second photo or accidentally advance to the next group.
 for(const el of [view,shutter]){
@@ -211,7 +221,7 @@ window.addEventListener('blur',pauseGame)
 $('[data-feedback-open]')?.addEventListener('click',pauseGame)
 window.addEventListener('pagehide',e=>{
   pauseGame()
-  if(!e.persisted){observer.disconnect();audio.dispose()}
+  if(!e.persisted){releasePhoto(shot);shot=null;observer.disconnect();audio.dispose()}
 })
 speaker()
-start(Math.min(sizes.length-1,cleared))
+start(challenge?.level??normalLevel())
