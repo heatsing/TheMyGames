@@ -119,6 +119,7 @@ body.arcade main.wrap .stage[data-entry="smile"] .gamebar .actions button:hover{
 #sp-game #sp-links :is(a,button){width:44px;min-width:44px;height:44px;padding:0}
 #sp-game #sp-links #sp-invite{flex:1;min-width:0;width:auto;font-size:16px}
 #sp-game #sp-links #sp-invite svg{width:19px;height:19px}
+#sp-links :is(a,button){touch-action:manipulation}
 #sp-links a:focus-visible{outline:3px solid #59cffa;outline-offset:4px}
 #sp-links a:hover{filter:brightness(1.14);transform:translateY(-1px)}
 #sp-game #sp-links .sp-logo{width:22px;height:22px;fill:currentColor;fill-rule:evenodd}
@@ -134,8 +135,10 @@ body.arcade main.wrap .stage[data-entry="smile"] .gamebar .actions button:hover{
 @media(max-width:780px) and (orientation:portrait),(max-width:539px){
   #sp-review{padding:18px 5% max(24px,env(safe-area-inset-bottom));background-position:center}
   #sp-result{grid-template-columns:100%;width:min(100%,420px);gap:13px}
-  #sp-game #sp-print :is(img,canvas){max-height:clamp(235px,calc(100dvh - 441px),56dvh)}
+  #sp-game #sp-print :is(img,canvas){max-height:clamp(205px,calc(100dvh - 464px),56dvh)}
+  #sp-review:has(#sp-exit:not([hidden])) #sp-print :is(img,canvas){max-height:clamp(195px,calc(100dvh - 520px),54dvh)}
   #sp-picture{transform:rotate(-2deg);padding:10px 0}
+  #sp-notice:not(:empty){top:12px;bottom:auto}
   #sp-details{text-align:center}
   #sp-score{justify-content:center;font-size:19px;gap:6px}
   #sp-verdict{font-size:clamp(26px,7vw,34px);margin:4px 0 14px;text-shadow:0 2px #0a152c}

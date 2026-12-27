@@ -26,7 +26,8 @@ async function check(browser,mobile){
   await page.addInitScript(mobile=>{
     localStorage.setItem('tmg-smile-completed','1')
     localStorage.setItem('tmg-smile-muted','true')
-    const out=window.out={images:[],texts:[],shares:[]}
+    const out=window.out={images:[],texts:[],shares:[],taps:[]}
+    document.addEventListener('click',e=>out.taps.push(e.target.closest('button,a')?.id||e.target.tagName),true)
     Object.defineProperty(navigator,'clipboard',{value:{
       async write([item]){out.images.push(await item.getType('image/png'))},
       async writeText(text){out.texts.push(text)}
@@ -65,10 +66,17 @@ async function check(browser,mobile){
   assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],dimensions)
   assert.equal(await page.evaluate(()=>window.out.images[0].size),png.length)
+  const words=await page.textContent('#sp-words')
+  const inviteButton=await page.locator('#sp-invite').boundingBox()
+  assert.ok(inviteButton.y+inviteButton.height<=viewport.height+1,'Invite hidden: '+JSON.stringify(inviteButton))
   await press('#sp-invite')
+  const received=await page.evaluate(()=>({texts:window.out.texts,taps:window.out.taps}))
+  assert.equal(received.texts.length,1,'Missing invitation: '+JSON.stringify(received))
+  const [invite]=received.texts
+  assert.equal(invite.split('\n')[0],words,JSON.stringify(received))
+  assert.equal(new URL(invite.split('\n')[1]).searchParams.get('utm_source'),'invite')
   await press('#sp-link')
-  const [invite,link]=await page.evaluate(()=>window.out.texts)
-  assert.ok(invite.startsWith(await page.textContent('#sp-words')))
+  const link=await page.evaluate(()=>window.out.texts[1])
   assert.match(link,/^https:\/\/themygames\.com\/games\/smile-please\/\?sp=[0-8]-8&/)
   if(mobile){
     await press('#sp-share')
@@ -95,8 +103,8 @@ async function check(browser,mobile){
         const r=el.getBoundingClientRect()
         return r.width<43.9||r.height<43.9||r.left< -1||r.right>innerWidth+1||
           r.top< -1||r.bottom>innerHeight+1||el.scrollWidth>el.clientWidth+1
-      }).map(el=>el.id||el.dataset.app))
-    assert.deepEqual(failures,[],'Clipped or undersized controls at '+size.width+': '+failures)
+      }).map(el=>[el.id||el.dataset.app,el.clientWidth,el.scrollWidth,el.getBoundingClientRect().toJSON()]))
+    assert.deepEqual(failures,[],'Clipped or undersized controls at '+size.width+': '+JSON.stringify(failures))
   }
   await press('#sp-exit')
   await page.waitForSelector('#sp-game[data-mode=live][data-level="2"]')
