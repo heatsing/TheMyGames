@@ -1,13 +1,20 @@
 // Positions are fractions of screen height. The egg and lift use one clock.
 export const floors=8
+// The egg's lower edge is the contact point. Faster falls need more room
+// for the lift to accelerate, so the end of the safe band comes sooner.
+export function holdBand(floor){
+  return {start:.516,end:.647-.005*(floor-1),ideal:.616-.0027*(floor-1)}
+}
 export function fall(floor=1){
-  return {floor,phase:'ready',y:.243,vy:0,g:.74+.094*(floor-1),basket:.67,speed:0,quality:0}
+  return {floor,phase:'ready',y:.243,vy:0,g:.74+.094*(floor-1),basket:.67,speed:0,quality:0,pressY:null,holding:false}
 }
 export function release(s){
   if(s.phase==='ready')s.phase='fall'
 }
 export function advance(s,hold,dt){
   if(s.phase==='fall'){
+    if(hold&&!s.holding)s.pressY=s.y
+    s.holding=hold
     s.vy+=s.g*dt
     s.y+=s.vy*dt
     const target=hold?s.vy*.57:0

@@ -72,3 +72,9 @@ export function grade(m){
   const score=m.cloth<length?0:saved.reduce((n,o)=>n+Math.max(5,20-Math.floor(Math.abs(o.x-o.home)/3)),0)
   return {saved:saved.length,score}
 }
+// Hold the result until moving dishes land. A stalled tug can be retried
+// sooner than a spill, without waiting through a fixed animation.
+export function settled(m){
+  if(m.cloth<length&&m.speed>0)return false
+  return m.age>.48&&m.items.every(o=>o.fell?o.y>230:o.y===0&&Math.abs(o.v)<1&&Math.abs(o.spin)<1)
+}

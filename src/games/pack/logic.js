@@ -30,3 +30,26 @@ export function pressure(items,force){
   return {peak,spot}
 }
 export const maxDepth=94
+
+// Let the suitcase walls catch a drop. Two hard objects can slide past
+// each other at the very edge, but a deliberate stack must still burst.
+export function settle(o,items){
+  const a=(bin.w-width(o))/2,b=(bin.h-height(o))/2
+  o.x=Math.max(-a,Math.min(a,o.x));o.y=Math.max(-b,Math.min(b,o.y))
+  const hard=items.filter(p=>p.bulk-p.soft+o.bulk-o.soft>maxDepth)
+  const edges=[]
+  for(const p of hard){
+    const dx=(width(o)+width(p))/2-Math.abs(o.x-p.x)
+    const dy=(height(o)+height(p))/2-Math.abs(o.y-p.y)
+    if(dx<=0||dy<=0)continue
+    if(dx<=9)edges.push({d:dx,x:o.x+Math.sign(o.x-p.x)*dx,y:o.y})
+    if(dy<=9)edges.push({d:dy,x:o.x,y:o.y+Math.sign(o.y-p.y)*dy})
+  }
+  for(const q of edges.sort((a,b)=>a.d-b.d)){
+    const shift={...o,x:q.x,y:q.y}
+    if(fits(shift)&&!hard.some(p=>Math.abs(p.x-q.x)<(width(o)+width(p))/2-.0001&&Math.abs(p.y-q.y)<(height(o)+height(p))/2-.0001)){
+      o.x=q.x;o.y=q.y
+      break
+    }
+  }
+}

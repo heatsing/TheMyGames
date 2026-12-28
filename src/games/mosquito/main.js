@@ -204,12 +204,12 @@ function hum(api){
 }
 mount(api=>{
   const {w,h}=api,fx=hum(api)
-  let p,t,phase,timer,hits,bites,points,light,swipe,gain,lastSound
+  let p,t,phase,timer,hits,bites,points,light,swipe,gain,lastSound,drag
   function display(){
     api.score(points+' pts')
     if(phase==='ready'||phase==='dark'){
       api.buttons('Light on')
-      api.hint(phase==='ready'?'Tap to switch on the lamp, then swat the mosquito.':'Follow the buzz or the ripples. Tap to turn on the lamp.')
+      api.hint(phase==='ready'?'Tap for light, then tap the mosquito.':'Follow the buzz. Tap for light.')
     }else if(phase==='lit'){
       api.buttons()
       api.hint('Tap the mosquito before the light fades!')
@@ -218,10 +218,11 @@ mount(api=>{
   function reset(){
     fx.stop()
     p=bug(w,h);p.x=w*.48;p.y=h*.39;p.dir=.12
-    phase='ready';timer=0;t=hits=bites=points=gain=lastSound=0;light=.23;swipe=null
+    phase='ready';timer=0;t=hits=bites=points=gain=lastSound=0;light=.23;swipe=drag=null
     display()
   }
   function finish(score){
+    drag=null
     gain=score
     phase=gain?'hit':'bite';timer=1.06
     if(gain){points+=gain;hits++}
@@ -237,20 +238,32 @@ mount(api=>{
       display()
     }
   }
+  function strike(x,y){
+    if(swipe&&swipe.t<.16)return
+    swipe={x,y,t:0}
+    const score=swat(p,x,y,timer)
+    if(score)finish(score)
+    else{
+      timer=Math.max(0,timer-.34)
+      p.dir=Math.atan2(p.y-y,p.x-x)
+      api.tone(120,.12,'triangle',.08,50)
+    }
+  }
   return {
     reset,action:lamp,pause:fx.stop,dispose:fx.stop,
     down(x,y){
-      if(phase!=='lit'){lamp();return}
-      if(swipe&&swipe.t<.16)return
-      swipe={x,y,t:0}
-      const score=swat(p,x,y,timer)
-      if(score)finish(score)
-      else{
-        timer=Math.max(0,timer-.34)
-        p.dir=Math.atan2(p.y-y,p.x-x)
-        api.tone(120,.12,'triangle',.08,50)
+      if(phase==='lit')strike(x,y)
+      else if(phase==='dark'||phase==='ready'){
+        lamp()
+        drag={x,y}
       }
     },
+    up(x,y){
+      // A tap only flips the light. Dragging to the bug can do both in one motion.
+      if(drag&&phase==='lit'&&Math.hypot(x-drag.x,y-drag.y)>24)strike(x,y)
+      drag=null
+    },
+    cancel(){drag=null},
     step(dt){
       t+=dt
       if(swipe&&(swipe.t+=dt)>.45)swipe=null
@@ -305,7 +318,12 @@ mount(api=>{
       if(phase==='lit'||phase==='dark'){
         const span=panelW-14
         rect(c,left+7,76,span,10,ink,null,0,5)
-        rect(c,left+7,76,span*timer/(dark?5.5:windowTime(hits)),10,dark?blue:gold,null,0,5)
+        const fraction=timer/(dark?5.5:windowTime(hits))
+        rect(c,left+7,76,span*fraction,10,fraction<.22?rose:dark?blue:gold,null,0,5)
+        if(swipe){
+          const x=Math.max(74,Math.min(w-74,swipe.x))
+          label(c,'−0.34 s',x,Math.max(110,swipe.y-52-50*swipe.t),23,rose,'center',ink,5)
+        }
       }
       if(phase==='hit'||phase==='bite'){
         label(c,phase==='hit'?'Smack! +'+gain:'Ouch!',w/2,h*.36,46,phase==='hit'?gold:rose,'center',ink,8)

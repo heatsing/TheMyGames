@@ -4,6 +4,18 @@
 export const playerBase = 1000
 export const games = [
   {
+    i: 28, slug: 'copy-cat', entry: 'copier', mode: 'arcade', nextId: 29,
+    name: "Copy Cat", cat: 'Simulation',
+    desc: "Cat photocopier · Drag a kitten to make a funny black-and-white scan.",
+    help: "Slide a cat across a moving scanner to make a long cat, a tiny cat or a whole parade of faces. Print your creation, save a PNG or share it with a friend."
+  },
+  {
+    i: 29, slug: 'will-it-flush', entry: 'flush', mode: 'arcade', nextId: 17,
+    name: "Will It Flush?", cat: 'Simulation',
+    desc: "Toilet physics sandbox · Try a rubber duck, a phone or a whole sofa.",
+    help: "Drop objects into a cartoon toilet and hit Flush. Experiment with strange combinations, clear clogs, mop up floods and collect secret outcomes."
+  },
+  {
     i: 17, slug: 'just-a-trim', entry: 'trim', mode: 'arcade', nextId: 18,
     name: "Just a Trim", cat: 'Simulation',
     desc: "Barbershop haircut game · Follow the reference photo with clippers.",
@@ -142,7 +154,7 @@ export const games = [
     help: "Hold the cigarette to draw, release to exhale and tap to flick off ash. Swipe through the smoke or drag down to put it out."
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 17,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 28,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road."

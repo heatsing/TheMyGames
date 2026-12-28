@@ -21,6 +21,15 @@ async function check(browser,mobile){
     if(!file.startsWith(root+sep))return route.abort()
     return route.fulfill({path:file})
   })
+  // Check the OS handoff without actually sharing anything or touching the clipboard.
+  await page.addInitScript(()=>{
+    window.shared=[]
+    Object.defineProperty(navigator,'canShare',{value:data=>!!data.files?.length})
+    Object.defineProperty(navigator,'share',{value:async data=>{
+      const f=data.files[0]
+      window.shared.push([f.type,f.size])
+    }})
+  })
   const press=selector=>mobile?page.tap(selector):page.click(selector)
   const canvas=page.locator('#mini-canvas')
   const cdp=mobile?await page.context().newCDPSession(page):null
@@ -42,7 +51,7 @@ async function check(browser,mobile){
   }
   const {byId}=await import('../../src/catalog.mjs')
   const expected=[]
-  for(let id=17;id<=27;id++){
+  for(let id=17;id<=29;id++){
     const {name,url}=byId.get(id)
     await page.goto(origin+url)
     await canvas.waitFor()
@@ -76,18 +85,64 @@ async function check(browser,mobile){
       }
       await page.waitForSelector('#mini-app[data-state="over"] #mini-go')
       assert.match(await page.textContent('#mini-best'),/Score [1-9]/)
+      assert.ok(await page.isVisible('#mini-next'))
+      assert.ok((await page.textContent('#mini-next')).includes(byId.get(byId.get(id).nextId).name))
       await press('#mini-go')
       assert.equal(await page.textContent('#mini-score'),'0 pts')
+    }else if(id===28){
+      const btn=i=>'#mini-controls button:nth-child('+i+')'
+      await press(btn(2))
+      await press(btn(1))
+      await page.waitForFunction(()=>document.querySelector('#mini-controls').textContent==='Start over')
+      await swipe(.29,.46,.77,.39)
+      await page.waitForFunction(()=>document.querySelector('#mini-controls').textContent.includes('Save PNG'))
+      assert.equal(await page.textContent('#mini-score'),'#1')
+      const [dl]=await Promise.all([page.waitForEvent('download'),press(btn(2))])
+      assert.equal(dl.suggestedFilename(),'copy-cat-1.png')
+      const bytes=await require('node:fs/promises').readFile(await dl.path())
+      assert.equal(bytes.subarray(1,4).toString(),'PNG')
+      assert.ok(bytes.length>5000&&bytes.readUInt32BE(16)>=900)
+      await page.waitForFunction(()=>document.querySelector('#mini-hint').textContent.startsWith('PNG ready.'))
+      await press(btn(3))
+      await page.waitForFunction(()=>window.shared.length===1)
+      const [type,size]=await page.evaluate(()=>window.shared[0])
+      assert.equal(type,'image/png')
+      assert.equal(size,bytes.length)
+      await press(btn(1))
+      await press(btn(3))
+      assert.equal(await page.textContent('#mini-score'),'#1')
+    }else if(id===29){
+      const pick=async i=>{
+        const [x,y]=mobile?[(63+i%4*118)/480,(537+106*Math.floor(i/4))/700]:[(65+i*110)/900,.9]
+        const rect=await canvas.boundingBox()
+        const pos={x:rect.width*x,y:rect.height*y}
+        if(mobile)await canvas.tap({position:pos})
+        else await canvas.click({position:pos})
+      }
+      const run=async(verb)=>{
+        await page.waitForFunction(v=>document.querySelector('#mini-controls button')?.textContent===v,verb)
+        await press('#mini-controls button')
+      }
+      await swipe(mobile?63/480:65/900,mobile?537/700:.9,.5,.42)
+      await run('Flush')
+      await page.waitForFunction(()=>document.querySelector('#mini-score').textContent==='1 / 11')
+      await pick(5);await run('Flush');await run('Plunge')
+      await page.waitForFunction(()=>document.querySelector('#mini-controls button')?.textContent==='Flush')
+      await pick(0);await pick(4);await run('Flush')
+      await page.waitForFunction(()=>document.querySelector('#mini-score').textContent==='4 / 11')
+      await press('#mini-controls button:nth-child(2)')
+      assert.match(await page.textContent('#mini-hint'),/secret/)
     }else await press('#mini-canvas')
     expected.push(id)
     await press('#mini-restart')
     await page.waitForSelector('#mini-app[data-state="live"] canvas')
+    if(id===29)assert.equal(await page.textContent('#mini-score'),'4 / 11')
     await press('#mini-canvas')
     assert.deepEqual(plays,expected,name)
     assert.deepEqual(errors,[])
   }
   await page.close()
-  console.log('Eleven games passed in '+(mobile?'mobile touch':'desktop mouse')+' mode, including precision scoring, five seals, pause, mute, restart and launch counts')
+  console.log('Thirteen games passed in '+(mobile?'mobile touch':'desktop mouse')+' mode, including scoring, scanned PNG download, file sharing, flush secrets, pause, restart and launch counts')
 }
 
 async function run(){

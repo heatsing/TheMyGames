@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {shopper,pack,balance,leave,kg,LIMIT} from '../src/games/bags/rules.js'
-import {fall,release,advance,floors} from '../src/games/egg/rules.js'
+import {fall,release,advance,floors,holdBand} from '../src/games/egg/rules.js'
 import {bug,buzz,swat,windowTime} from '../src/games/mosquito/rules.js'
 
 test('grocery load respects capacity and can be carried home by countersteering',()=>{
@@ -44,6 +44,27 @@ test('every egg can land softly, too soon or too late',()=>{
     assert.ok(good.quality>70&&good.quality<=100)
     assert.ok(good.basket<.913)
     assert.equal(good.speed,0)
+  }
+})
+
+test('the visible green band gives safe catches and the gold line gives high scores',()=>{
+  for(let floor=1;floor<=floors;floor++){
+    const {start,end,ideal}=holdBand(floor)
+    const flight=fall(floor)
+    release(flight)
+    let attempts=0
+    while(flight.phase==='fall'&&flight.y<=end){
+      if(flight.y>=start){
+        const attempt={...flight}
+        for(let i=0;i<200;i++)advance(attempt,true,1/120)
+        assert.equal(attempt.phase,'safe')
+        assert.equal(attempt.pressY,flight.y)
+        if(Math.abs(flight.y-ideal)<.006)assert.ok(attempt.quality>=90)
+        attempts++
+      }
+      advance(flight,false,1/120)
+    }
+    assert.ok(attempts>=10)
   }
 })
 

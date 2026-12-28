@@ -74,7 +74,8 @@ for(const [query,id] of [["don't spill",11],["don’t spill",11],['automatic doo
   ["don't wake him",14],['don’t wake him',14],['midnight snack',14],['extreme balloon',10],
   ['angry chicken',15],['slingshot',15],['smile, please!',16],['family photo',16],
   ['just a trim',17],["it'll fit",18],['tablecloth',19],['move the couch',20],['50/50',21],
-  ['walk me',22],['one trip only',23],['save the egg',24],['mosquito hunt',25],['claw master',26],['straw trouble',27]]){
+  ['walk me',22],['one trip only',23],['save the egg',24],['mosquito hunt',25],['claw master',26],['straw trouble',27],
+  ['copycat',28],['CoPy-CaT',28],['copy cat',28],['dontwakehim',14],['itll-fit',18],['photocopier',28],['will it flush',29],['toilet',29]]){
   els.input.value=query
   assert.deepEqual(visible(),[id],query)
 }
@@ -116,4 +117,12 @@ assert.equal(posts.length,games.length*2+1)
 assert.equal(posts.at(-1).id,games[0].i)
 els['#surprise'].onclick()
 assert.equal(posts.length,games.length*2+2)
+assert.notEqual(posts.at(-1).id,games[0].i)
+filters.find(f=>f.dataset.c==='All').onclick()
+els.input.value='will-it-flush'
+els.input.oninput()
+els.input.onkeydown({key:'Enter',preventDefault(){}})
+assert.equal(posts.at(-1).id,29)
+els.input.onkeydown({key:'Escape'})
+assert.equal(els.input.value,'')
 console.log('Search, categories, favorites, history, personal sorting and repeat launches passed')

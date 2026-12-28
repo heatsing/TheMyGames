@@ -64,9 +64,9 @@ mount(api=>{
   const {w,h,portrait}=api
   const rail=80,top=rail+52,floor=h-71,wall=portrait?107:157,bin=(wall+20)/2
   const left=wall+8,right=w-26,count=portrait?4:7,r=(right-left)/(count*2+.48)
-  let x,y,tx,vx,swing,spin,spread,held,strength,offset,mode,t,age,toys,coins,points,prizes,flash,confetti,caption,dir
+  let x,y,tx,vx,swing,spin,spread,held,strength,offset,mode,t,age,toys,coins,points,prizes,flash,confetti,caption,dir,slipReason
   const tip=()=>x+swing
-  const hint='Drag to aim. Let the claw settle, then drop.'
+  const hint='Drag to aim. Drop when steady.'
   function setMode(m){mode=m;t=0}
   function stats(){api.score(points+' pts')}
   function reset(){
@@ -111,6 +111,7 @@ mount(api=>{
         if(held){
           offset=held.x-tip()
           strength=grip(offset,r,spin/145)
+          slipReason=grip(offset,r,0)<.55?'Off center!':'Too much swing!'
         }
         setMode('clamp');api.tone(125,.15,'triangle',.13,60)
       }
@@ -145,7 +146,7 @@ mount(api=>{
         setMode('aim');api.hint(hint);api.buttons('Drop');caption=''
       }
     }else if(mode==='last'&&t>1.05){
-      api.end(prizes.length?'Prize haul!':'So close!',prizes.length+' toys in five drops. Star cats are worth double.',points)
+      api.end(prizes.length?'Prize haul!':'So close!',prizes.length+(prizes.length===1?' toy':' toys')+' in five drops. Star cats are worth double.',points)
     }
     if(held&&mode!=='release'){
       offset*=Math.exp(-dt*5)
@@ -157,7 +158,7 @@ mount(api=>{
   }
   function slip(){
     held.vy=-50;held.vx=90;held=null
-    spread=.74;caption='Slipped out!'
+    spread=.74;caption=slipReason
     api.tone(250,.22,'sine',.1,68)
   }
   function claw(c){
@@ -197,7 +198,8 @@ mount(api=>{
     rect(c,21,rail-6,w-42,14,'#554071',ink,3)
     line(c,23,rail-4,w-23,rail-4,'#fff4da',3)
     if(mode==='aim'){
-      c.save();c.setLineDash([6,9]);line(c,tip(),y+2*r,tip(),floor,'#fffde999',3);c.restore()
+      const steady=Math.abs(tx-x)<4&&Math.abs(swing)<5&&Math.abs(spin)<35
+      c.save();c.setLineDash([6,9]);line(c,tip(),y+2*r,tip(),floor,steady?'#fffef0dc':'#ffc244',steady?3:4);c.restore()
     }
     for(const p of toys)if(p!==held)plush(c,p,Math.cos(age*2+p.kind)>.997)
     if(held)plush(c,held)

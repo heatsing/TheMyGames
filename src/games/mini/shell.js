@@ -26,12 +26,17 @@ export function mount(factory){
       <div id="mini-modal" hidden><section role="dialog" aria-labelledby="mini-heading">
         <h2 id="mini-heading"></h2><p id="mini-detail"></p><span id="mini-best"></span>
         <div class="mini-row"><button id="mini-go">Resume</button><button id="mini-share">Share</button></div>
-        <span role="status" id="mini-msg"></span>
+        <button id="mini-next" hidden></button><span role="status" id="mini-msg"></span>
       </section></div>
     </div>`
   const app=$('#mini-app'),field=$('#mini-field'),canvas=$('#mini-canvas'),c=canvas.getContext('2d')
   const modal=$('#mini-modal'),controls=$('#mini-controls'),hint=$('#mini-hint'),score=$('#mini-score')
   const go=$('#mini-go'),share=$('#mini-share'),mute=$('#mini-mute'),pauseBtn=$('#mini-pause')
+  const next=$('#next'),jump=$('#mini-next')
+  if(next){
+    jump.textContent='Next game  ·  '+(next.dataset.name||'Play')+'  →'
+    jump.onclick=()=>next.click()
+  }
   canvas.setAttribute('aria-label',title)
   const portrait=field.clientHeight>field.clientWidth
   const w=portrait?480:900,h=portrait?700:600
@@ -84,6 +89,7 @@ export function mount(factory){
     $('#mini-best').textContent=best
     $('#mini-msg').textContent=''
     share.hidden=state!=='over'
+    jump.hidden=!next||state!=='over'
     go.textContent=state==='paused'?'Resume':'Try again'
     controls.inert=canvas.inert=true
     pauseBtn.hidden=true
@@ -185,19 +191,19 @@ export function mount(factory){
   }
   canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(pointer===e.pointerId)cancel()}
   window.addEventListener('keydown',e=>{
-    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||$('dialog[open]')||e.target.closest('input,textarea,select'))return
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||$('dialog[open]')||e.target.closest?.('input,textarea,select'))return
     if(e.code==='Escape'){
       if(!e.repeat){if(state==='paused')go.click();else pause()}
       return
     }
     if(e.code==='KeyR'){if(!e.repeat)$('#mini-restart').click();return}
-    if(e.target.closest('button,a'))return
+    if(e.target.closest?.('button,a'))return
     if(e.code==='Space'){
       e.preventDefault()
       if(!e.repeat)(state!=='live'?go:controls.firstElementChild)?.click()
       return
     }
-    if(state!=='live'||!game.key||!/^Arrow|^Key|^Enter/.test(e.code))return
+    if(state!=='live'||!game.key||!/^(Arrow|Key|Enter|Digit)/.test(e.code))return
     e.preventDefault()
     if(!keys.has(e.code)){play();keys.add(e.code);game.key(e.code,true)}
   })

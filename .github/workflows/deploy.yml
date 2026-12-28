@@ -33,7 +33,7 @@ jobs:
       - name: Test Smile, Please! on desktop and mobile in Chrome
         timeout-minutes: 2
         run: NODE_PATH="$RUNNER_TEMP/sun-test/node_modules" node tests/browser/smile.cjs
-      - name: Test eleven arcade games with touch and mouse in Chrome
+      - name: Test arcade games with touch and mouse in Chrome
         timeout-minutes: 4
         run: NODE_PATH="$RUNNER_TEMP/sun-test/node_modules" node tests/browser/mini.cjs
       - name: Identify the exact source revision on the web host
@@ -145,13 +145,16 @@ jobs:
             grep -q '1,000 virtual plays' index.html && grep -q 'markPlayed' player.js || return 1
             get /style.css style.css && grep -q 'cards' style.css || return 1
             grep -oE '/games/[a-z0-9-]+/' sitemap | sort -u > games || return 1
-            [[ $(wc -l < games) -ge 27 ]] || return 1
+            [[ $(wc -l < games) -ge 29 ]] || return 1
             grep -qx '/games/pocket-sun/' games || return 1
+            for slug in copy-cat will-it-flush; do
+              grep -qx "/games/$slug/" games && grep -q "/games/$slug/" index.html || return 1
+            done
             grep -qx '/games/smile-please/' games || return 1
             grep -q '/games/smile-please/' index.html || return 1
             get /games/smile-please/ smile.html && grep -q 'property="og:image" content="https://themygames.com/smile-please-v1.jpg"' smile.html && grep -q 'name="twitter:card" content="summary_large_image"' smile.html || return 1
             get /smile-please-v1.jpg smile.jpg && file -b --mime-type smile.jpg | grep -qx 'image/jpeg' || return 1
-            for image in {16..27} smile-beach smile-lake smile-festival; do
+            for image in {16..29} smile-beach smile-lake smile-festival; do
               get "/$image.webp" preview.webp && grep -aq '^RIFF' preview.webp || return 1
             done
             grep -qx '/games/extreme-balloon/' games || return 1

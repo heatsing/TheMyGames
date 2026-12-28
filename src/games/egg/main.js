@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {fall,release,advance,floors} from './rules.js'
+import {fall,release,advance,floors,holdBand} from './rules.js'
 const ink='#272641',cream='#fff8e4',red='#ee4b52',mint='#00be99'
 function sky(c,w,h,t){
   rect(c,0,0,w,h,gradient(c,0,0,0,h,'#5cc8ff','#c6f4fc','#ffe3a7','#ffbf94'))
@@ -135,7 +135,7 @@ mount(api=>{
   function update(){api.score(points+' pts')}
   function ready(level){
     state=fall(level);held=false;settle=0;ended=false
-    api.hint('Tap to drop. Hold when the egg reaches the green band.')
+    api.hint('Tap to drop. Hold as the egg enters green.')
     api.buttons('Drop')
     update()
   }
@@ -143,7 +143,7 @@ mount(api=>{
   function next(){
     if(state.phase==='ready'){
       release(state)
-      api.hint('Hold to lower the cushion. Aim for green!')
+      api.hint('Hold through the catch. Aim for the gold line!')
       api.buttons()
       api.tone(840,.21,'sine',.085,450)
     }else if(ended)ready(state.floor+(state.phase==='safe'?1:0))
@@ -157,7 +157,11 @@ mount(api=>{
       lives--;api.tone(225,.25,'triangle',.15,32)
     }
     update()
-    api.hint(ok?'Soft landing! The next egg drops faster.':state.phase==='early'?'Too early! You ran out of room.':'Too late! Hold a little sooner.')
+    api.hint(ok?'Soft landing! The next egg drops faster.':state.phase==='early'?'Too early! You ran out of room.':
+      released()?'Keep holding until the egg lands.':'Too late! Hold a little sooner.')
+  }
+  function released(){
+    return state.phase==='late'&&!state.holding&&state.pressY!==null&&state.pressY<=holdBand(state.floor).end
   }
   return {reset,action:next,
     down(){
@@ -193,18 +197,30 @@ mount(api=>{
         oval(c,x+37+i*31,36,10.5,14.5,i<lives?'#ffc23b':'#d2c3ad',ink,2)
         oval(c,x+35+i*31,32,3,4,cream)
       }
+      const band=holdBand(state.floor),greenTop=h*band.start,greenBottom=h*band.end
       if(!settle&&phase!=='brake'){
-        const greenTop=h*.51,greenBottom=h*(.643-.005*(state.floor-1))
         for(let i=0;i<9;i++)circle(c,x,h*.286+i*h*.034,3.8,'#ffffffcc','#16345b77',1.4)
         rect(c,x-105,greenTop,210,greenBottom-greenTop,'#14d69e80',ink,2.4,13)
         for(let d of [-1,1])poly(c,[x+99*d,greenTop+6,x+99*d,greenBottom-6,x+78*d,(greenTop+greenBottom)/2],cream,ink,2)
-        if(phase==='ready')label(c,'HOLD HERE',x,(greenTop+greenBottom)/2+1,21,ink,'center',cream,5)
+        const target=h*band.ideal
+        line(c,x-82,target,x+82,target,ink,8)
+        line(c,x-82,target,x+82,target,'#ffda45',4)
+        if(phase==='ready')label(c,'HOLD HERE',x,(greenTop+target)/2,21,ink,'center',cream,5)
       }
       basket(c,x,by,h,held&&phase==='fall')
       if(broken)splat(c,x,by,settle)
       else egg(c,x,ey+(ok?Math.sin(settle*17)*9*Math.exp(-settle*4):0),time,phase,api.portrait?1.03:.86)
+      if(state.pressY!==null){
+        // Keep the player's input visible after impact so the next attempt
+        // can be adjusted without judging the speed of the falling egg.
+        const rx=x+136,mark=state.pressY*h
+        line(c,rx,greenTop,rx,greenBottom,ink,16)
+        line(c,rx,greenTop,rx,greenBottom,mint,10)
+        line(c,rx-7,h*band.ideal,rx+7,h*band.ideal,'#ffda45',5)
+        poly(c,[rx+12,mark,rx+30,mark-11,rx+30,mark+11],broken?red:cream,ink,3)
+      }
       if(settle){
-        const msg=ok?'Saved! +'+state.quality:phase==='early'?'Too soon!':'Too late!'
+        const msg=ok?'Saved! +'+state.quality:phase==='early'?'Too soon!':released()?'Hold longer!':'Too late!'
         label(c,msg,x,h*.37,40,ok?'#adff91':'#ffcf50','center',ink,9)
       }
     }

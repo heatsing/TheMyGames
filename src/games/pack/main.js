@@ -1,7 +1,7 @@
 import {mount} from '../mini/shell.js'
 import {rect,circle,label,line,poly,oval,path} from '../mini/art.js'
 import {ink,gold,cream,ground,suitcase,item,packed,lid} from './art.js'
-import {gear,width,height,bin,covers,fits,worth,pressure,maxDepth} from './logic.js'
+import {gear,bin,covers,fits,worth,pressure,maxDepth,settle} from './logic.js'
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 mount(api=>{
@@ -11,8 +11,8 @@ mount(api=>{
     {x:67+(i%4)*115,y:480+Math.floor(i/4)*128}:
     {x:643+(i%2)*153,y:108+Math.floor(i/2)*130})
   const local=(x,y)=>({x:(x-bag.x)/bag.k,y:(y-bag.y)/bag.k})
-  const hint='Pack the most value. Tap a packed item to rotate it.'
-  let stock,items,mode,drag,progress,pulling,force,elapsed,flying,peak,toast,timer,click
+  const hint='Drag to pack. Tap to rotate. Fit the most value.'
+  let stock,items,mode,drag,progress,pulling,force,elapsed,flying,peak,toast,timer,click,history,landing
   function refresh(){
     peak=pressure(items,force).peak
     api.score('$'+worth(items))
@@ -22,7 +22,7 @@ mount(api=>{
     refresh();api.buttons('Zip it','Undo');api.hint(hint)
   }
   function reset(){
-    stock=gear.map(()=>2);items=[];elapsed=0;flying=[]
+    stock=gear.map(()=>2);items=[];elapsed=0;flying=[];history=[];landing=null
     arrange()
   }
   function note(text){
@@ -33,10 +33,11 @@ mount(api=>{
     if(mode==='lid'){
       if(Math.abs(p.x-(progress*326-163))<47&&p.y>50){
         pulling=true;click=progress
-      }
+      }else if(Math.abs(p.x)<206&&p.y>-150&&p.y<60)action(0)
       return
     }
     if(mode!=='pack'||drag)return
+    const snapshot={items:items.slice(),stock:stock.slice()}
     const id=shelves.findIndex(s=>Math.abs(s.x-x)<(small?55:70)&&Math.abs(s.y-y)<59)
     if(id!==-1&&stock[id]){
       const o={...gear[id],id,...p}
@@ -45,9 +46,11 @@ mount(api=>{
     }else{
       const i=items.findLastIndex(o=>covers(o,p.x,p.y))
       if(i<0)return
-      const [o]=items.splice(i,1)
-      drag={o,x,y,source:{...o},dx:o.x-p.x,dy:o.y-p.y}
+      const [source]=items.splice(i,1)
+      drag={o:{...source},x,y,source,dx:source.x-p.x,dy:source.y-p.y}
     }
+    drag.snapshot=snapshot
+    landing=null;timer=0
     api.tone(240,.06,'triangle',.08,340)
     refresh()
   }
@@ -73,25 +76,32 @@ mount(api=>{
   function move(x,y){
     if(pulling){pull(x);return}
     if(!drag)return
+    if(Math.hypot(x-drag.x,y-drag.y)>=10)drag.moved=true
     const p=local(x,y)
     drag.o.x=p.x+(drag.dx||0);drag.o.y=p.y+(drag.dy||0)
     // Catch the rim instead of dropping things through the walls.
     if(Math.abs(p.x)<bin.w/2+11&&Math.abs(p.y)<bin.h/2+11){
-      const a=(bin.w-width(drag.o))/2,b=(bin.h-height(drag.o))/2
-      drag.o.x=clamp(drag.o.x,-a,a);drag.o.y=clamp(drag.o.y,-b,b)
+      settle(drag.o,items)
     }
+    drag.load=fits(drag.o)?pressure([...items,drag.o],0):null
   }
   function up(x,y){
     move(x,y);pulling=false
     if(!drag)return
     const {o,source}=drag
-    if(source&&Math.hypot(x-drag.x,y-drag.y)<8){
-      o.turned=!o.turned
-      move(x,y)
+    const rotate=source&&!drag.moved
+    if(rotate){
+      o.x=source.x;o.y=source.y;o.turned=!o.turned
+      settle(o,items)
+    }
+    if(source||fits(o)){
+      history.push(drag.snapshot)
+      if(history.length>32)history.shift()
     }
     if(fits(o)){
       items.push(o)
-      api.tone(280,.08,'triangle',.1,120)
+      landing={o,rotate,start:elapsed}
+      api.tone(rotate?520:280,.08,'triangle',.1,rotate?780:120)
     }else{
       stock[o.id]++
       if(!source)note('Drop it inside the suitcase.')
@@ -104,30 +114,28 @@ mount(api=>{
   function cancel(){
     pulling=false
     if(!drag)return
-    if(drag.source)items.push(drag.source)
-    else stock[drag.o.id]++
+    items=drag.snapshot.items;stock=drag.snapshot.stock
     drag=null;refresh()
   }
   function action(i){
     if(drag)return
     if(mode==='pack'){
       if(i===1){
-        const last=items.pop()
-        if(last)stock[last.id]++
+        const last=history.pop()
+        if(last){items=last.items;stock=last.stock;landing=null}
         else note('Nothing to unpack.')
         refresh();timer=last?0:timer;return
       }
       if(!items.length){note('Pack something first!');return}
       mode='lid';timer=0
-      api.hint('Drag the zipper right. Sit on the lid to squash clothes.')
+      api.hint('Tap the lid to squash clothes. Zip to the right.')
       api.buttons('Sit!','Repack')
       api.tone(175,.2,'triangle',.13,70)
     }else if(mode==='lid'){
       if(i===1){arrange();return}
-      force=1;refresh()
+      force=1;refresh();timer=0
       api.tone(280,.19,'sawtooth',.04,64)
       if(peak>maxDepth)note('Rigid gear won’t squash!')
-      else note('Quick, zip it up!')
     }
   }
   function step(dt){
@@ -161,7 +169,15 @@ mount(api=>{
         rect(c,-100,-29,200,58,'#143950c4',null,0,17)
         label(c,'Pack here',0,-1,28,cream)
       }
-      items.forEach(o=>packed(c,o))
+      for(const o of items){
+        if(o!==landing?.o||elapsed-landing.start>=.22){packed(c,o);continue}
+        const t=(elapsed-landing.start)/.22
+        c.save();c.translate(o.x,o.y)
+        if(landing.rotate)c.rotate((o.turned?-1:1)*Math.PI/2*(1-t)**3)
+        const bounce=Math.sin(t*Math.PI)*(1-t)*.16
+        c.scale(1+bounce,1-bounce);c.translate(-o.x,-o.y)
+        packed(c,o);c.restore()
+      }
     }else if(mode!=='burst'){
       const f=Math.max(0,peak-58)/66
       if(mode==='lid')c.translate(Math.sin(elapsed*34)*Math.min(3,f*2),0)
@@ -215,11 +231,20 @@ mount(api=>{
       const stress=Math.min(1,peak/127)
       rect(c,x-108,y-16,216*stress,18,peak>maxDepth?'#e84d52':gold,null,0,8)
       line(c,x+52,y-26,x+52,y+11,ink,4)
-      label(c,peak>maxDepth?'Too tight!':'Pull the zipper',x,y+47,23,peak>maxDepth?'#af2d3a':ink)
+      const prompt=peak<=maxDepth?'Pull the zipper':pressure(items,1).peak>maxDepth?'Spread hard gear':'Sit on the lid!'
+      label(c,prompt,x,y+47,23,peak>maxDepth?'#af2d3a':ink)
+      if(force>0)line(c,x-103,y+76,x-103+force*206,y+76,'#278577',7)
     }
     if(drag){
       c.save();c.translate(bag.x,bag.y);c.scale(bag.k,bag.k)
-      packed(c,drag.o,true);c.restore()
+      packed(c,drag.o,true)
+      if(drag.load?.peak>maxDepth){
+        const {x,y}=drag.load.spot
+        const hard=pressure([...items,drag.o],1).peak>maxDepth
+        circle(c,x,y,14,hard?'#eb364e':gold,ink,3)
+        label(c,'!',x,y,20,hard?cream:ink)
+      }
+      c.restore()
     }
     if(timer>0&&mode!=='burst'&&mode!=='closed'){
       const y=small?397:539

@@ -150,10 +150,13 @@ function clippers(c,x,y,k,on){
 mount(api=>{
   const {w,h,portrait:small}=api
   const k=small?1:1.23,cx=small?240:532,cy=small?424:302
-  let style,palette,target,hair,drag,cursor,t,actionTime,flinch,score,finished,parts,buzz,head
-  function reset(){
-    style=(style===undefined?Math.floor(Math.random()*styles.length):(style+1)%styles.length)
-    palette=colors[Math.floor(Math.random()*colors.length)]
+  let style,palette,target,hair,drag,cursor,t,actionTime,flinch,score,finished,parts,buzz,head,before,undo
+  function reset(retry=false){
+    if(!retry){
+      style=(style===undefined?Math.floor(Math.random()*styles.length):(style+1)%styles.length)
+      palette=colors[Math.floor(Math.random()*colors.length)]
+    }
+    before=undo=null
     hair=grow();target=hair.map((_,i)=>wanted(angle(i),style))
     t=buzz=score=0;flinch=false;finished=false;drag=false;parts=[];cursor=null
     actionTime=4+Math.random()*2;head={x:cx,y:cy,a:0}
@@ -178,6 +181,17 @@ mount(api=>{
     for(let i=1;i<=n;i++)cut(cursor.x+(x-cursor.x)*i/n,cursor.y+(y-cursor.y)*i/n)
     cursor={x,y}
   }
+  function lift(cancel=false){
+    if(!drag)return
+    drag=false
+    if(cancel){hair=before;parts=[]}
+    else if(hair.some((d,i)=>d<before[i])){
+      // Only replace the last real stroke. A stray tap in thin air is free.
+      undo=before
+      api.buttons('Done','Undo')
+    }
+    before=null
+  }
   function step(dt){
     if(finished)return
     t+=dt;buzz-=dt;actionTime-=dt
@@ -199,7 +213,9 @@ mount(api=>{
       const q=small?.89:1.35
       const x=w/2,y=h*.5
       example(c,x-(small?115:192),y,q,target,palette,'Requested',styles[style])
-      example(c,x+(small?115:192),y,q,hair,palette,'Your cut',score+'% match',score>72?'smile':'oops')
+      const missed=hair.reduce((n,d,i)=>n+Math.max(0,d-target[i]-4),0)
+      const lost=hair.reduce((n,d,i)=>n+Math.max(0,target[i]-d-4),0)
+      example(c,x+(small?115:192),y,q,hair,palette,'Your cut',score>=90?'Looking sharp':missed>lost?'Still shaggy':'A little short',score>=72?'smile':'oops')
       label(c,score>=90?'Fresh cut!':score>=72?'That’ll do!':'Is there a hat?',x,small?122:46,small?36:46,paper,'center',ink,8)
       label(c,score+'% match',x,small?h-124:h-50,40,'#ffde54','center',ink,8)
       c.restore();return
@@ -221,18 +237,27 @@ mount(api=>{
       label(c,text,x,y,28,'#c23e3e')
     }
     for(const p of parts)oval(c,p.x,p.y,3,p.l,palette[0],null,0,p.a)
-    if(drag)clippers(c,cursor.x,cursor.y,k,true)
+    if(drag){
+      circle(c,cursor.x,cursor.y,17*k,'#ffed992f',paper,2)
+      clippers(c,cursor.x,cursor.y,k,true)
+    }
     else if(!parts.length)clippers(c,small?w-76:154,h-152,1.16,false)
     c.restore()
   }
   return {reset,step,draw,
-    down(x,y){if(!finished){drag=true;cursor={x,y};cut(x,y)}},
-    move,up(x,y){move(x,y);drag=false},cancel(){drag=false},
-    action(){
-      if(finished){reset();return}
+    down(x,y){if(!finished){before=hair.slice();drag=true;cursor={x,y};cut(x,y)}},
+    move,up(x,y){move(x,y);lift()},cancel(){lift(true)},
+    action(i){
+      if(drag)return
+      if(finished){reset(i===1);return}
+      if(i===1&&undo){
+        hair=undo;undo=null;parts=[]
+        api.buttons('Done');api.tone(230,.18,'triangle',.09,720)
+        return
+      }
       finished=true;drag=false;score=match(hair,style)
       api.score(score+'%');api.hint(score>=85?'They’re leaving a tip!':'The hair will grow back. Eventually.')
-      api.buttons('Next client');api.tone(score>=85?550:250,.34,'triangle',.12,score>=85?1050:96)
+      api.buttons('Next client','Retry');api.tone(score>=85?550:250,.34,'triangle',.12,score>=85?1050:96)
     }
   }
 })

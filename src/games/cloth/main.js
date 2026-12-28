@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {length,state,clamp,tug,advance,kept,grade} from './logic.js'
+import {length,state,clamp,tug,advance,kept,grade,settled} from './logic.js'
 
 const ink='#241b39',cream='#fff4d0',gold='#ffbe40',red='#d92948',glass='#d2f7ffdd'
 function plate(c,w){
@@ -161,21 +161,23 @@ mount(api=>{
   const {w,h,portrait:small}=api
   const board={x:small?28:112,y:small?407:297,k:small?424/length:1}
   board.leg=(h-board.y-34)/board.k
-  let m,drag,elapsed,started,snap,parts
+  let m,drag,elapsed,started,snap,parts,result
   function reset(){
-    m=state();drag=null;elapsed=0;started=false;snap=false;parts=[]
+    m=state();drag=null;elapsed=0;started=false;snap=false;parts=[];result=null
     api.score('5/5')
     api.hint('Flick the cloth right in one quick, level swipe.')
     api.buttons()
   }
   function down(x,y){
     if(started||y<board.y-44||y>board.y+186*board.k+58)return
-    drag={x,y,t:elapsed,d:0,dy:0}
+    drag={x,y,d:0,dy:0}
   }
   function move(x,y){
     if(!drag)return
     drag.d=Math.max(0,(x-drag.x)/board.k*1.8)
     drag.dy=(y-drag.y)/board.k
+    // A player can grab the hem, steady a finger and then flick.
+    if(drag.d>=8&&drag.t===undefined)drag.t=elapsed
   }
   function up(x,y){
     if(!drag)return
@@ -188,7 +190,7 @@ mount(api=>{
   }
   function cancel(){
     if(!drag)return
-    drag=null;m=state();api.score('5/5')
+    reset()
   }
   function step(dt){
     elapsed+=dt
@@ -211,10 +213,17 @@ mount(api=>{
     parts=parts.filter(p=>p.y<470)
     if(!snap&&m.cloth>=length){snap=true;api.tone(500,.17,'sine',.07,95)}
     api.score(kept(m).length+'/5')
-    if(started&&m.age>1.85){
-      const {score,saved}=grade(m)
+    if(started&&!result&&(settled(m)||m.age>=1.85)){
+      result={...grade(m),time:m.age}
+      if(m.cloth>=length&&result.saved===5)api.tone(520,.23,'triangle',.09,980)
+    }
+    if(result&&m.age-result.time>.47){
+      const {score,saved}=result
       if(m.cloth<length)api.end('Stuck halfway!','Start farther left and flick faster to pull the whole cloth free.',0)
-      else api.end(score>=95?'Standing ovation!':saved===5?'Dinner is served!':'Table for fewer!',saved+' of 5 standing. '+(score>=95?'Barely moved a crumb!':'A quicker, flatter swipe moves them less.'),score)
+      else{
+        const tip=score===100?'Not a crumb out of place!':Math.abs(m.wind)>.08?'Keep your hand level.':score>=95?'Barely moved a crumb!':'Flick a little faster.'
+        api.end(score>=95?'Standing ovation!':saved===5?'Dinner is served!':'Table for fewer!',saved+' of 5 standing. '+tip,score)
+      }
     }
   }
   function draw(c){
@@ -226,7 +235,8 @@ mount(api=>{
     rect(c,w/2-sw/2,signY-34,sw,72,'#872540',ink,5,20)
     rect(c,w/2-sw/2+6,signY-28,sw-12,60,null,gold,4,15)
     for(const side of [-1,1])for(const j of [-1,0,1])circle(c,w/2+side*(sw/2-20),signY+2+16*j,4,'#fff4aa')
-    label(c,started||drag?'STEADY…':'MAGIC DINNER',w/2,signY+4,small?32:38,cream)
+    const sign=result?(m.cloth<length?'SNAGGED!':result.score===100?'PERFECT!':result.score+' / 100'):started||drag?'STEADY…':'MAGIC DINNER'
+    label(c,sign,w/2,signY+4,small?32:38,result?gold:cream)
     oval(c,w/2,h-28,w*.47,23,'#401d355c')
     rig(c,m,board,drag?m.wind:started?Math.sin(m.age*38):Math.sin(elapsed*4),!!drag)
     for(const o of m.items){

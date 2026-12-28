@@ -26,6 +26,7 @@ body.arcade main .stage.mini #mini-canvas:active{cursor:grabbing}
 #mini-modal h2{font:900 clamp(26px,4vw,36px)/1.08 N,sans-serif;letter-spacing:-.045em;margin:0}
 #mini-modal p{font:700 17px/1.36 N,sans-serif;margin:10px 0 16px}
 #mini-modal #mini-best:not(:empty){display:block;background:#d7f3eb;color:#0a5f60;padding:8px 12px;border-radius:12px;margin-bottom:16px}
+body.arcade main.wrap .stage.mini #mini-next{display:flex;width:100%;margin-top:16px;background:transparent;color:#354889;box-shadow:none;font-size:16px;min-height:40px;border:1px solid #b3bcd7}
 #mini-msg:not(:empty){display:block;font-size:14px;overflow-wrap:anywhere;margin-top:16px;user-select:text;-webkit-user-select:text}
 #mini-app[data-state="over"] #mini-pause{visibility:hidden}
 @media(max-width:660px) and (orientation:portrait){
@@ -45,8 +46,14 @@ body.arcade main .stage.mini #mini-canvas:active{cursor:grabbing}
  body.arcade main.wrap .stage.mini .gamebar svg{width:18px}
  #mini-app button{padding-inline:10px;font-size:14px}
 }
-@media(max-width:374px){
- body.arcade main.wrap .stage.mini .gamebar #next{display:none}
+@media(max-width:380px){
+ body.arcade main.wrap .stage.mini .gamebar #next{display:grid}
+ body.arcade main.wrap .stage.mini .gamebar h1{font-size:12px}
+ body.arcade main.wrap .stage.mini .gamebar #mini-score{font-size:12px}
+}
+@media(max-width:354px){
+ body.arcade main.wrap .stage.mini .gamebar h1{display:none}
+ body.arcade main.wrap .stage.mini .gamebar .actions{margin-left:auto}
 }
 @media(max-height:480px){
  #mini-bar{min-height:35px;padding:5px 8px max(8px,env(safe-area-inset-bottom));gap:12px}
