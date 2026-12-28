@@ -1,8 +1,12 @@
 const $=s=>document.querySelector(s),cards=[...document.querySelectorAll('article')],cats=[...document.querySelectorAll('[data-c]')],search=$('input'),sort=$('select')
 const order = new Map(cards.map((el,index)=>[Number(el.dataset.id),index]))
+// A pasted slug, a curly apostrophe and a missing space should all find the same card.
+const searchKey=value=>value.toLowerCase().replace(/[^a-z0-9]+/g,'')
+const index=new Map(cards.map(el=>[el,searchKey(el.querySelector('h2').textContent+' '+el.dataset.search)]))
 const activeIds=key=>Array.from(read(key)||[]).filter(id=>order.has(id))
 let view='',cat='All',likes=activeIds('likes'),visible=[]
 function show(){
+ const q=searchKey(search.value)||search.value.trim()
  const recent=activeIds('recent'),counts=read('counts')
  $('#heading').textContent=view==='fav'?'Favorites':view?'Recently Played':'All Games'
  for(let v of ['recent','fav'])$('#'+v).setAttribute('aria-pressed',view===v)
@@ -11,7 +15,7 @@ function show(){
  visible=cards.filter(el=>{
  const i=Number(el.dataset.id)
  el.querySelector('button').setAttribute('aria-pressed',likes.includes(i))
- el.hidden=!!((view==='fav'&&!likes.includes(i))||(view==='recent'&&!recent.includes(i))||(cat!=='All'&&cat!==el.dataset.cat)||!el.querySelector('h2').textContent.concat(' ',el.dataset.search || '').toLowerCase().includes(search.value.trim().toLowerCase()))
+ el.hidden=!!((view==='fav'&&!likes.includes(i))||(view==='recent'&&!recent.includes(i))||(cat!=='All'&&cat!==el.dataset.cat)||!index.get(el).includes(q))
  return !el.hidden
  })
  const rank=i=>view==='recent'?recent.indexOf(i):sort.selectedIndex===1?-(counts[i]||0):order.get(i)
@@ -26,7 +30,16 @@ for(let v of ['recent','fav'])$('#'+v).onclick=()=>reset(view===v?'':v)
 $('#empty button').onclick=()=>reset('')
 cats.forEach(b=>b.onclick=()=>{cat=b.dataset.c;show()})
 search.oninput=sort.onchange=show
-$('#surprise').onclick=()=>visible[Math.floor(Math.random()*visible.length)].querySelector('a').click()
+search.onkeydown=e=>{
+ if(e.key==='Enter'&&!e.isComposing&&visible.length===1){
+  e.preventDefault();visible[0].querySelector('a').click()
+ }else if(e.key==='Escape'){search.value='';show()}
+}
+$('#surprise').onclick=()=>{
+ const last=activeIds('recent')[0]
+ const pool=visible.length>1?visible.filter(card=>Number(card.dataset.id)!==last):visible
+ pool[Math.floor(Math.random()*pool.length)]?.querySelector('a').click()
+}
 onpageshow=()=>{likes=activeIds('likes');show();refreshCounts()}
 show()
 
