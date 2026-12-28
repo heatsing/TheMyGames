@@ -72,7 +72,9 @@ els.input.value='magnifying glass'
 assert.deepEqual(visible(),[9])
 for(const [query,id] of [["don't spill",11],["don’t spill",11],['automatic door',12],['unplug it',13],
   ["don't wake him",14],['don’t wake him',14],['midnight snack',14],['extreme balloon',10],
-  ['angry chicken',15],['slingshot',15],['smile, please!',16],['family photo',16]]){
+  ['angry chicken',15],['slingshot',15],['smile, please!',16],['family photo',16],
+  ['just a trim',17],["it'll fit",18],['tablecloth',19],['move the couch',20],['50/50',21],
+  ['walk me',22],['one trip only',23],['save the egg',24],['mosquito hunt',25],['claw master',26],['straw trouble',27]]){
   els.input.value=query
   assert.deepEqual(visible(),[id],query)
 }

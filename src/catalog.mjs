@@ -4,6 +4,72 @@
 export const playerBase = 1000
 export const games = [
   {
+    i: 17, slug: 'just-a-trim', entry: 'trim', mode: 'arcade', nextId: 18,
+    name: "Just a Trim", cat: 'Simulation',
+    desc: "Barbershop haircut game · Follow the reference photo with clippers.",
+    help: "Drag your clippers through a customer’s hair to match a photo. They might sneeze! Compare your haircut with the request and try another client."
+  },
+  {
+    i: 18, slug: 'itll-fit', entry: 'pack', mode: 'arcade', nextId: 19,
+    name: "It’ll Fit", cat: 'Puzzle',
+    desc: "It'll Fit · Pack a suitcase, squash clothes and zip it shut.",
+    help: "Pack a suitcase with as much value as you can. Turn the items, compress your clothes and pull the zipper before the whole thing bursts open."
+  },
+  {
+    i: 19, slug: 'tablecloth-trick', entry: 'cloth', mode: 'arcade', nextId: 20,
+    name: "Tablecloth Trick", cat: 'Quick Play',
+    desc: "Swipe the cloth out from under the dishes.",
+    help: "Pull the tablecloth in one quick swipe. Your speed and angle decide which dishes stay upright and which end up on the floor."
+  },
+  {
+    i: 20, slug: 'move-the-couch', entry: 'couch', mode: 'arcade', nextId: 21,
+    name: "Move the Couch", cat: 'Puzzle',
+    desc: "Rotate a sofa around corners in a furniture moving puzzle.",
+    help: "Drag and rotate a couch through tight rooms. Find a way around the walls and deliver the sofa with as few bumps as possible."
+  },
+  {
+    i: 21, slug: 'perfect-half', entry: 'half', mode: 'arcade', nextId: 22,
+    name: "Perfect Half", cat: 'Quick Play',
+    desc: "Slice a pizza and more in a 50/50 precision challenge.",
+    help: "Can you split it exactly in half? Slice six foods with one straight swipe each, compare the areas and aim for a perfect 50/50 cut."
+  },
+  {
+    i: 22, slug: 'walk-me', entry: 'walk', mode: 'arcade', nextId: 23,
+    name: "Walk Me!", cat: 'Quick Play',
+    desc: "Dog walking game · Dodge cones, collect bones and chase squirrels.",
+    help: "Try to walk a dog with a mind of its own. Steer past cones, collect bones and keep the leash slack when a squirrel appears."
+  },
+  {
+    i: 23, slug: 'one-trip-only', entry: 'bags', mode: 'arcade', nextId: 24,
+    name: "One Trip Only", cat: 'Simulation',
+    desc: "Grocery bag balancing game · Load up and carry everything home.",
+    help: "How many shopping bags can you carry home in one trip? Balance the bags between both arms, lean to stay upright and try to keep every bag."
+  },
+  {
+    i: 24, slug: 'save-the-egg', entry: 'egg', mode: 'arcade', nextId: 25,
+    name: "Save the Egg", cat: 'Quick Play',
+    desc: "Catch falling eggs with a soft landing.",
+    help: "An egg is falling from a window. Lower the cushion at just the right time to catch it without a crack. Each new drop is faster."
+  },
+  {
+    i: 25, slug: 'mosquito-hunt', entry: 'mosquito', mode: 'arcade', nextId: 26,
+    name: "Mosquito Hunt", cat: 'Quick Play',
+    desc: "Find the buzzing mosquito and swat it before the lights go out.",
+    help: "Find a mosquito in the dark by following the buzz or the ripples. Switch on the light and swat it before it bites."
+  },
+  {
+    i: 26, slug: 'claw-master', entry: 'claw', mode: 'arcade', nextId: 27,
+    name: "Claw Master", cat: 'Simulation',
+    desc: "Claw machine game · Swing, drop and collect plush toys.",
+    help: "Drag the claw into position and time the drop. You get five tries to win plush toys. A loose grip can slip before you reach the chute."
+  },
+  {
+    i: 27, slug: 'straw-trouble', entry: 'straw', mode: 'arcade', nextId: 16,
+    name: "Straw Trouble", cat: 'Quick Play',
+    desc: "Boba tea game · Poke a straw through the seal without a splash.",
+    help: "Pull up and release to pop the seal on five cups of bubble tea. Match your strength to each lid and avoid a shower of tapioca pearls."
+  },
+  {
     i: 16, slug: 'smile-please', entry: 'smile', mode: 'arcade', nextId: 15,
     name: "Smile, Please!", cat: 'Quick Play',
     desc: "Family photo timing game · Catch everyone smiling before the pets jump in.",
@@ -76,7 +142,7 @@ export const games = [
     help: "Hold the cigarette to draw, release to exhale and tap to flick off ash. Swipe through the smoke or drag down to put it out."
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 16,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 17,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road."

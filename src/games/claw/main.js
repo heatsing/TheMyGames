@@ -1,0 +1,224 @@
+import {mount} from '../mini/shell.js'
+import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
+import {grip,settle} from './logic.js'
+
+const ink='#392346',milk='#fff6df'
+const colors=[['#ffb545','#ef7438'],['#ff89af','#ee457a'],['#76d4ef','#517ecf'],['#9ee675','#49b788'],['#cf98ff','#9354ce'],['#ffea68','#ffa438']]
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+function star(c,x,y,r,fill,stroke=ink){
+  const pts=[]
+  for(let i=0;i<10;i++){
+    const t=i*Math.PI/5,a=r*(i%2?.52:1)
+    pts.push(x+Math.sin(t)*a,y-Math.cos(t)*a)
+  }
+  poly(c,pts,fill,stroke,r*.13)
+}
+function plush(c,p,blink=false){
+  const {x,y,kind,r}=p,[base,shade]=colors[kind]
+  c.save();c.translate(x,y);c.rotate(p.angle);c.scale(r/50,r/50)
+  const fill=gradient(c,0,-36,3,43,base,base,shade)
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1)
+    if(kind===1){
+      oval(c,23,-37,13,29,base,ink,3,.24)
+      oval(c,23,-41,6.5,17,'#ffe2dc',null,0,.24)
+    }else if(kind===2||kind===4){
+      path(c,'M16 -31L40 -52Q47 -54 45 -21L41 -8Z',base,ink,3)
+      poly(c,[27,-31,40,-44,41,-21],'#ffb9bd')
+    }else if(kind!==5){
+      circle(c,32,-30,16,base,ink,3)
+      circle(c,32,-30,8,kind===3?'#fffaf1':shade)
+      if(kind===3)circle(c,30,-30,4,ink)
+    }
+    oval(c,41,18,12,19,base,ink,3,-.25)
+    oval(c,23,40,15,11,shade,ink,3,-.18)
+    c.restore()
+  }
+  if(kind===5)path(c,'M-8 -31Q-25 -62 1 -42Q19 -59 10 -37','#ffb138',ink,3)
+  rect(c,-46,-38,92,82,fill,ink,3.5,37)
+  oval(c,0,28,26,15,milk)
+  if(kind===0||kind===4)oval(c,0,3,21,14,milk)
+  for(const side of [-1,1]){
+    oval(c,side*29,6,8,5,'#fb6b7e')
+    if(kind!==3){
+      if(blink)line(c,side*21-5,-7,side*21+5,-7,ink,3.5)
+      else{
+        oval(c,side*21,-7,5.6,7.2,ink)
+        circle(c,side*21-1.5,-10,2,'#fff')
+      }
+    }
+  }
+  if(kind===5)oval(c,0,3,13,6,'#ff8441',ink,2)
+  else if(kind===3)path(c,'M-22 -5Q0 13 22 -5',null,ink,3)
+  else{
+    oval(c,0,-1,4.6,3.5,ink)
+    path(c,'M-9 5Q-4 12 0 4Q5 12 10 4M0 4V0',null,ink,2.6)
+  }
+  path(c,'M-32 -21Q-25 -30 -15 -30',null,'#fff8d7aa',4)
+  if(kind===4)star(c,0,27,11,'#ffdb38')
+  else line(c,-7,26,7,26,shade,3)
+  c.restore()
+}
+
+mount(api=>{
+  const {w,h,portrait}=api
+  const rail=80,top=rail+52,floor=h-71,wall=portrait?107:157,bin=(wall+20)/2
+  const left=wall+8,right=w-26,count=portrait?4:7,r=(right-left)/(count*2+.48)
+  let x,y,tx,vx,swing,spin,spread,held,strength,offset,mode,t,age,toys,coins,points,prizes,flash,confetti,caption,dir
+  const tip=()=>x+swing
+  const hint='Drag to aim. Let the claw settle, then drop.'
+  function setMode(m){mode=m;t=0}
+  function stats(){api.score(points+' pts')}
+  function reset(){
+    x=tx=w*.55;y=top;vx=spin=swing=age=dir=points=0;spread=1;held=null
+    coins=5;prizes=[];caption='';confetti=[];flash=0;setMode('aim')
+    toys=[]
+    const shift=Math.floor(Math.random()*6)
+    for(let row=0;row<(portrait?3:2);row++){
+      for(let col=0;col<count-row%2;col++){
+        const kind=(shift+col+row*3)%6
+        toys.push({kind,r,x:left+r*(1.16+col*2.012+row%2),y:floor-r*(1+1.8*row),
+          vy:0,vx:0,angle:(Math.random()-.5)*.47})
+      }
+    }
+    api.buttons('Drop');api.hint(hint);stats()
+  }
+  function aim(px){if(mode==='aim')tx=clamp(px,left+r*.82,right-r*.82)}
+  function drop(){
+    if(mode!=='aim')return
+    api.tone(540,.09,'triangle',.1,270);coins--
+    api.buttons();api.hint('');setMode('down');dir=0
+    tx=x
+  }
+  function finish(msg){
+    caption=msg
+    if(coins){setMode('home');tx=w*.55}
+    else setMode('last')
+  }
+  function step(dt){
+    age+=dt;t+=dt;flash-=dt
+    if(mode==='aim'&&dir)aim(tx+dir*dt*315)
+    const speed=mode==='aim'?540:325
+    const a=clamp((tx-x)*50-vx*11,-2300,2300)
+    vx=clamp(vx+dt*a,-speed,speed);x+=vx*dt
+    spin+=(-swing*53-spin*4.2-a*.43)*dt;swing+=spin*dt
+    settle(toys,held,left,right,floor,dt)
+    if(mode==='down'){
+      y+=dt*330
+      const touched=toys.filter(p=>Math.abs(p.x-tip())<p.r*1.05&&p.y-y<=1.16*r).sort((a,b)=>a.y-b.y)[0]
+      if(touched||y>=floor-r*1.5){
+        held=touched||null
+        if(held){
+          offset=held.x-tip()
+          strength=grip(offset,r,spin/145)
+        }
+        setMode('clamp');api.tone(125,.15,'triangle',.13,60)
+      }
+    }else if(mode==='clamp'){
+      spread=Math.max(held?.27:0,1-3*t)
+      if(t>.36)setMode('rise')
+    }else if(mode==='rise'){
+      y=Math.max(top,y-dt*250)
+      if(held&&strength<.24&&t>.12)slip()
+      if(y===top){tx=bin;setMode('carry')}
+    }else if(mode==='carry'){
+      if(held&&strength<.55&&x<wall+r*1.1+(1-strength)*40)slip()
+      if(Math.abs(x-bin)<3&&Math.abs(vx)<26){
+        if(held){setMode('release');held.vy=0}
+        else finish(caption||'Empty claw!')
+      }
+    }else if(mode==='release'){
+      spread=Math.min(1,spread+dt*4)
+      held.vy+=dt*1450;held.y+=dt*held.vy;held.angle+=dt
+      if(held.y>floor-r){
+        const value=held.kind===4?200:100
+        points+=value;stats();flash=.8
+        prizes.push(held.kind)
+        toys.splice(toys.indexOf(held),1);held=null
+        for(let i=0;i<26;i++)confetti.push({x:bin,y:floor-70,vx:Math.random()*400-165,vy:-200-Math.random()*460,color:colors[i%6][0]})
+        api.tone(350,.32,'sine',.17,1400)
+        finish('+'+value+'  Got it!')
+      }
+    }else if(mode==='home'){
+      spread=Math.min(1,spread+dt*4)
+      if(t>1.15&&Math.abs(tx-x)<4){
+        setMode('aim');api.hint(hint);api.buttons('Drop');caption=''
+      }
+    }else if(mode==='last'&&t>1.05){
+      api.end(prizes.length?'Prize haul!':'So close!',prizes.length+' toys in five drops. Star cats are worth double.',points)
+    }
+    if(held&&mode!=='release'){
+      offset*=Math.exp(-dt*5)
+      held.x=tip()+offset;held.y=y+1.17*r
+      held.angle=swing*.018+Math.sin(age*8)*.06
+    }
+    for(const p of confetti){p.vy+=dt*980;p.x+=dt*p.vx;p.y+=p.vy*dt}
+    confetti=confetti.filter(p=>p.y<h)
+  }
+  function slip(){
+    held.vy=-50;held.vx=90;held=null
+    spread=.74;caption='Slipped out!'
+    api.tone(250,.22,'sine',.1,68)
+  }
+  function claw(c){
+    const cx=tip()
+    line(c,x,rail,cx,y,ink,10);line(c,x-2,rail,cx-2,y,'#8da7dd',3)
+    rect(c,x-42,rail-13,84,29,'#fc497a',ink,4,9)
+    rect(c,x-32,rail-6,64,6,'#ffb3cc',null,0,3)
+    c.save();c.translate(cx,y);c.rotate(swing*.008);c.scale(r/50,r/50)
+    for(const s of [-1,1]){
+      c.save();c.scale(s,1)
+      const b=39+spread*31,d=15+spread*38
+      for(const [color,width] of [[ink,18],['#8fb1d7',11],['#fff7f5',4]]){
+        path(c,'M13 3 Q'+(b+4)+' 22 '+b+' 61 L'+d+' 93',null,color,width)
+      }
+      circle(c,b,58,9,'#5867a4',ink,3);circle(c,b,58,3,'#fff');c.restore()
+    }
+    rect(c,-25,-15,50,34,'#fd689e',ink,4,12)
+    star(c,0,1,12,'#ffe554')
+    c.restore()
+  }
+  function draw(c){
+    rect(c,0,0,w,h,'#da396a')
+    rect(c,7,6,w-14,h-11,'#ff82aa',ink,4,22)
+    rect(c,20,49,w-40,floor-45,gradient(c,0,50,0,floor,'#6544ac','#8983e6','#4adddd','#fcfaf2'),ink,6,20)
+    for(let i=0;i<17;i++){
+      const px=44+(i*89)%(w-88),py=121+(i*137)%(floor-170)
+      star(c,px,py,6+i%4*3,'#fffabe77',null)
+    }
+    for(const [px,py] of [[w*.25,195],[w*.82,255],[w*.46,332]]){
+      for(let j=0;j<3;j++)oval(c,px+(j-1)*38,py-j%2*14,43,23,'#e8fdff33')
+    }
+    for(let i=0;i<5;i++)circle(c,w/2+(i-2)*28,27,9,i<coins?'#ffe958':'#ab406e',ink,2.5)
+    for(const s of [-1,1]){
+      const a=s===1?w-64:64
+      star(c,a,26,16,'#ffe058');star(c,a+28*s,22,9,milk)
+    }
+    rect(c,21,rail-6,w-42,14,'#554071',ink,3)
+    line(c,23,rail-4,w-23,rail-4,'#fff4da',3)
+    if(mode==='aim'){
+      c.save();c.setLineDash([6,9]);line(c,tip(),y+2*r,tip(),floor,'#fffde999',3);c.restore()
+    }
+    for(const p of toys)if(p!==held)plush(c,p,Math.cos(age*2+p.kind)>.997)
+    if(held)plush(c,held)
+    rect(c,20,floor-120,wall-20,124,'#4f3675',ink,4,9)
+    rect(c,wall-4,floor-148,12,152,'#d2f4ff',ink,3,5)
+    poly(c,[bin-10,floor-96,bin+10,floor-96,bin+10,floor-64,bin+25,floor-64,bin,floor-38,bin-25,floor-64,bin-10,floor-64],flash>0?'#86ffae':'#ffe663',ink,4)
+    claw(c)
+    for(const px of [12,w-12]){
+      for(let i=0;i<12;i++)circle(c,px,70+i*(floor-90)/11,5.5,Math.floor(age*4+i)%3?'#fff8ce':'#ffdf47',ink,1.6)
+    }
+    rect(c,20,floor,w-40,54,'#992e63',ink,3,13)
+    label(c,coins+' left',portrait?78:99,floor+27,portrait?21:25,milk)
+    for(let i=0;i<5;i++){
+      const px=w-57-i*(portrait?53:62)
+      circle(c,px,floor+27,20,'#542449','#d45179',3)
+      if(i<prizes.length)plush(c,{x:px,y:floor+28,r:17,angle:0,kind:prizes[i]})
+    }
+    if(caption)label(c,caption,w*.52,h*.45,portrait?39:48,'#fff5b1','center',ink,8)
+    for(const p of confetti)rect(c,p.x,p.y,7,12,p.color)
+  }
+  return {reset,step,draw,down:aim,move:aim,action:drop,pause(){dir=0},key(k,pressed){
+    if(k==='ArrowLeft'||k==='ArrowRight')dir=pressed?(k==='ArrowLeft'?-1:1):0
+  }}
+})

@@ -90,7 +90,10 @@ for (const [index, game] of games.entries()) {
   const players = tags(card, 'small').find(t => attr(t, 'class')?.split(/\s+/).includes('players'))
   assert.equal(attr(players, 'data-start'), String(playerBase), 'Play count ' + slug)
   assert.ok(card.includes('<span>1,000 plays</span>'), slug)
-  assert.ok(readFileSync(new URL('src/games/' + entry + '/main.js', root), 'utf8').includes('markPlayed'), 'No play event for ' + slug)
+  const source = readFileSync(new URL('src/games/' + entry + '/main.js', root), 'utf8')
+  const shared = source.includes("from '../mini/shell.js'") && /\bmount\(/.test(source)
+  const player = shared ? readFileSync(new URL('src/games/mini/shell.js', root), 'utf8') : source
+  assert.ok(player.includes('markPlayed'), 'No play event for ' + slug)
   const html = page(url)
   assert.ok(html.includes('<h1>' + name + '</h1>'), 'Game heading ' + slug)
   const title = [name,game.subtitle].filter(Boolean).join(' – ')
