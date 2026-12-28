@@ -37,7 +37,11 @@ async function check(browser,mobile){
     const rect=await canvas.boundingBox()
     const x=n=>rect.x+rect.width*n,y=n=>rect.y+rect.height*n
     if(mobile){
-      const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points})
+      // CDP can batch drag points and the next tap in the same frame.
+      const touch=async(type,points)=>{
+        await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points})
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())))
+      }
       await touch('touchStart',[{x:x(ax),y:y(ay)}])
       await touch('touchMove',[{x:x((ax+bx)/2),y:y((ay+by)/2)}])
       await touch('touchMove',[{x:x(bx),y:y(by)}])
@@ -68,6 +72,7 @@ async function check(browser,mobile){
     assert.deepEqual(plays,expected)
     await press('#mini-go')
     await page.waitForSelector('#mini-app[data-state="live"] canvas')
+    await page.evaluate(()=>document.fonts.ready)
     if(id===21){
       await swipe(.02,.515,.98,.515)
       await page.waitForSelector('#mini-controls button')
@@ -119,17 +124,23 @@ async function check(browser,mobile){
         if(mobile)await canvas.tap({position:pos})
         else await canvas.click({position:pos})
       }
-      const run=async(verb)=>{
-        await page.waitForFunction(v=>document.querySelector('#mini-controls button')?.textContent===v,verb)
-        await press('#mini-controls button')
+      const loaded=async n=>{
+        await page.locator('#mini-hint').filter({hasText:n+' in the bowl'}).waitFor()
+      }
+      const run=async verb=>{
+        const control=page.getByRole('button',{name:verb,exact:true})
+        if(mobile)await control.tap()
+        else await control.click()
+        await page.locator('#mini-controls button').first().waitFor({state:'detached'})
       }
       await swipe(mobile?63/480:65/900,mobile?537/700:.9,.5,.42)
+      await loaded(1)
       await run('Flush')
-      await page.waitForFunction(()=>document.querySelector('#mini-score').textContent==='1 / 11')
-      await pick(5);await run('Flush');await run('Plunge')
+      await page.locator('#mini-score').getByText('1 / 11',{exact:true}).waitFor()
+      await pick(5);await loaded(1);await run('Flush');await run('Plunge')
       await page.waitForFunction(()=>document.querySelector('#mini-controls button')?.textContent==='Flush')
-      await pick(0);await pick(4);await run('Flush')
-      await page.waitForFunction(()=>document.querySelector('#mini-score').textContent==='4 / 11')
+      await pick(0);await loaded(1);await pick(4);await loaded(2);await run('Flush')
+      await page.locator('#mini-score').getByText('4 / 11',{exact:true}).waitFor()
       await press('#mini-controls button:nth-child(2)')
       assert.match(await page.textContent('#mini-hint'),/secret/)
     }else await press('#mini-canvas')

@@ -125,7 +125,9 @@ mount(api=>{
     if(Math.hypot(x-u,y-v)<20)add(id)
     else{
       const [px,py]=local(x,y)
-      if(Math.abs(px)<211&&py>-263&&py<116)add(id,px,py-36)
+      // The dragged item floats above the fingertip. Accept its visible
+      // center over the near rim as well as a direct pointer hit.
+      if(Math.abs(px)<211&&py>-263&&py<116+41/k)add(id,px,py-36)
       else api.hint('Drop it in the bowl, or just tap it.')
     }
   }
