@@ -2,7 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {floorMap,tableMap,windowMap,curtainMap,printMap,glowMap} from './textures.js'
 
-export function createRoom(scene,length){
+export function createRoom(scene,length,puddles,people){
   const room=new T.Group()
   scene.add(room)
   const stations=[]
@@ -17,7 +17,7 @@ export function createRoom(scene,length){
   const solid=new T.MeshLambertMaterial({vertexColors:true})
   const emissive=new T.MeshBasicMaterial({vertexColors:true})
   const mapped=map=>new T.MeshBasicMaterial({map})
-  const floor=mapped(floorMap(length,stations))
+  const floor=mapped(floorMap(length,stations,puddles))
   const windowView=mapped(windowMap())
   const menu=mapped(printMap())
   const tabletops=mapped(tableMap())
@@ -61,6 +61,12 @@ export function createRoom(scene,length){
   const pi=Math.PI,wood=0x703524,dark=0x40231d,trim=0xaa5c2c,cream=0xffdfae
   const span=length+7,mid=-(length+1)/2,far=-length-4
   put(plane,0,0,mid,8,span,1,0xffffff,floor,-pi/2)
+  for(const p of people)if(p.kind==='guest'){
+    const x=p.seat
+    rod(x,.34,-p.y,.24,.09,0x9b3623)
+    rod(x,.275,-p.y,.215,.055,wood)
+    for(const dx of [-.14,.14])for(const dz of [-.12,.12])box(x+dx,.135,-p.y+dz,.043,.27,.043,dark)
+  }
   box(0,3.69,mid,8,.2,span,0x8d4c2c)
   for(let i=-14;i<=14;i++)box(i*.27,3.586,mid,.014,.013,span,dark)
   for(const x of [-3.46,-1.64,0,1.64,3.46])box(x,3.44,mid,.177,.24,span,dark)

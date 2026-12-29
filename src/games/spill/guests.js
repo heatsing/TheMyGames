@@ -221,21 +221,24 @@ function human(seed,waiter,seated){
     if(waiter)tray(upper)
   }
   const offset=seed*1.71
-  function animate(time,pace=0,reaction=0){
+  function animate(time,pace=0,reaction=0,rise=1){
     const t=time*7.3+offset,gait=Math.sin(t)*pace
     head.rotation.y=Math.sin(time*.93+offset)*(seated?.36:.1)
     head.rotation.x=(seated?.1:.015)+Math.sin(time*2.5+offset)*.043-.27*reaction
     head.rotation.z=Math.sin(time*1.6+offset)*.037+reaction*.115
     upper.rotation.x=-.18*reaction
     if(seated)return
-    hips.position.y=.69-.042*gait*gait+.005*Math.sin(time*3)+.035*reaction
+    const sit=1-rise*rise*(3-2*rise),push=Math.sin(Math.PI*rise)
+    upper.rotation.x+=.32*push+.08*sit
+    head.rotation.y+=.42*sit
+    hips.position.y=.69-.042*gait*gait+.005*Math.sin(time*3)+.035*reaction-.27*sit
     upper.rotation.y=gait*(waiter?.04:.12)
     upper.rotation.z=.031*gait
     for(const {s,knee,foot,arm} of limbs){
       const bend=.59*Math.max(0,Math.cos(t)*s)*pace
-      knee.rotation.x=-.39*gait*s-bend*.6
-      foot.rotation.x=bend+.05
-      arm.rotation.x=waiter?-.13*reaction:gait*s*.43-.15*reaction
+      knee.rotation.x=-.39*gait*s-bend*.6-1.43*sit
+      foot.rotation.x=bend+.05+1.43*sit
+      arm.rotation.x=waiter?-.13*reaction:gait*s*.43-.15*reaction-.88*sit-.36*push
       arm.rotation.z=s*(.072+(waiter?.04:.58)*reaction)
     }
   }

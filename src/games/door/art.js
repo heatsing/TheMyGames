@@ -1,4 +1,4 @@
-import {approach,clamp} from './logic.js'
+import {approach,clamp,distanceToDoor,turnAway} from './logic.js'
 
 // Draw the plaza once at display resolution. The actors and both moving
 // panes share its coordinate system, with the vanishing point at (0, 222).
@@ -161,9 +161,9 @@ export function entrance(canvas){
     ['#ef457d','#ac3460','#f6b786','#794134','#59d2b0','#42355a'],
     ['#3073e7','#35468d','#f6c6a5','#e4edf4','#fd9b42','#443c4c']
   ]
-  function customer(e,phase,waiting){
+  function customer(e,phase,waiting,checking=false){
     const i=e.style,[coat,shade,skin,hair,bag,pants]=outfits[i]
-    const step=sin(phase),bounce=Math.abs(step)*5,fringe=i%3===0
+    const step=sin(phase),bounce=Math.abs(step)*(e.express?10:5),fringe=i%3===0
     for(let side of [-1,1]){
       const x=side*21,dy=side*step*11-10
       line(ink,35,x,-112,x+side*2,-63,x+side*4,dy-12)
@@ -172,14 +172,16 @@ export function entrance(canvas){
       box(x-16,dy-17,32,17,white,8,ink,3)
       line(shade,4,x-7,dy-8,x+6,dy-8)
     }
-    place(step*3,-bounce,1,1,waiting?-.035:0)
+    place(step*3,-bounce,1,1,waiting?-.035:e.express?-.10:0)
     if(fringe)box(-61,-292,122,150,hair,55,ink,4)
     for(let side of [-1,1]){
       let x=side*(60+step*6),y=-106+step*side*15
-      if(side===1&&e.tail){x=65;y=-134}
+      if(e.express){x=side*54;y=-120}
+      else if(side===1&&e.tail){x=65;y=-134}
+      else if(side===1&&checking){x=48;y=-155}
       line(ink,31,side*28,-184,x,-143,x,y)
       line(coat,24,side*28,-184,x,-143,x,y)
-      if(side===1){
+      if(side===1&&!e.express){
         if(e.tail){
           line(ink,7,x-6,y,x-6,-89)
           line(ink,7,x+12,y,x+12,-89)
@@ -187,7 +189,7 @@ export function entrance(canvas){
           box(32,-99+bounce,69,90,bag,13,ink,4)
           for(let a=45;a<100;a+=14)line('#48334d4d',5,a,-84+bounce,a,-24+bounce)
           box(74,-83+bounce,16,14,white,2)
-        }else{
+        }else if(!checking){
           line(ink,5,x-16,y+25,x,y,x+16,y+25)
           path(bag,ink,4,x-24,y+23,x+29,y+23,x+35,y+77,x-27,y+77)
           line('#fff6d4',5,x-6,y+45,x-3,y+51,x+9,y+51,x+13,y+45)
@@ -201,7 +203,7 @@ export function entrance(canvas){
     line(shade,5,-35,-142,-21,-123)
     line(shade,5,35,-142,21,-123)
     oval(0,-180,36,16,shade)
-    place(0,-241,1,1,waiting?-.14:step*.032)
+    place(0,-241,1,1,checking?.20:waiting?-.14:step*.032)
     if(i===1||i===4)oval(-34,-50,31,30,hair,ink,4)
     for(let s of [-1,1])oval(s*54,14,11,15,skin,ink,4)
     box(-55,-49,110,107,skin,[43,43,48,48],ink,4)
@@ -217,12 +219,80 @@ export function entrance(canvas){
     else {
       c.beginPath();c.arc(0,28,11,.2,PI-.2);paint(null,ink,4)
     }
-    if(i===0||i===2){
+    if(e.express){
+      box(-66,-80,132,61,'#ff5a31',[61,61,6,6],ink,4)
+      box(-12,-78,24,54,'#ffeca7',[11,11,0,0])
+      box(-72,-34,144,18,'#ffe14c',8,ink,4)
+      oval(-33,-55,12,6,'#ffa77b',null,0,-.7)
+    }else if(i===0||i===2){
       box(-61,-69,122,50,bag,[42,42,4,4],ink,4)
       box(-65,-36,130,21,bag,9,ink,4)
       for(let j=-50;j<=50;j+=10)line('#5c343542',3,j,-30,j,-21)
       oval(-5,-72,17,15,white,ink,4)
     }
+    c.restore()
+    if(e.express){
+      // A stack of pizza boxes bounces against the runner's apron.
+      place(0,-128-bounce*.54,1,1,step*.05)
+      for(let j=0;j<2;j++){
+        box(-68,-22*j,136,24,white,4,ink,4)
+        box(-66,3-22*j,132,9,'#ec4437',3)
+        for(let i=-58;i<64;i+=18)box(i,3-22*j,8,9,white)
+      }
+      oval(0,-1,23,22,'#ffbd34',ink,3)
+      path('#fff1c1',ink,2,-13,-11,13,-11,0,15)
+      for(const x of [-6,6])oval(x,-5,3,3,'#df3931')
+      oval(0,2,3,3,'#df3931')
+      for(const s of [-1,1])oval(s*59,12,13,11,skin,ink,3)
+      c.restore()
+    }
+    if(checking){
+      place(42,-155,1,1,.25)
+      box(-18,-29,36,58,'#5c77c6',6,ink,4)
+      oval(-9,-19,4,4,ink)
+      oval(7,20,13,12,skin,ink,3)
+      c.restore()
+    }
+    c.restore()
+  }
+  function pet(e,phase){
+    const dog=e.animal==='dog',fur=dog?'#bb703b':'#fca341'
+    const step=sin(phase*1.36),bounce=6*Math.abs(step)
+    place(0,-bounce)
+    const wag=sin(phase*2.2)
+    for(const [stroke,b] of [[ink,14],[fur,8]]){
+      c.beginPath();c.moveTo(32,-42)
+      c.quadraticCurveTo(65,-50,55+wag*9,-88-wag*8)
+      paint(null,stroke,b)
+    }
+    for(let i=0;i<4;i++){
+      const x=(i%2?27:-22)+(i<2?1:-1)*8
+      const offset=i===0||i===3?step:-step
+      line(ink,18,x,-32,x+offset*6,-9+offset*6)
+      line(fur,11,x,-32,x+offset*6,-9+offset*6)
+      oval(x+offset*6-2,-8+offset*6,10,6,white,ink,3)
+    }
+    oval(5,-44,39,26,fur,ink,3.5)
+    oval(2,-35,23,13,white)
+    box(-34,-52,39,11,dog?'#42cabb':'#ed4955',6,ink,3)
+    oval(-24,-40,7,7,'#ffde5a',ink,2.5)
+    place(-18,-78,1,1,step*.082)
+    oval(0,1,37,31,fur,ink,3.5)
+    for(const s of [-1,1]){
+      if(dog)oval(s*32,-8,11,24,'#754337',ink,3,-s*.48+step*.11)
+      else{
+        path(fur,ink,3,s*34,-7,s*32,-38,s*10,-24)
+        path('#fc8563',null,0,s*29,-14,s*28,-30,s*17,-22)
+        for(let j=0;j<2;j++)line(ink,2,s*19,10+j*4,s*41,7+j*11)
+      }
+      oval(s*14,-4,6,8,ink)
+      oval(s*14-1,-6,2.2,2.2,white)
+    }
+    if(!dog)for(const i of [-1,0,1])line('#b85820',4,i*9,-24,i*7,-16)
+    if(dog)box(-10,15,18,18,'#ff7587',8,ink,3)
+    for(const s of [-1,1])oval(s*6,12,10,8,white)
+    oval(0,6,7,5,ink)
+    for(const s of [-1,1])line(ink,2,0,9,0,13,5*s,15,8*s,13)
     c.restore();c.restore()
   }
   function pigeon(e,phase,flee){
@@ -273,9 +343,8 @@ export function entrance(canvas){
     oval(-80,21,5,5,ink)
     box(-90,27,20,11,ink,[9,9,3,3])
     oval(80,28,18,18,'#eff7ea')
-    oval(82,31,10,6,ink)
-    oval(75,24,6,6,ink)
-    path(ink,null,0,72,22,66,26,72,26)
+    oval(80,33,8,6,ink)
+    for(let i=0;i<4;i++)oval(71+i*6,22+Math.abs(i-1.5)*3,2.6,3.5,ink)
     line('#ed434f',4,68,16,92,40)
     oval(80,28,18,18,null,'#ed434f',3)
   }
@@ -301,8 +370,26 @@ export function entrance(canvas){
       c.restore()
     }
   }
+  function passerby(g,e,t){
+    const moment=turnAway(e,g.time)
+    if(!moment)return
+    const {distance,age,turn}=moment
+    const depth=1/(1+distance*.37),side=e.decoy.side
+    const x=side*(D*(.32+.35*clamp(-age))+turn*(D+90))
+    const k=1.21*depth*Math.min(1,D/151)
+    const checking=age>-.24&&age<.54
+    place(x,222+365*depth,side*(age>=.22?1:-1)*k,k)
+    c.globalAlpha=clamp((age+2.15)*4)*clamp((.88-age)*3.6)
+    oval(0,-2,79,14,'#362d4a42')
+    customer(e.decoy,checking?0:t*9,false,checking)
+    if(checking){
+      oval(0,-331,21,22,'#ffed77',ink,3)
+      label('!',0,-329,32,ink)
+    }
+    c.restore()
+  }
   function actor(g,e,t){
-    const left=e.at-g.time
+    const left=distanceToDoor(e,g.time)
     if(left>approach)return
     const age=e.resolved===undefined?0:g.time-e.resolved
     const exit=age/(e.entered?.82:.86)
@@ -319,17 +406,18 @@ export function entrance(canvas){
       size*=1+exit*1.24
     }else if(e.resolved!==undefined){
       x+=e.side*(D+100)*exit
-      y-=bird?235*exit:82*exit
+      y-=(e.animal==='pigeon'?235:82)*exit
       size*=1-.3*exit
     }
     const waiting=left<0&&!e.entered
-    const phase=g.state==='ready' ? .68+.12*sin(t*3):left<0&&!e.resolved?0:(t*9+e.style*2)
+    const phase=g.state==='ready' ? .68+.12*sin(t*3):left<0&&!e.resolved?0:(t*(e.express?16:9)+e.style*2)
     if(g.state==='ready')y+=sin(t*3+e.style)*1.4
     place(x,y,size,size)
     c.globalAlpha=clamp((approach-left)*5)*clamp((1-exit)*3)
     if(!bird||!waiting)oval(0,-2,bird?46:83,bird?11:14,'#362d4a42')
     c.scale(e.side*(bird?1:-1)*(waiting?-1:1),1)
-    if(bird)pigeon(e,phase,waiting)
+    if(bird&&e.animal!=='pigeon')pet(e,phase)
+    else if(bird)pigeon(e,phase,waiting)
     else customer(e,phase,waiting)
     if(waiting&&!bird){
       label('?',-57,-344,47,ink)
@@ -364,9 +452,11 @@ export function entrance(canvas){
       for(const k of [x,x+16])line(ready?'#ffcf63':'#578076',5,k,651,k+12,663,k,675)
       c.restore()
     }
-    if(ready)label('PEOPLE IN   ·   PIGEONS OUT',0,695,Math.min(D*.08,14),'#b9e2d3',700)
+    if(ready)label('PEOPLE IN   ·   ANIMALS OUT',0,695,Math.min(D*.08,14),'#b9e2d3',700)
     for(let i=g.events.length-1;i>=0;i--){
       const e=g.events[i]
+      // A passerby stands between the animal and the *next* shopper.
+      if(e.decoy&&e.at>g.time)passerby(g,e,t)
       if(!e.entered)actor(g,e,t)
     }
     glass(g)
@@ -379,6 +469,13 @@ export function entrance(canvas){
       box(-W/2,537,W,75,grad(0,537,0,612,glow+'00',glow+'99'))
       box(-W/2,599,W,6,glow)
       c.globalAlpha=1
+    }
+    if(!ready){
+      const next=g.events[g.next],moment=next&&turnAway(next,g.time)
+      const quip=moment&&moment.age>=-.07?['Wrong mall!','Forgot my wallet!','Not today!'][next.decoy.quip]:''
+      const sprint=next?.express&&distanceToDoor(next,g.time)<approach
+      const message=quip||(sprint?'Express delivery!':(g.customers+g.blocked)+' / '+g.events.length)
+      label(message,0,669,Math.min(D*((quip||sprint) ? .115 : .15),26),quip||sprint?'#ffe565':white)
     }
     header(g)
   }

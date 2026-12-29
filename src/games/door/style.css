@@ -2,7 +2,7 @@
   position:absolute; inset:0; background:#19424a; user-select:none;
   -webkit-user-select:none; -webkit-touch-callout:none;
 }
-#door-view { display:block; width:100%; height:100%; touch-action:none; cursor:pointer; outline:none; }
+#door-view { display:block; width:100%; height:100%; touch-action:none; cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; }
 #door-overlay {
   position:absolute; inset:0; display:grid; place-items:center; overflow:auto;
   background:#11202b99; backdrop-filter:blur(5px); padding:12px; color:#fff;

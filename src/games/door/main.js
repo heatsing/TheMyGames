@@ -12,7 +12,7 @@ $('.actions').innerHTML=`
 $('.viewport').innerHTML=`
   <div id="door-game">
     <canvas id="door-view" tabindex="0" role="application"
-      aria-label="Hold to open for people. Release to keep pigeons out. Use touch, mouse, Space or Up. Escape pauses."></canvas>
+      aria-label="Hold to open for shoppers and couriers. Release to keep animals out. Some shoppers turn back. Use touch, mouse, Space or Up. Escape pauses."></canvas>
     <div id="door-overlay" hidden></div>
   </div>`
 
@@ -82,7 +82,7 @@ function pause(){
   if(g.state!=='playing')return
   g.pause()
   overlay.innerHTML=`<section><h2>Paused</h2>
-    <p>Hold for people. Release for pigeons.</p>
+    <p>Hold for people. Release for animals. Watch for shoppers who turn back!</p>
     <button id="door-resume">Resume</button></section>`
   sync()
   $('#door-resume').onclick=()=>{
@@ -101,7 +101,7 @@ function finish(){
   const title=complete?(g.lives===3?'Perfect shift!':'Shift complete!'):'Off duty!'
   overlay.innerHTML=`<section><h2>${title}</h2>
     <strong>${score}</strong><small>Best ${best} · Streak ${g.bestStreak}</small>
-    <p>${g.customers} shopper${g.customers===1?'':'s'} in · ${g.blocked} pigeon${g.blocked===1?'':'s'} out</p>
+    <p>${g.customers} guest${g.customers===1?'':'s'} in · ${g.blocked} animal${g.blocked===1?'':'s'} out</p>
     <button id="door-again">Play again</button></section>`
   sync()
   $('#door-again').onclick=()=>{

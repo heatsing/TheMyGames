@@ -1,9 +1,9 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {grip,settle} from './logic.js'
+import {grip,settle,species,collection,rareSlot,valueOfToy,swingStep} from './logic.js'
 
 const ink='#392346',milk='#fff6df'
-const colors=[['#ffb545','#ef7438'],['#ff89af','#ee457a'],['#76d4ef','#517ecf'],['#9ee675','#49b788'],['#cf98ff','#9354ce'],['#ffea68','#ffa438']]
+const colors=[['#ffb545','#ef7438'],['#ff89af','#ee457a'],['#76d4ef','#517ecf'],['#9ee675','#49b788'],['#cf98ff','#9354ce'],['#ffea68','#ffa438'],['#fff7c7','#efad56']]
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 function star(c,x,y,r,fill,stroke=ink){
   const pts=[]
@@ -37,7 +37,7 @@ function plush(c,p,blink=false){
   if(kind===5)path(c,'M-8 -31Q-25 -62 1 -42Q19 -59 10 -37','#ffb138',ink,3)
   rect(c,-46,-38,92,82,fill,ink,3.5,37)
   oval(c,0,28,26,15,milk)
-  if(kind===0||kind===4)oval(c,0,3,21,14,milk)
+  if(kind===0||kind===4||kind===6)oval(c,0,3,21,14,milk)
   for(const side of [-1,1]){
     oval(c,side*29,6,8,5,'#fb6b7e')
     if(kind!==3){
@@ -55,7 +55,13 @@ function plush(c,p,blink=false){
     path(c,'M-9 5Q-4 12 0 4Q5 12 10 4M0 4V0',null,ink,2.6)
   }
   path(c,'M-32 -21Q-25 -30 -15 -30',null,'#fff8d7aa',4)
-  if(kind===4)star(c,0,27,11,'#ffdb38')
+  if(kind===6){
+    path(c,'M-19 -35L-25 -58L-9 -50L0 -66L10 -50L26 -58L19 -35Z','#ffdb38',ink,3)
+    rect(c,-21,-40,42,9,'#f4a832',ink,3,4)
+    circle(c,0,-47,5,'#ff4973',ink,2)
+    path(c,'M0 25L-18 17V34L0 27L18 34V17Z','#ef4572',ink,2)
+    circle(c,0,26,5,'#ff7999',ink,2)
+  }else if(kind===4)star(c,0,27,11,'#ffdb38')
   else line(c,-7,26,7,26,shade,3)
   c.restore()
 }
@@ -65,23 +71,39 @@ mount(api=>{
   const rail=80,top=rail+52,floor=h-71,wall=portrait?107:157,bin=(wall+20)/2
   const left=wall+8,right=w-26,count=portrait?4:7,r=(right-left)/(count*2+.48)
   let x,y,tx,vx,swing,spin,spread,held,strength,offset,mode,t,age,toys,coins,points,prizes,flash,confetti,caption,dir,slipReason
+  const album=collection(window.read?.('claw-collection'))
+  const owned=()=>album.filter(Boolean).length
   const tip=()=>x+swing
   const hint='Drag to aim. Drop when steady.'
   function setMode(m){mode=m;t=0}
   function stats(){api.score(points+' pts')}
+  function controls(){
+    api.buttons('Drop','Collection '+owned()+'/'+species.length)
+    api.hint(hint)
+  }
+  function action(i){
+    if(mode==='album'){setMode('aim');controls();return}
+    if(mode!=='aim')return
+    if(i===0){drop();return}
+    dir=0;setMode('album')
+    api.buttons('Back')
+    api.hint('Star cats score double. A crowned bear scores triple!')
+  }
   function reset(){
     x=tx=w*.55;y=top;vx=spin=swing=age=dir=points=0;spread=1;held=null
     coins=5;prizes=[];caption='';confetti=[];flash=0;setMode('aim')
     toys=[]
     const shift=Math.floor(Math.random()*6)
-    for(let row=0;row<(portrait?3:2);row++){
+    const rows=portrait?3:2
+    const rare=rareSlot(count-(rows-1)%2,Math.random())
+    for(let row=0;row<rows;row++){
       for(let col=0;col<count-row%2;col++){
-        const kind=(shift+col+row*3)%6
+        const kind=row===rows-1&&col===rare?6:(shift+col+row*3)%6
         toys.push({kind,r,x:left+r*(1.16+col*2.012+row%2),y:floor-r*(1+1.8*row),
           vy:0,vx:0,angle:(Math.random()-.5)*.47})
       }
     }
-    api.buttons('Drop');api.hint(hint);stats()
+    controls();stats()
   }
   function aim(px){if(mode==='aim')tx=clamp(px,left+r*.82,right-r*.82)}
   function drop(){
@@ -96,12 +118,14 @@ mount(api=>{
     else setMode('last')
   }
   function step(dt){
+    if(mode==='album')return
     age+=dt;t+=dt;flash-=dt
     if(mode==='aim'&&dir)aim(tx+dir*dt*315)
     const speed=mode==='aim'?540:325
     const a=clamp((tx-x)*50-vx*11,-2300,2300)
+    const previous=vx
     vx=clamp(vx+dt*a,-speed,speed);x+=vx*dt
-    spin+=(-swing*53-spin*4.2-a*.43)*dt;swing+=spin*dt
+    ;[swing,spin]=swingStep(swing,spin,(vx-previous)/dt,y-rail,dt)
     settle(toys,held,left,right,floor,dt)
     if(mode==='down'){
       y+=dt*330
@@ -132,21 +156,24 @@ mount(api=>{
       spread=Math.min(1,spread+dt*4)
       held.vy+=dt*1450;held.y+=dt*held.vy;held.angle+=dt
       if(held.y>floor-r){
-        const value=held.kind===4?200:100
+        const value=valueOfToy(held.kind)
         points+=value;stats();flash=.8
         prizes.push(held.kind)
+        const first=!album[held.kind]
+        album[held.kind]++
+        window.save?.('claw-collection',album)
         toys.splice(toys.indexOf(held),1);held=null
         for(let i=0;i<26;i++)confetti.push({x:bin,y:floor-70,vx:Math.random()*400-165,vy:-200-Math.random()*460,color:colors[i%6][0]})
         api.tone(350,.32,'sine',.17,1400)
-        finish('+'+value+'  Got it!')
+        finish('+'+value+(first?'  New prize!':'  Got it!'))
       }
     }else if(mode==='home'){
       spread=Math.min(1,spread+dt*4)
       if(t>1.15&&Math.abs(tx-x)<4){
-        setMode('aim');api.hint(hint);api.buttons('Drop');caption=''
+        setMode('aim');controls();caption=''
       }
     }else if(mode==='last'&&t>1.05){
-      api.end(prizes.length?'Prize haul!':'So close!',prizes.length+(prizes.length===1?' toy':' toys')+' in five drops. Star cats are worth double.',points)
+      api.end(prizes.length?'Prize haul!':'So close!',prizes.length+(prizes.length===1?' toy':' toys')+' in five drops. Collection '+owned()+'/'+species.length+'.',points)
     }
     if(held&&mode!=='release'){
       offset*=Math.exp(-dt*5)
@@ -166,7 +193,7 @@ mount(api=>{
     line(c,x,rail,cx,y,ink,10);line(c,x-2,rail,cx-2,y,'#8da7dd',3)
     rect(c,x-42,rail-13,84,29,'#fc497a',ink,4,9)
     rect(c,x-32,rail-6,64,6,'#ffb3cc',null,0,3)
-    c.save();c.translate(cx,y);c.rotate(swing*.008);c.scale(r/50,r/50)
+    c.save();c.translate(cx,y);c.rotate(-Math.atan2(swing,y-rail)*.5);c.scale(r/50,r/50)
     for(const s of [-1,1]){
       c.save();c.scale(s,1)
       const b=39+spread*31,d=15+spread*38
@@ -177,6 +204,31 @@ mount(api=>{
     }
     rect(c,-25,-15,50,34,'#fd689e',ink,4,12)
     star(c,0,1,12,'#ffe554')
+    c.restore()
+  }
+  function showAlbum(c){
+    rect(c,0,0,w,h,'#21143fc9')
+    c.save();c.translate(w/2,h/2)
+    rect(c,-223,-261,446,522,milk,ink,5,23)
+    label(c,'Collection   '+owned()+'/'+species.length,0,-222,30,ink)
+    for(const [i,name] of species.entries()){
+      const last=i===6,have=album[i]>0
+      const px=last?0:(i%3-1)*134,py=last?184:Math.floor(i/3)*147-115
+      c.save();c.translate(px,py)
+      const rw=last?392:124
+      rect(c,-rw/2,-71,rw,last?124:138,have?(last?'#ffdd6f':'#f5d2e8'):'#e4e0ed',null,0,15)
+      if(have){
+        plush(c,{x:last?-129:0,y:last?-4:-17,angle:0,kind:i,r:last?45:36})
+      }else{
+        c.save();c.globalAlpha=.19
+        plush(c,{x:last?-129:0,y:last?-4:-17,angle:0,kind:i,r:last?45:36})
+        c.restore()
+        label(c,'?',last?-129:0,last?-5:-18,32,ink)
+      }
+      label(c,name,last?35:0,last?-28:26,last?25:19,ink)
+      label(c,(have?'×'+album[i]+'  ·  ':'')+valueOfToy(i)+' pts',last?35:0,last?9:49,last?22:16,'#664376')
+      c.restore()
+    }
     c.restore()
   }
   function draw(c){
@@ -201,7 +253,11 @@ mount(api=>{
       const steady=Math.abs(tx-x)<4&&Math.abs(swing)<5&&Math.abs(spin)<35
       c.save();c.setLineDash([6,9]);line(c,tip(),y+2*r,tip(),floor,steady?'#fffef0dc':'#ffc244',steady?3:4);c.restore()
     }
-    for(const p of toys)if(p!==held)plush(c,p,Math.cos(age*2+p.kind)>.997)
+    for(const p of toys)if(p!==held){
+      plush(c,p,Math.cos(age*2+p.kind)>.997)
+      if(p.kind===6)for(const side of [-1,1])
+        star(c,p.x+side*r*.83,p.y-r,8+3*Math.cos(6*age+side),'#fff49b')
+    }
     if(held)plush(c,held)
     rect(c,20,floor-120,wall-20,124,'#4f3675',ink,4,9)
     rect(c,wall-4,floor-148,12,152,'#d2f4ff',ink,3,5)
@@ -219,8 +275,9 @@ mount(api=>{
     }
     if(caption)label(c,caption,w*.52,h*.45,portrait?39:48,'#fff5b1','center',ink,8)
     for(const p of confetti)rect(c,p.x,p.y,7,12,p.color)
+    if(mode==='album')showAlbum(c)
   }
-  return {reset,step,draw,down:aim,move:aim,action:drop,pause(){dir=0},key(k,pressed){
-    if(k==='ArrowLeft'||k==='ArrowRight')dir=pressed?(k==='ArrowLeft'?-1:1):0
+  return {reset,step,draw,down:aim,move:aim,action,staticFrame:()=>mode==='album'?'album':null,pause(){dir=0},key(k,pressed){
+    if(mode==='aim'&&(k==='ArrowLeft'||k==='ArrowRight'))dir=pressed?(k==='ArrowLeft'?-1:1):0
   }}
 })

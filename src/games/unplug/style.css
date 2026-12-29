@@ -13,3 +13,10 @@
 #unplug-end #unplug-again{display:block;margin:1em auto 0;padding:.65em 1.5em;border:0;border-radius:16px;background:#ffda70;box-shadow:0 4px 0 #c97c45;font-size:1.1em;font-weight:900;color:#39213c}
 #unplug-end #unplug-again:hover{background:#ffec94}
 #unplug-audio{display:grid;place-items:center}
+#unplug-progress{font-size:14px;font-weight:900;font-variant-numeric:tabular-nums;color:#ffdf92}
+#unplug-progress span{color:#ff806a;margin-left:4px;font-family:system-ui,sans-serif}
+#unplug-progress span+span{margin-left:0;color:#6e7682}
+@media(min-width:315px) and (max-width:550px){
+ body.arcade.unplug main .stage[data-i] .gamebar h1{display:block;font-size:14px}
+ #unplug-progress{font-size:13px}
+}

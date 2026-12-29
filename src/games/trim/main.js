@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {locks,angle,root,styles,wanted,grow,trim,match} from './logic.js'
+import {locks,angle,root,styles,wanted,grow,trim,match,reaction} from './logic.js'
 
 const ink='#302039',paper='#fff7d9'
 const colors=[
@@ -48,22 +48,33 @@ function face(c,hair,palette,mood='smile',look=0){
     c.restore()
   }
   // Expressive brow and eye movement follows the clippers.
-  const scared=mood==='oops'||mood==='ah'
+  const scared=['oops','ah','panic','worry'].includes(mood)
   for(const s of [-1,1]){
     c.save();c.scale(s,1)
     oval(c,66,56,18,9,rose)
-    if(mood==='sneeze'||mood==='blink'){
+    if(mood==='delight'){
+      path(c,'M24 32Q41 -4 62 32',null,ink,6)
+      poly(c,[69,-14,73,-2,85,2,73,6,69,18,65,6,53,2,65,-2],'#fff064',ink,2)
+    }else if(mood==='sneeze'||mood==='blink'){
       path(c,'M61 15L31 29L60 41',null,ink,6)
     }else{
       oval(c,43,26,scared?21:18,scared?25:21,paper,ink,4)
       const x=40+s*look*7
-      oval(c,x,24,scared?7:10,scared?10:14,ink)
+      oval(c,x,24,mood==='panic'?4:scared?7:10,mood==='panic'?5:scared?10:14,ink)
       circle(c,x-3,19,3.2,'#fff')
+      if(mood==='panic'||(mood==='worry'&&s===1))
+        path(c,'M77 -24 C74 -10 59 -1 67 9 Q78 20 85 8 Q89 0 77 -24Z','#97f5ff',ink,2.8)
     }
     path(c,scared?'M21-12 Q43-29 65-13':'M21 0 Q38-14 66-8',null,base,8)
     c.restore()
   }
-  if(mood==='sneeze'||mood==='ah'||mood==='oops'){
+  if(mood==='panic'){
+    path(c,'M-33 113Q-30 84 0 84Q30 84 33 113Q4 126-33 113Z','#672036',ink,4)
+    path(c,'M-21 94Q0 88 21 94L21 99Q-3 96-21 99Z',paper)
+    oval(c,0,111,16,5,'#f3746d')
+  }else if(mood==='worry'){
+    path(c,'M-27 103L-17 98L-9 104L0 97L9 104L17 98L27 103',null,ink,5)
+  }else if(mood==='sneeze'||mood==='ah'||mood==='oops'){
     oval(c,0,97,17,19,'#641e36',ink,4)
     oval(c,1,106,11,6,'#f46464')
   }else{
@@ -151,6 +162,15 @@ mount(api=>{
   const {w,h,portrait:small}=api
   const k=small?1:1.23,cx=small?240:532,cy=small?424:302
   let style,palette,target,hair,drag,cursor,t,actionTime,flinch,score,finished,parts,buzz,head,before,undo
+  let mood,speech,until,original,compare
+  const comments={worry:'Easy!',panic:'MY HAIR!',delight:'Love it!'}
+  function react(){
+    const next=reaction(hair,target)
+    if(mood===next)return
+    mood=next;speech=comments[mood];until=t+1.25
+    if(mood==='panic')api.tone(570,.28,'triangle',.08,146)
+    if(mood==='delight')api.tone(530,.13,'sine',.07,924)
+  }
   function reset(retry=false){
     if(!retry){
       style=(style===undefined?Math.floor(Math.random()*styles.length):(style+1)%styles.length)
@@ -158,6 +178,7 @@ mount(api=>{
     }
     before=undo=null
     hair=grow();target=hair.map((_,i)=>wanted(angle(i),style))
+    original=hair.slice();compare=false;mood='smile';until=0;speech=''
     t=buzz=score=0;flinch=false;finished=false;drag=false;parts=[];cursor=null
     actionTime=4+Math.random()*2;head={x:cx,y:cy,a:0}
     api.hint('Drag the blade to match the photo. Mind the sneezes!')
@@ -179,12 +200,13 @@ mount(api=>{
     if(!drag||finished)return
     const n=Math.max(1,Math.ceil(Math.hypot(x-cursor.x,y-cursor.y)/7))
     for(let i=1;i<=n;i++)cut(cursor.x+(x-cursor.x)*i/n,cursor.y+(y-cursor.y)*i/n)
+    react()
     cursor={x,y}
   }
   function lift(cancel=false){
     if(!drag)return
     drag=false
-    if(cancel){hair=before;parts=[]}
+    if(cancel){hair=before;parts=[];mood=reaction(hair,target);until=0}
     else if(hair.some((d,i)=>d<before[i])){
       // Only replace the last real stroke. A stray tap in thin air is free.
       undo=before
@@ -201,7 +223,7 @@ mount(api=>{
     head.x=cx+Math.sin(t*1.8)*6+kick*30
     head.y=cy+Math.cos(t*2.1)*3+kick*30
     head.a=Math.sin(t*1.4)*.044+kick*.32
-    if(drag)cut(cursor.x,cursor.y)
+    if(drag){cut(cursor.x,cursor.y);react()}
     for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=640*dt;p.a+=dt*5}
     parts=parts.filter(p=>p.y<h+24)
   }
@@ -212,10 +234,11 @@ mount(api=>{
       rect(c,0,0,w,h,'#142039b8')
       const q=small?.89:1.35
       const x=w/2,y=h*.5
-      example(c,x-(small?115:192),y,q,target,palette,'Requested',styles[style])
+      if(compare)example(c,x-(small?115:192),y,q,original,palette,'Before','Uncut')
+      else example(c,x-(small?115:192),y,q,target,palette,'Requested',styles[style])
       const missed=hair.reduce((n,d,i)=>n+Math.max(0,d-target[i]-4),0)
       const lost=hair.reduce((n,d,i)=>n+Math.max(0,target[i]-d-4),0)
-      example(c,x+(small?115:192),y,q,hair,palette,'Your cut',score>=90?'Looking sharp':missed>lost?'Still shaggy':'A little short',score>=72?'smile':'oops')
+      example(c,x+(small?115:192),y,q,hair,palette,'Your cut',score>=90?'Looking sharp':missed>lost?'Still shaggy':'A little short',score>=90?'delight':score>=72?'smile':mood==='panic'?'panic':'oops')
       label(c,score>=90?'Fresh cut!':score>=72?'That’ll do!':'Is there a hat?',x,small?122:46,small?36:46,paper,'center',ink,8)
       label(c,score+'% match',x,small?h-124:h-50,40,'#ffde54','center',ink,8)
       c.restore();return
@@ -227,14 +250,15 @@ mount(api=>{
     }else example(c,144,280,.91,target,palette,'Requested',styles[style])
     bust(c,cx,cy,k,palette)
     c.save();c.translate(head.x,head.y);c.scale(k,k);c.rotate(head.a)
-    const mood=flinch?'sneeze':actionTime<1?'ah':(t%3.6>3.42?'blink':'smile')
-    face(c,hair,palette,mood,drag?Math.sign(cursor.x-head.x):0)
+    const expression=flinch?'sneeze':actionTime<1?'ah':(t%3.6>3.42?'blink':mood)
+    face(c,hair,palette,expression,drag?Math.sign(cursor.x-head.x):0)
     c.restore()
-    if(actionTime<1){
-      const text=flinch?'CHOO!':'Ah…'
-      const x=small?392:786,y=small?250:156
-      rect(c,x-70,y-27,140,54,paper,ink,4,20)
-      label(c,text,x,y,28,'#c23e3e')
+    if(actionTime<1||(speech&&t<until)){
+      const text=flinch?'CHOO!':actionTime<1?'Ah…':speech
+      const x=small?386:794,y=small?202:124
+      path(c,'M'+(x-21)+' '+(y+19)+'l-34 28l7 -30',paper,ink,4)
+      rect(c,x-80,y-27,160,54,paper,ink,4,20)
+      label(c,text,x,y,27,text===comments.delight?'#127068':'#ba2939')
     }
     for(const p of parts)oval(c,p.x,p.y,3,p.l,palette[0],null,0,p.a)
     if(drag){
@@ -244,20 +268,26 @@ mount(api=>{
     else if(!parts.length)clippers(c,small?w-76:154,h-152,1.16,false)
     c.restore()
   }
-  return {reset,step,draw,
+  return {reset,step,draw,staticFrame:()=>finished?(compare?'before':'target'):null,
     down(x,y){if(!finished){before=hair.slice();drag=true;cursor={x,y};cut(x,y)}},
     move,up(x,y){move(x,y);lift()},cancel(){lift(true)},
     action(i){
       if(drag)return
-      if(finished){reset(i===1);return}
+      if(finished){
+        if(i===2){
+          compare=!compare
+          api.buttons('Next client','Retry',compare?'Target':'Before')
+        }else reset(i===1)
+        return
+      }
       if(i===1&&undo){
-        hair=undo;undo=null;parts=[]
+        hair=undo;undo=null;parts=[];mood=reaction(hair,target);until=0
         api.buttons('Done');api.tone(230,.18,'triangle',.09,720)
         return
       }
       finished=true;drag=false;score=match(hair,style)
       api.score(score+'%');api.hint(score>=85?'They’re leaving a tip!':'The hair will grow back. Eventually.')
-      api.buttons('Next client','Retry');api.tone(score>=85?550:250,.34,'triangle',.12,score>=85?1050:96)
+      api.buttons('Next client','Retry','Before');api.tone(score>=85?550:250,.34,'triangle',.12,score>=85?1050:96)
     }
   }
 })

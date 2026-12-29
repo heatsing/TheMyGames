@@ -24,6 +24,9 @@ body.arcade main.wrap .stage[data-entry="quiet"] .gamebar .actions button:hover{
 #quiet-panel strong{display:block;font-size:32px;color:#ffdb77}
 #quiet-panel button{background:#ffd479;color:#322039;box-shadow:0 4px #c7744d;font-weight:900;min-width:145px;padding:11px 20px;border-radius:19px}
 #quiet-panel button:hover{background:#ffe59c}
+#quiet-panel #quiet-switch{display:block;background:none;box-shadow:none;color:#f3dfbd;font-size:14px;padding:10px;margin:6px auto -6px;text-decoration:underline}
+#quiet-task{min-width:0;white-space:nowrap}
+@media(max-width:600px){body.arcade main.wrap .stage[data-entry="quiet"] .gamebar h1{display:none}}
 #quiet-game[data-state="ended"] #quiet-panel{padding-top:42vh}
 #quiet-game[data-state="paused"] #quiet-panel{background:#17142685}
 @media(max-width:500px){#quiet-task{font-size:13px;margin:0 2px}}

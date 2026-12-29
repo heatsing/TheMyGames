@@ -294,12 +294,27 @@ export function drawSleeper(c, pose) {
   c.save()
   c.lineJoin = c.lineCap = 'round'
   bedding(c)
-  const rise = breath * 10 + 13 * turn + 25 * awake
-  shoulder(c, awake)
+  const roll = Math.sin((pose.turnTime || 0)*Math.PI/1.4)**2 * (1-awake)
+  const rise = breath * 10 + 13 * turn + 25 * awake + roll*24
+  shoulder(c, awake+.17*roll)
   quilt(c, rise, turn)
   grip(c, awake, turn)
+  c.save()
+  c.translate(270,210)
+  c.rotate(roll*.31)
+  c.translate(-270+roll*19,-210-roll*6)
   face(c, pose)
+  c.restore()
   if (awake > .1) shock(c, t, awake)
+  else if (pose.peek>0) {
+    c.save()
+    c.globalAlpha = Math.min(1,pose.peek*4,(1.55-pose.peek)*6)
+    c.translate(475,79)
+    path(c,'M-66 -34 H61 Q92 -34 92 -5 V6 Q92 34 61 34 H-31 L-77 55 L-63 34 Q-94 34 -94 8 V-6 Q-94 -34 -66 -34Z','#fff1c9',ink,5)
+    c.fillStyle=ink;c.font='900 35px N,sans-serif';c.textAlign='center'
+    c.fillText(pose.peek>.55?'Huh…?':'Mmm…',0,11)
+    c.restore()
+  }
   else if (alert < .35 && turn < .18 && snore > .01) snoring(c, t, snore * 1.55)
   c.restore()
 }

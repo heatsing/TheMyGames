@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {pierce,flavors} from './logic.js'
+import {pierce,flavors,response,windowFor,spillStep} from './logic.js'
 const ink='#4f2740',cream='#fff6d9'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 
@@ -55,11 +55,12 @@ mount(api=>{
   const {w,h,portrait}=api,X=w/2,Y=h-338
   let index,points,mode,age,turn,hold,power,dx,tip,particles,outcome,film,water,lean,random,aim
   const shift=portrait?217:166
-  const guide='Pull up to charge, then release. Don’t spill the tea!'
-  let art
+  const guide='Pull up and release in green. Aim for the gold mark!'
+  let art,seal,zone,tick
   function round(){
     mode='ready';age=hold=power=dx=film=water=lean=0;particles=[];tip=-74;outcome=null
-    random=index===0?0:Math.random()*6;aim=0
+    random=index===0?0:Math.random()*6;aim=0;zone='';tick=0
+    seal=response(flavors[index][4])
     api.hint(guide);api.score(points+' pts');api.buttons()
   }
   function reset(){index=points=turn=0;round()}
@@ -72,6 +73,10 @@ mount(api=>{
     if(mode!=='pull')return
     power=clamp((hold.y-y)/shift,0,1);aim=clamp(hold.base+x-hold.x,-171,171)
     dx=aim;lean=(dx-hold.base)*.0015;tip=-74-power*138
+    const band=windowFor(dx/145,flavors[index][4])
+    const next=power<band.start?'low':power>band.end?'high':'ok'
+    if(zone!==next&&next!=='low')api.tone(next==='ok'?605:290,.045,'triangle',.045)
+    zone=next
   }
   function up(x,y){
     if(mode!=='pull')return
@@ -82,11 +87,12 @@ mount(api=>{
     api.tone(640,.115,'sine',.06,110)
   }
   function spray(){
-    const big=outcome.kind==='splash',n=big?90:10
+    const big=outcome.kind==='splash',n=big?80:8
     for(let i=0;i<n;i++){
+      const boba=big&&i%8===0
       const a=(Math.random()-.5)*(big?2.85:1.35)
-      const speed=(.38+Math.random()*.8)*(big?860:204)
-      particles.push({x:dx,y:0,vx:Math.sin(a)*speed,vy:-Math.cos(a)*speed,r:big?4+Math.random()*13:3+Math.random()*5,boba:big&&i%7===0})
+      const speed=(.38+Math.random()*.8)*(big?800:204)
+      particles.push({x:dx,y:0,vx:Math.sin(a)*speed,vy:-Math.cos(a)*speed,r:boba?11+Math.random()*5:3+Math.random()*(big?10:5),boba,floor:277+Math.random()*40})
     }
   }
   function next(){
@@ -109,8 +115,9 @@ mount(api=>{
         api.tone(outcome.kind==='miss'?130:180,.07,'triangle',.14,50)
       }
     }else if(mode==='dent'){
-      tip=film=outcome.kind==='miss'?0:Math.min(1,turn/.085)*(11+power*26)
-      if(turn>.085){
+      const flex=Math.sin(Math.min(1,turn/seal.delay)*Math.PI/2)
+      tip=film=outcome.kind==='miss'?0:flex*(13+power*34)*seal.flex
+      if(turn>seal.delay){
         mode='recover';turn=0;points+=outcome.points;api.score(points+' pts')
         if(outcome.kind==='sip'||outcome.kind==='splash'){
           spray();api.tone(370,.17,'triangle',.18,outcome.kind==='splash'?65:1200)
@@ -129,8 +136,14 @@ mount(api=>{
         api.hint(({sip:'Nice! Every pearl stayed in the cup.',miss:'You hit the rim. Line up the tip before letting go.',bounce:'The film held. Pull up farther.',splash:'Too hard! Try a shorter pull.'})[kind])
       }
     }
-    for(const p of particles){p.vy+=dt*1200;p.y+=dt*p.vy;p.x+=dt*p.vx}
-    particles=particles.filter(p=>p.y<330)
+    tick-=dt
+    for(const p of particles){
+      if(spillStep(p,dt,w/2-p.r)&&tick<=0){
+        api.tone(260+p.r*6,.054,'sine',.042,140)
+        tick=.065
+      }
+    }
+    if(outcome?.kind==='sip'&&turn>.45)particles=[]
   }
   function tube(c){
     c.save();c.translate(dx,tip);c.rotate(lean)
@@ -162,7 +175,7 @@ mount(api=>{
       c.save();c.clip(body);c.globalAlpha=.65;tube(c);c.restore()
     }
     c.save();c.clip(body)
-    for(let i=0;i<25;i++)pearl(c,-105+i*29%209,250-22*Math.floor(i/8)-Math.sin(i)*6+water*.14,11+i%4)
+    for(let i=0;i<(spilled?15:25);i++)pearl(c,-105+i*29%209,250-22*Math.floor(i/8)-Math.sin(i)*6+water*.14,11+i%4)
     rect(c,-134,4,270,265,gradient(c,-136,0,138,0,'#fff2','#fff4','#fff0','#fff0','#fff3','#41243a24'))
     c.restore()
     line(c,-130,23,-108,204,'#fffa',10);line(c,131,37,124,94,'#fff9',6)
@@ -189,9 +202,37 @@ mount(api=>{
       poly(c,[dx-49,0,dx,film,dx+49,0],top)
       path(c,'M'+(dx-49)+' 0q31 0 49 '+film+'q14 -'+film+' 49 -'+film,null,deep,3)
     }
-    for(let i=0;i<index+1;i++)circle(c,-116+i*14,-6,4,deep)
+    for(let i=0;i<Math.round((flavors[index][4]-.10)*16);i++)circle(c,-116+i*14,-6,4,deep)
     c.save();c.beginPath();c.rect(-450,-400,900,402+film);c.clip();tube(c);c.restore()
     if(tip>40)oval(c,dx,2,16,4,null,ink,3)
+  }
+  function gauge(c){
+    const band=windowFor(dx/145,flavors[index][4]),off=Math.abs(dx)>.91*145
+    const left=X-139,y=h-32,px=v=>left+278*v
+    rect(c,left-14,y-18,306,36,cream,ink,3,18)
+    rect(c,left,y-8,278,16,'#db9659',null,0,8)
+    rect(c,px(band.end),y-8,px(1)-px(band.end),16,'#ed5363',null,0,6)
+    rect(c,px(band.start),y-8,px(band.end)-px(band.start),16,off?'#ed5363':'#13bc91')
+    if(!off)line(c,px(band.sweet),y-8,px(band.sweet),y+8,'#ffea60',6)
+    circle(c,px(power),y,11,cream,ink,4)
+    circle(c,px(power),y,4,ink)
+    if(off)label(c,'Rim!',X,y,18,cream,'center',ink,4)
+  }
+  function splash(c){
+    const q=Math.min(1,turn/.47)
+    if(q===1)return
+    const [,tea,foam,edge]=flavors[index]
+    c.save();c.translate(dx,0)
+    for(const d of [-1,1]){
+      c.save();c.scale(d,1)
+      const high=Math.sin(q*Math.PI)*(d>0?180:135),far=58+q*111
+      const stream='M0 4Q'+far*.4+' '+(-high*1.8)+' '+far+' '+(-high*.34+q*q*80)
+      path(c,stream,null,edge,35*(1-q)+2)
+      path(c,stream,null,tea,31*(1-q)+1)
+      path(c,stream,null,foam,9*(1-q))
+      c.restore()
+    }
+    c.restore()
   }
   function draw(c){
     if(!art){
@@ -201,8 +242,10 @@ mount(api=>{
     c.drawImage(art,0,0,w,h)
     c.save();c.translate(X,Y)
     cup(c)
+    if(mode==='recover'&&outcome.kind==='splash')splash(c)
     for(const p of particles){
       if(p.boba)pearl(c,p.x,p.y,p.r)
+      else if(p.y===p.floor)oval(c,p.x,p.y,p.r*2,p.r*.42,flavors[index][1],flavors[index][3],1.4)
       else oval(c,p.x,p.y,p.r*.77,p.r*1.4,flavors[index][1],flavors[index][3],2,Math.atan2(-p.vx,p.vy))
     }
     if(mode==='ready'){
@@ -216,11 +259,12 @@ mount(api=>{
       label(c,msg,0,-98,portrait?42:52,'#fff6be','center',ink,10)
     }
     c.restore()
+    if(mode==='pull'||mode==='ready')gauge(c)
     rect(c,12,14,portrait?166:196,60,cream,ink,3,16)
     label(c,flavors[index][0],portrait?95:110,33,21,ink)
     label(c,'CUP '+(index+1)+' / 5',portrait?95:110,58,15,'#ad3250')
     rect(c,w-136,14,124,60,cream,ink,3,16)
-    label(c,'SEAL',w-74,32,15)
+    label(c,seal.name,w-74,32,18)
     for(let i=0;i<5;i++)rect(c,w-119+i*19,47,15,13,i<Math.round((flavors[index][4]-.10)*16)?flavors[index][3]:'#ded4c1',ink,1.6,3)
   }
   return {reset,step,draw,down,move,up,action:next,cancel(){if(mode==='pull')round()}}

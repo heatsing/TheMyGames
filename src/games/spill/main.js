@@ -16,10 +16,15 @@ $('.viewport').innerHTML=`
   <div id="spill-game" tabindex="0" role="application" aria-label="Carry ramen to the end of the aisle. Hold to walk, slide sideways to steer. Or hold Space and steer with the arrow keys. Escape to pause.">
     <canvas id="spill-room"></canvas><canvas id="spill-bowl"></canvas>
     <div id="spill-hint">Hold to walk · Slide to steer · Let go to stop</div>
+    <div id="spill-status" hidden>
+      <div id="spill-meter"><span></span><i></i></div>
+      <div id="spill-warning" role="status"></div>
+    </div>
     <div id="spill-panel" hidden></div>
   </div>`
 const game=$('#spill-game'),panel=$('#spill-panel'),pauseButton=$('#spill-pause')
 const soundButton=$('#spill-audio'),route=$('#spill-route'),hint=$('#spill-hint')
+const meter=$('#spill-meter'),amount=meter.querySelector('span'),warning=$('#spill-warning')
 const bowl=makeBowl($('#spill-bowl')),audio=new ServiceAudio()
 let sound=window.read('spill-muted')!==true
 let g,world,state,aim=0,pointer=null,clock=0,previous=0,frameId,arrived=0
@@ -56,6 +61,7 @@ function setState(next){
   state=game.dataset.state=next
   game.dataset.order=g.index+1
   hint.hidden=state!=='ready'
+  $('#spill-status').hidden=state!=='playing'
   pauseButton.disabled=state!=='playing'
   panel.hidden=state!=='paused'&&state!=='ended'
   if(!panel.hidden)clear()
@@ -81,7 +87,7 @@ function pause(){
   if(state!=='playing')return
   setState('paused')
   panel.innerHTML=`<section><h2>Paused</h2>
-    <p>Keep at least 60% of the broth.<br>Slide sideways to steer, up to rush or down to tiptoe. Release to stop.</p>
+    <p>Keep at least 60% of the broth. Slide sideways to steer, up to rush or down to tiptoe across puddles. Release to stop.</p>
     <p>Keyboard · Space to walk, ← → to steer, Shift to rush, ↓ to tiptoe.</p>
     <button id="spill-resume">Resume</button></section>`
   $('#spill-resume').onclick=start
@@ -97,8 +103,8 @@ function finish(){
   const title=g.served?(last?'Shift complete!':g.soup===1?'Not a drop!':'Served!'):'Refill, please!'
   panel.innerHTML=`<section aria-live="polite"><h2>${title}</h2>
     <strong>${g.score} pts</strong>
-    <p>${Math.floor(g.soup*100)}% left · ${g.time.toFixed(1)}s · ${g.hits} ${g.hits===1?'bump':'bumps'}<br>
-    ${g.served?'Best for this order · '+best:'Keep at least 60% to serve.<br>Release to let people pass.'}</p>
+    <p>${Math.floor(g.soup*100)}% left · ${g.time.toFixed(1)}s · ${g.hits} ${g.hits===1?'bump':'bumps'} · ${g.slips} ${g.slips===1?'slip':'slips'}<br>
+    ${g.served?'Best for this order · '+best:'Keep at least 60% to serve.<br>'+(g.slips?'Tiptoe across the blue puddles.':'Release to let people pass.')}</p>
     <button id="spill-again">${g.served?last?'New shift':'Next order':'Try again'}</button>
     ${g.served?'<button id="spill-retry">Replay this order</button>':''}</section>`
   $('#spill-again').onclick=()=>{reset(g.served?(g.index+1)%orders:g.index);game.focus()}
@@ -111,6 +117,14 @@ function draw(lost=0){
   bowl.draw(g,clock,lost,serve)
   const label='Order '+(g.index+1)+'/'+orders+' · '+Math.ceil(g.length-g.y)+' m'
   if(route.textContent!==label)route.textContent=label
+  const percent=Math.floor(g.soup*100)
+  if(amount.textContent!==percent+'% broth'){
+    amount.textContent=percent+'% broth'
+    meter.style.setProperty('--full',percent+'%')
+    meter.classList.toggle('low',percent<60)
+  }
+  const text=g.over?'':g.sliding?'Whoa!':g.wetAhead?(g.vy<=1.25?'Wet floor · Easy does it':pointer?'Wet floor · Slide down to slow':'Wet floor · Hold ↓ to slow'):''
+  if(warning.textContent!==text)warning.textContent=text
 }
 function resize(){
   const w=game.clientWidth,h=game.clientHeight
@@ -136,6 +150,8 @@ function frame(now){
       const event=g.advance(dt,aim,speed)
       lost=event.lost
       if(event.meow)audio.bump('cat')
+      if(event.stood)audio.chair()
+      if(event.slipped)audio.skid()
       if(event.bump)audio.bump(event.bump)
       if(lost)audio.spill(lost*8)
       if(Math.floor(g.stride)!==stride)audio.step(g.vy)

@@ -104,7 +104,8 @@ export function flatRoom(canvas) {
 
   function person(p) {
     const cat = p.kind === 'cat', seated = p.kind === 'seated', waiter = p.kind === 'waiter'
-    const step = seated ? 0 : Math.sin(time * (cat ? 14 : 10) + p.y)
+    const step = p.moving ? Math.sin(time * (cat ? 14 : 10) + p.y) : 0
+    const sit = p.kind==='guest'?1-p.rise:0
     const coat = waiter ? '#16474c' : ['#457782','#9c4140','#657640','#82638c'][Math.floor(p.y) % 4]
     const skin = '#f7be8d'
     oval('#36141455', 0, 0, .41, .087)
@@ -124,10 +125,15 @@ export function flatRoom(canvas) {
       oval(wood, 0, .025, .023, .015)
       return
     }
+    if (sit) {
+      c.translate(-.32*sit,.285*sit)
+      c.rotate(Math.sin(Math.PI*sit)*.14)
+    }
     if (!seated) for (const s of sides) {
       const x = s*(.095+.116*step)
-      poly('#2b323f', s*.16,-.75, 0,-.75, x-.063,-.065, x+.063,-.065)
-      oval(ink, x+.016, -.058, .111, .061)
+      const foot=x+.19*sit,heel=-.065-.285*sit
+      poly('#2b323f', s*.16,-.75, 0,-.75, foot-.063,heel, foot+.063,heel)
+      oval(ink, foot+.016, heel, .111, .061)
     }
     c.translate(0, (seated ? .31 : 0) - Math.abs(step)*.025)
     oval(coat, 0, -1.073, .231, .304)
@@ -197,6 +203,15 @@ export function flatRoom(canvas) {
         }
       }
     }
+    for(const p of game.puddles){
+      const d=p.y-game.y
+      if(d<=.5)continue
+      const k=focal/d,x=(p.x-offset)*k,y=eye*k,rx=k*p.rx,ry=k*p.ry*eye/d
+      oval('#a4effc',x,y,rx,ry)
+      oval('#4795ad',x,y,rx*.96,ry*.95)
+      oval('#ddfcff',x-rx*.3,y-ry*.38,rx*.3,ry*.085)
+      oval('#ddfcff',x+rx*.35,y+ry*.31,rx*.2,ry*.09)
+    }
     prop(0, far, 1, back)
     for (const s of sides) prop(s*1.57, far-.95, 1, lantern, true)
     prop(0, far-2.35, 1, table, true)
@@ -212,7 +227,13 @@ export function flatRoom(canvas) {
         prop(1.91*s, z-.62, s, lantern, y%8===3)
       }
     }
-    const people = game.people.filter(p => Math.abs(p.x)<=1.7 && p.y > game.y)
+    for (const p of game.people) if(p.kind==='guest'){
+      prop(p.seat,p.y-game.y,1,()=>{
+        rect(wood,-.14,-.32,.28,.32)
+        oval('#963324',0,-.34,.26,.07)
+      })
+    }
+    const people = game.people.filter(p => Math.abs(p.x)<=2.2 && p.y > game.y)
     people.sort((a,b) => b.y-a.y)
     for (const p of people) prop(p.x, p.y-game.y, -p.side, person, p)
   }

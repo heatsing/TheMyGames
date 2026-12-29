@@ -62,7 +62,7 @@ function planks(c,w,h,boards,rand){
 }
 
 // One pre-lit floor map. Long seams give the player a fixed reference for speed.
-export function floorMap(length,stations){
+export function floorMap(length,stations,puddles){
   const w=768,h=2048,r=noise(225),c=canvas(w,h)
   planks(c,w,h,29,r)
   rect(c,'#44192055',0,0,w,h)
@@ -84,6 +84,16 @@ export function floorMap(length,stations){
     }
   }
   shade(c,0,-length-1.64,2.1,1.55,'#291418fa')
+  for(const {x,y,rx,ry} of puddles){
+    c.save();c.translate(x,-y);c.scale(rx,ry)
+    const patch=new Path2D('M-1 0 Q-.98 -.47 -.62 -.56 Q-.28 -1.27 .33 -.91 Q.86 -.88 .86 -.31 C1.21 .14 .86 .3 .69 .52 Q.36 1.32 -.32 .86 Q-.63 .85 -.73 .49 Q-1.13 .38 -1 0Z')
+    c.fillStyle='#3c98b4ad';c.strokeStyle='#b7edee';c.lineWidth=.036
+    c.fill(patch);c.stroke(patch)
+    c.lineCap='round';c.strokeStyle='#dcffff'
+    c.stroke(new Path2D('M-.71 -.18 Q-.59 -.37 -.33 -.42 M.1 .74 Q.46 .67 .52 .46 M.27 -.25 H.6 M-.58 .17 H-.4'))
+    circle(c,'#ccf8ff',.7,.16,.065);circle(c,'#95daea',-.55,1.04,.09)
+    c.restore()
+  }
   for(const s of [-1,1])shade(c,3.88*s,-length/2,1.23,length,'#2c1317f2')
   c.restore()
   return texture(c)

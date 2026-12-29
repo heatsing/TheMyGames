@@ -26,10 +26,10 @@ const game=$('#quiet-game'),canvas=$('#quiet-scene'),ctx=canvas.getContext('2d',
 const audioButton=$('#quiet-sound'),pauseButton=$('#quiet-pause'),grip=$('#quiet-grip')
 const panel=$('#quiet-panel'),task=$('#quiet-task'),audio=new QuietAudio(),room=makeRoom()
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
-let g=new Night(),w=0,h=0,dpr,L
+let g=new Night(Math.random,true),w=0,h=0,dpr,L
 let sound=window.read('quiet-muted')!==true
 let last=0,frameId,pointer,key,slow=false,miss=-10,arrive=-10
-const arrows=['ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']
+const arrows=['ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','ArrowRight','ArrowUp']
 
 function soundIcon(){
   const label=sound?'Mute':'Enable sound'
@@ -55,7 +55,7 @@ function clear(){
 function sync(){
   game.dataset.state=g.state
   game.dataset.task=g.task
-  task.textContent=tasks[g.task]
+  task.textContent=(g.index+1)+'/'+g.route.length+' · '+tasks[g.task]
   pauseButton.disabled=!['playing','between'].includes(g.state)
   panel.hidden=g.state!=='paused'&&g.state!=='ended'
   if(panel.hidden)panel.replaceChildren()
@@ -82,24 +82,28 @@ function resume(){
 }
 function end(){
   clear();sync()
-  const score=g.score,record=Number(window.read('quiet-best'))||0
-  if(score>record)window.save('quiet-best',score)
-  const quotes=['“Are you eating my chips?”','“Was that a soda?”','“Just pick it up!”','“Where are you going?”']
+  const full=g.route.length===6,bestKey=full?'quiet-best-six':'quiet-best'
+  const score=g.score,record=Number(window.read(bestKey))||0
+  if(score>record)window.save(bestKey,score)
+  const quotes=['“Are you eating my chips?”','“Was that a soda?”','“Just pick it up!”','“Where are you going?”','“Who sets a 2 AM alarm?”','“Those are MY keys!”']
   const title=g.won?'Silent getaway!':quotes[g.stage]
   const result=g.won?
     `<strong>${score} pts</strong><p>${g.elapsed.toFixed(1)}s · Best ${Math.max(record,score)}</p>`:
-    `<p>${g.stage} of 4 done · ${g.stage===0?'Tear slowly while he snores.':'Let go when he stirs.'}</p>`
+    `<p>${g.index} of ${g.route.length} done · ${g.stage===0?'Tear slowly while he snores.':'Let go when he stirs.'}</p>`
   panel.innerHTML=`<section aria-live="polite"><h2>${title}</h2>${result}
-    <button id="quiet-replay">${g.won?'Play again':'Try again'}</button></section>`
+    <button id="quiet-replay">${g.won?'Play again':'Try again'}</button>
+    <button id="quiet-switch">${full?'Quick run · 4 tasks':'Full night · 6 tasks'}</button></section>`
   const replay=$('#quiet-replay')
-  replay.onclick=()=>{
+  function retry(extended){
     audio.mute();wakeAudio()
-    g=new Night()
+    g=new Night(Math.random,extended)
     miss=arrive=-10
     last=performance.now()
     sync();draw()
     canvas.focus({preventScroll:true})
   }
+  replay.onclick=()=>retry(full)
+  $('#quiet-switch').onclick=()=>retry(!full)
   replay.focus({preventScroll:true})
 }
 function draw(){
@@ -164,7 +168,9 @@ function drag(e){
   if(!pointer||pointer.id!==e.pointerId)return
   const a=pointer,{x,y}=local(e)
   const movement=a.dx?(x-a.x)/a.dx:(y-a.y)/a.dy
-  g.move(Math.min(a.stop,a.from+movement))
+  // A fingertip can land a couple of CSS pixels short of the drawn stop.
+  const goal=a.from+movement
+  g.move(movement>0&&(a.stop-goal)*Math.abs(a.dx||a.dy)<3?a.stop:Math.min(a.stop,goal))
 }
 canvas.onpointermove=e=>{
   if(!pointer&&g.active){

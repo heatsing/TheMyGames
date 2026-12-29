@@ -134,7 +134,8 @@ export function makeBowl(canvas){
     const holdY=h-Math.min(.26*h,158*s)+s*(Math.cos(2*step)*4+Math.sin(t*2)*1.8-23*bump+48*g.lookDown)
     c.translate(w/2+s*(Math.sin(step)*7-10*g.vx)*(1-serve),holdY*(1-serve)+h*.56*serve)
     const size=s*(1-.57*serve)
-    c.scale(size,size);c.rotate((-.043*g.vx+Math.sin(step)*.009+.053*bump)*(1-serve))
+    const skid=g.skid*Math.sin(Math.PI*g.sliding/.48)
+    c.scale(size,size);c.rotate((-.043*g.vx+Math.sin(step)*.009+.053*bump-.082*skid)*(1-serve))
     c.drawImage(base,-390,-145,780,420)
     if(serve<.55){
       c.save();c.translate(0,serve*680);hands(c);c.restore()
@@ -145,6 +146,25 @@ export function makeBowl(canvas){
     c.translate(11*x,6+70*f+12*y)
     c.transform(1-f*.24,-x*.79,0,1+y*1.58-f*.17,0,0)
     c.drawImage(food,-390,-145,780,420)
+    // Scallions slide independently of the noodles. The crest gathers
+    // against the same edge that sheds broth when the player turns.
+    for(let j=0;j<9;j++){
+      const q=j*2.37+t*.12,drift=39+8*Math.cos(q)
+      const u=121*Math.cos(q)+x*drift-3*g.dr,v=51*Math.sin(q)+y*drift*.44-g.dp
+      oval(c,u,v+1,8,4,'#264d29',q*.14)
+      oval(c,u,v-1,8,4,'#b6e851',q*.14)
+      oval(c,u,v-1,4,2,'#537f26',q*.14)
+    }
+    const wave=Math.min(1,Math.hypot(x,y)*5),direction=Math.atan2(y,x)
+    if(wave>.14){
+      c.save();c.lineCap='round';c.globalAlpha=wave
+      for(let j=0;j<3;j++){
+        const r=177-j*10+Math.sin(t*9+j)*3
+        c.beginPath();c.ellipse(0,0,r,r*.426,0,direction-.71+j*.09,direction+.71-j*.09)
+        c.strokeStyle=j?'#fff6b9c9':'#ffb326';c.lineWidth=8-j*3;c.stroke()
+      }
+      c.restore()
+    }
     for(let i=0;i<5;i++){
       c.beginPath();c.ellipse(0,0,185-i*7,78-i*3,0,t+i*1.4,t+i*1.4+.24)
       c.lineWidth=2.5;c.strokeStyle='#fff6b496';c.stroke()

@@ -19,13 +19,13 @@ export const games = [
     i: 17, slug: 'just-a-trim', entry: 'trim', mode: 'arcade', nextId: 18,
     name: "Just a Trim", cat: 'Simulation',
     desc: "Barbershop haircut game · Follow the reference photo with clippers.",
-    help: "Drag your clippers through a customer’s hair to match a photo. They might sneeze! Compare your haircut with the request and try another client."
+    help: "Match a haircut with the clippers and watch your client’s face. Undo a slip, then compare the before photo and your cut with the request."
   },
   {
     i: 18, slug: 'itll-fit', entry: 'pack', mode: 'arcade', nextId: 19,
     name: "It’ll Fit", cat: 'Puzzle',
     desc: "It'll Fit · Pack a suitcase, squash clothes and zip it shut.",
-    help: "Pack a suitcase with as much value as you can. Turn the items, compress your clothes and pull the zipper before the whole thing bursts open."
+    help: "Pack a suitcase with as much value as you can. Press down on the lid and pull the zipper. If it bursts, move the marked stack and try again."
   },
   {
     i: 19, slug: 'tablecloth-trick', entry: 'cloth', mode: 'arcade', nextId: 20,
@@ -61,25 +61,25 @@ export const games = [
     i: 24, slug: 'save-the-egg', entry: 'egg', mode: 'arcade', nextId: 25,
     name: "Save the Egg", cat: 'Quick Play',
     desc: "Catch falling eggs with a soft landing.",
-    help: "An egg is falling from a window. Lower the cushion at just the right time to catch it without a crack. Each new drop is faster."
+    help: "Catch 11 falling eggs across eight floors. Lower the cushion for a soft landing and watch for the second egg in each double drop."
   },
   {
     i: 25, slug: 'mosquito-hunt', entry: 'mosquito', mode: 'arcade', nextId: 26,
     name: "Mosquito Hunt", cat: 'Quick Play',
     desc: "Find the buzzing mosquito and swat it before the lights go out.",
-    help: "Find a mosquito in the dark by following the buzz or the ripples. Switch on the light and swat it before it bites."
+    help: "Hunt mosquitoes in the dark by following the buzz or the ripples. Turn on the light and swat the swarm. Watch out for fakes!"
   },
   {
     i: 26, slug: 'claw-master', entry: 'claw', mode: 'arcade', nextId: 27,
     name: "Claw Master", cat: 'Simulation',
     desc: "Claw machine game · Swing, drop and collect plush toys.",
-    help: "Drag the claw into position and time the drop. You get five tries to win plush toys. A loose grip can slip before you reach the chute."
+    help: "Steady the swinging claw and time the drop. You get five tries to collect plush toys. Can you catch the rare crowned bear?"
   },
   {
     i: 27, slug: 'straw-trouble', entry: 'straw', mode: 'arcade', nextId: 16,
     name: "Straw Trouble", cat: 'Quick Play',
     desc: "Boba tea game · Poke a straw through the seal without a splash.",
-    help: "Pull up and release to pop the seal on five cups of bubble tea. Match your strength to each lid and avoid a shower of tapioca pearls."
+    help: "Pull up and release to pop five bubble tea seals. Watch the strength gauge and adjust for each lid to avoid a shower of tapioca pearls."
   },
   {
     i: 16, slug: 'smile-please', entry: 'smile', mode: 'arcade', nextId: 15,
@@ -97,25 +97,25 @@ export const games = [
     i: 14, slug: 'dont-wake-him', entry: 'quiet', mode: 'arcade', nextId: 11,
     name: "Don’t Wake Him", cat: 'Quick Play',
     desc: "Don't Wake Him · Sneak a midnight snack without waking your roommate.",
-    help: "Tear open the chips, pop a soda and sneak out of the bedroom. Time your moves with your roommate’s snores in this free stealth game."
+    help: "Sneak a snack, mute the alarm and lift the keys without waking your roommate. Move while he snores and freeze when he opens an eye."
   },
   {
     i: 11, slug: 'dont-spill', entry: 'spill', mode: 'arcade', nextId: 12,
     name: "Don’t Spill", cat: 'Simulation',
     desc: "Don't Spill · Weave through a ramen shop with a full bowl. Mind the cat.",
-    help: "Carry a bowl of hot ramen through a busy 3D restaurant. Hold to walk, slide to steer and ease past diners without spilling the broth."
+    help: "Carry hot ramen through a busy 3D restaurant. Hold to walk, slide down to tiptoe over puddles and avoid diners standing up in the aisle."
   },
   {
     i: 12, slug: 'automatic-door', entry: 'door', mode: 'arcade', nextId: 13,
     name: "Automatic Door", cat: 'Quick Play',
-    desc: "Let the shoppers in. Keep the pigeons out.",
-    help: "You control the automatic doors at the mall. Hold to open them for shoppers, then let go before a pigeon sneaks inside."
+    desc: "Let the shoppers in. Keep the animals out.",
+    help: "Hold to open the mall doors for shoppers and delivery drivers. Some people turn back. Close the doors before a cat, dog or pigeon slips in."
   },
   {
     i: 13, slug: 'unplug-it', entry: 'unplug', mode: 'arcade', nextId: 10,
     name: "Unplug It", cat: 'Puzzle',
     desc: "Trace the tangled cords and pull the right plug.",
-    help: "Follow a cable across a messy desk and pull the right plug. Solve six rounds before three mistakes leave the room in the dark."
+    help: "Trace tangled cables across a desk and unplug the right device. A wrong pull can send toast flying. Solve six rounds before the lights go out."
   },
   {
     i: 10, slug: 'extreme-balloon', entry: 'balloon', mode: 'arcade', nextId: 9,

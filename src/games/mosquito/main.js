@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {goal,bug,buzz,swat,windowTime} from './rules.js'
+import {goal,swarm,buzz,hitBug,windowTime,flyby} from './rules.js'
 
 const ink='#231e40',gold='#ffd560',cream='#fff6da',rose='#f75e75',blue='#8ce9fb'
 function glow(c,x,y,r,color){
@@ -122,7 +122,7 @@ function sleeper(c,w,h,t,ouch,won){
   if(!ouch)for(let i=0;i<3;i++)label(c,'z',-105-i*24,-125-i*27+7*Math.sin(t*1.6+i),21+i*5,'#aad9fe','center',ink,3)
   c.restore()
 }
-function insect(c,x,y,t,size,faceRight,flat=false){
+function insect(c,x,y,t,size,faceRight,flat=false,bluff=false){
   c.save();c.translate(x,y);c.scale(faceRight?size:-size,flat?.3*size:size)
   c.rotate(.15*Math.cos(t*9))
   for(let d of [-1,1]){
@@ -132,7 +132,7 @@ function insect(c,x,y,t,size,faceRight,flat=false){
       line(c,sx+j*6,sy,sx+j*6-8,sy+4,ink,3)
     }
   }
-  oval(c,-26,1,24,13,'#f84c72',ink,3,.23)
+  oval(c,-26,1,24,13,bluff?gold:'#f84c72',ink,3,.23)
   line(c,-22,-7,-26,10,ink,3)
   line(c,-32,-10,-36,6,ink,3)
   oval(c,-2,0,15,16,'#6b5098',ink)
@@ -182,7 +182,7 @@ function hum(api){
     source.stop(t+.05)
     source=null
   }
-  return {stop,track(x,y,t){
+  return {stop,track({frequency,volume,pan}){
     const audio=api.audio()
     if(!audio){stop();return}
     if(!source){
@@ -197,27 +197,34 @@ function hum(api){
       source.start()
     }
     const now=audio.currentTime
-    source.frequency.setTargetAtTime(480+90*y+31*Math.cos(42*t),now,.025)
-    gain.gain.setTargetAtTime(.021+.012*Math.sin(t*5),now,.025)
-    stereo?.pan.setTargetAtTime(x*2-1,now,.035)
+    source.frequency.setTargetAtTime(frequency,now,.025)
+    gain.gain.setTargetAtTime(volume,now,.025)
+    stereo?.pan.setTargetAtTime(pan,now,.035)
   }}
 }
 mount(api=>{
-  const {w,h}=api,fx=hum(api)
-  let p,t,phase,timer,hits,bites,points,light,swipe,gain,lastSound,drag
+  const {w,h}=api,voices=Array.from({length:3},()=>hum(api))
+  let bugs,t,phase,timer,hits,bites,points,light,swipe,gain,lastSound,drag,limit
+  const silence=()=>voices.forEach(fx=>fx.stop())
+  const leftAlive=()=>bugs.filter(p=>!p.out).length
   function display(){
     api.score(points+' pts')
     if(phase==='ready'||phase==='dark'){
       api.buttons('Light on')
-      api.hint(phase==='ready'?'Tap for light, then tap the mosquito.':'Follow the buzz. Tap for light.')
+      api.hint(phase==='ready'?'Tap for light, then tap the mosquito.':
+        bugs.length>1?bugs.length+' buzzing! Follow the ripples and tap for light.':'Follow the buzz. Tap for light.')
     }else if(phase==='lit'){
       api.buttons()
-      api.hint('Tap the mosquito before the light fades!')
+      api.hint(bugs.some(b=>b.stunned&&!b.out)?'Playing dead! Tap it again!':
+        bugs.some(b=>b.bluff)?'The gold one takes two swats!':
+        leftAlive()>1?'Swat all '+leftAlive()+' before the light fades!':'One left! Tap the mosquito.')
     }else api.hint(phase==='hit'?'Direct hit!':'Ouch! Three bites and you’re done.')
   }
   function reset(){
-    fx.stop()
-    p=bug(w,h);p.x=w*.48;p.y=h*.39;p.dir=.12
+    silence()
+    bugs=swarm(w,h,0)
+    const p=bugs[0]
+    p.x=w*.48;p.y=h*.39;p.dir=.12
     phase='ready';timer=0;t=hits=bites=points=gain=lastSound=0;light=.23;swipe=drag=null
     display()
   }
@@ -225,32 +232,41 @@ mount(api=>{
     drag=null
     gain=score
     phase=gain?'hit':'bite';timer=1.06
-    if(gain){points+=gain;hits++}
-    else bites++
-    fx.stop()
+    if(!gain)bites++
+    silence()
     api.tone(gain?180:500,.2,gain?'triangle':'sine',.11,gain?40:200)
     display()
   }
   function lamp(){
     if(phase==='dark'||phase==='ready'){
-      phase='lit';timer=windowTime(hits)
+      phase='lit';timer=limit=windowTime(hits)+.94*(bugs.length-1)
       api.tone(240,.045,'triangle',.09,1100)
       display()
     }
   }
   function strike(x,y){
-    if(swipe&&swipe.t<.16)return
+    if(swipe&&swipe.t<.09)return
     swipe={x,y,t:0}
-    const score=swat(p,x,y,timer)
-    if(score)finish(score)
-    else{
+    const hit=hitBug(bugs,x,y,Math.min(windowTime(hits),timer))
+    if(!hit){
+      swipe.miss=true
       timer=Math.max(0,timer-.34)
-      p.dir=Math.atan2(p.y-y,p.x-x)
+      for(const p of bugs)if(!p.out&&!p.stunned)p.dir=Math.atan2(p.y-y,p.x-x)
       api.tone(120,.12,'triangle',.08,50)
+      return
     }
+    const {target,score}=hit
+    voices[target.voice].stop()
+    if(score){
+      points+=score;hits++;target.points=score;target.since=t
+      if(!leftAlive()){finish(score);return}
+      api.tone(170,.14,'triangle',.11,53)
+    }else api.tone(345,.2,'sine',.07,860)
+    timer=Math.min(limit,timer+(score ? .34 : .95))
+    display()
   }
   return {
-    reset,action:lamp,pause:fx.stop,dispose:fx.stop,
+    reset,action:lamp,pause:silence,dispose:silence,
     down(x,y){
       if(phase==='lit')strike(x,y)
       else if(phase==='dark'||phase==='ready'){
@@ -268,20 +284,35 @@ mount(api=>{
       t+=dt
       if(swipe&&(swipe.t+=dt)>.45)swipe=null
       if(phase==='ready'){
+        const p=bugs[0]
         p.x=w*.48+Math.sin(t*2)*25;p.y=h*.39+Math.sin(t*3.7)*10
         return
       }
       timer-=dt
       light+=((phase==='dark'?0:1)-light)*dt*8
       if(phase==='dark'||phase==='lit'){
-        buzz(p,dt,w,h,hits,phase==='lit')
-        if(t-lastSound>.025){fx.track(p.x/w,p.y/h,t);lastSound=t}
+        const sound=t-lastSound>.025
+        for(const p of bugs){
+          if(p.out)continue
+          if(p.stunned){
+            p.stunned=Math.max(0,p.stunned-dt)
+            if(!p.stunned){
+              p.dir+=Math.PI
+              api.tone(570,.14,'sine',.045,850)
+              display()
+            }
+          }else{
+            buzz(p,dt,w,h,hits,phase==='lit')
+            if(sound)voices[p.voice].track(flyby(p,w,h,t))
+          }
+        }
+        if(sound)lastSound=t
         if(timer<=0)finish(0)
       }else if(timer<=0){
         if(hits===goal)api.end('Sweet dreams!',hits+' mosquitoes caught. '+bites+' bites.',points)
         else if(bites===3)api.end('Midnight snack!',hits+' swatted before the third bite.',points)
         else{
-          phase='dark';timer=5.5;p=bug(w,h)
+          phase='dark';timer=5.5;bugs=swarm(w,h,hits)
           display()
         }
       }
@@ -294,20 +325,27 @@ mount(api=>{
         rect(c,0,0,w,h,'#080c36');c.restore()
       }
       const ready=phase==='ready',dark=phase==='dark'
-      if(dark||ready){
-        for(let i=0;i<2;i++){
-          const swing=(t*1.24+i*.5)%1
-          c.save();c.globalAlpha=(1-swing)*(dark?.88:.7)
-          circle(c,p.x,p.y,(ready?77:16)+swing*45,null,'#aee8fa',3)
-          c.restore()
+      for(const p of bugs){
+        if(dark||ready){
+          for(let i=0;i<2;i++){
+            const swing=(t*1.24+i*.5)%1
+            c.save();c.globalAlpha=(1-swing)*(dark?.88:.7)
+            circle(c,p.x,p.y,(ready?77:16)+swing*45,null,'#aee8fa',3)
+            c.restore()
+          }
+          if(dark){
+            circle(c,p.x,p.y,4,blue)
+            label(c,'bzzz',p.x,p.y-43+Math.sin(t*4)*4,17,blue,'center',ink,3)
+          }
         }
-        if(dark){
-          circle(c,p.x,p.y,4,blue)
-          label(c,'bzzz',p.x,p.y-43+Math.sin(t*4)*4,17,blue,'center',ink,3)
+        if(ready||phase==='lit'||phase==='hit'){
+          const fake=p.stunned&&!p.out
+          if(p.out&&t-p.since>.55&&phase!=='hit')continue
+          if(fake)circle(c,p.x,p.y,44+4*Math.cos(t*18),null,gold,4)
+          insect(c,p.x,p.y,t,ready?1.58:.91,ready||Math.cos(p.dir)>=0,p.out||fake,p.bluff||fake)
+          if(phase==='lit'&&p.out)label(c,'+'+p.points,p.x,p.y-24-(t-p.since)*34,24,gold,'center',ink,5)
+          if(fake)label(c,'Again!',Math.max(64,Math.min(w-64,p.x)),Math.max(105,p.y-55),24,gold,'center',ink,5)
         }
-      }
-      if(ready||phase==='lit'||phase==='hit'){
-        insect(c,p.x,p.y,t,ready?1.58:.91,ready||Math.cos(p.dir)>=0,phase==='hit')
       }
       if(swipe)racket(c,swipe.x,swipe.y,swipe.t/.45)
       const panelW=Math.min(w-28,452),left=(w-panelW)/2
@@ -318,9 +356,9 @@ mount(api=>{
       if(phase==='lit'||phase==='dark'){
         const span=panelW-14
         rect(c,left+7,76,span,10,ink,null,0,5)
-        const fraction=timer/(dark?5.5:windowTime(hits))
+        const fraction=timer/(dark?5.5:limit)
         rect(c,left+7,76,span*fraction,10,fraction<.22?rose:dark?blue:gold,null,0,5)
-        if(swipe){
+        if(swipe?.miss){
           const x=Math.max(74,Math.min(w-74,swipe.x))
           label(c,'−0.34 s',x,Math.max(110,swipe.y-52-50*swipe.t),23,rose,'center',ink,5)
         }

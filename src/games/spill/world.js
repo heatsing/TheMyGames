@@ -20,7 +20,7 @@ export function restaurant(canvas,context){
     clearRoom?.()
     for(const model of [...diners,...walkers])scene.remove(model.root)
     length=g.length
-    clearRoom=createRoom(scene,length)
+    clearRoom=createRoom(scene,length,g.puddles,g.people)
     diners=[]
     let i=0
     for(let y=3;y<=length-2;y+=4){
@@ -43,15 +43,16 @@ export function restaurant(canvas,context){
     const bob=g.stride*Math.PI
     camera.position.set((g.x+.018*Math.sin(bob))*(1-serve),1.47+.024*Math.cos(2*bob)+.005*Math.sin(2*t),-g.y)
     const dip=g.lookDown*Math.min(1,camera.aspect)*.185
-    camera.rotation.set(-.121-.075*g.stun-dip-.1*serve,-.012*g.vx,-.012*g.vx+.016*g.stun)
+    const slide=g.skid*Math.sin(Math.PI*g.sliding/.48)
+    camera.rotation.set(-.121-.075*g.stun-dip-.1*serve,-.012*g.vx,-.012*g.vx+.016*g.stun+.037*slide)
     for(const d of diners)d.animate(t)
     for(const [i,p] of g.people.entries()){
       const {root,animate}=walkers[i]
       root.visible=Math.abs(p.x)<2.65&&p.y>g.y-.28
       if(!root.visible)continue
-      root.position.x=p.x
+      root.position.x=p.x+.32*p.side*(1-p.rise)
       root.rotation.y=-p.side*(p.moving?1.45:1.03)*(1-p.reaction)
-      animate(t*Math.max(1,p.speed*1.12),p.moving?1:0,p.reaction)
+      animate(t*Math.max(1,p.speed*1.12),p.moving?1:0,p.reaction,p.rise)
     }
     renderer.render(scene,camera)
   }

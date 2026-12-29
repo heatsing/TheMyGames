@@ -33,6 +33,7 @@ function desk(c,w,h,s,stage){
   }
   // A phone on the desk provides the only clock in the room.
   c.save();c.translate(-445,-144);c.transform(1,-.23,.46,.6,0,0)
+  if(stage===4)c.globalAlpha=0
   box(c,-90,-124,222,319,35,'#311c3280')
   box(c,-93,-157,188,319,30,'#504666',ink,6)
   box(c,-95,-171,188,319,30,'#211b35',ink,6)
@@ -147,10 +148,84 @@ function door(c,w,h,x,y,s,p){
   c.restore()
 }
 
+// Both the thumb and the mute switch travel along this rail.
+function phone(c,p,t){
+  const on=p<.88,buzz=on&&t%1.45<.46
+  c.save()
+  if(buzz)c.translate(Math.sin(t*79)*2,0)
+  box(c,-158,6,316,308,39,'#170f29aa')
+  box(c,-151,-8,302,312,37,'#79648b',ink,7)
+  box(c,-151,-18,302,309,37,'#231e3a',ink,6)
+  box(c,-140,-7,280,286,31,grad(c,0,0,60,278,'#20265c','#714783','#f18170'))
+  box(c,-38,3,76,13,8,ink)
+  c.fillStyle='#fff5d2';c.textAlign='center';c.font='900 21px N,sans-serif'
+  c.fillText(on?'ALARM':'SILENCED',0,58)
+  c.font='900 62px N,sans-serif';c.fillText('2:14',0,126)
+  box(c,-126,151,252,78,40,'#211933aa','#e7bad8',3)
+  for(let j=0;j<3;j++){
+    c.save();c.translate(38*j-26,190)
+    shape(c,'M-5 -11 L6 0 L-5 11',null,'#ffd9ae',5)
+    c.restore()
+  }
+  c.save();c.translate(-86+172*p,190)
+  oval(c,0,3,34,34,ink)
+  oval(c,0,0,34,34,on?'#ffd177':'#69e7c2')
+  shape(c,'M-15 9Q-12 5 -12 -3Q-12 -16 0 -16Q12 -16 12 -3L16 9Z',ink)
+  oval(c,0,13,4,4,ink)
+  if(!on)shape(c,'M-18 -18L18 18',null,'#d64e54',5)
+  c.restore()
+  box(c,-42,258,84,5,4,'#ffefdf')
+  if(buzz)for(const side of [-1,1]){
+    c.save();c.scale(side,1)
+    shape(c,'M169 70Q192 110 169 150M185 49Q223 109 185 171',null,'#ffe798',7)
+    c.restore()
+  }
+  c.restore()
+}
+function keyring(c,p,t,speed){
+  box(c,-182,3,364,107,24,'#492034aa')
+  box(c,-182,-4,364,107,24,grad(c,0,0,0,100,'#de975e','#9e4e47'),ink,6)
+  for(const x of [-150,150]){
+    oval(c,x,46,11,11,'#643440');oval(c,x,44,8,8,'#fac47b')
+    box(c,x-6,42,12,4,2,'#754046')
+  }
+  oval(c,0,45,38,36,ink)
+  oval(c,0,45,32,30,'#a47151')
+  box(c,-13,19,26,56,11,'#ffbf72',ink,5)
+  c.save();c.translate(0,74-p*154)
+  const sway=Math.sin(t*10)*(.035+Math.min(1,speed)*.17)
+  c.rotate(sway)
+  for(let i=-1;i<=1;i++){
+    c.save();c.translate(14*i,25);c.rotate(i*.45+sway*i)
+    const metal=i===0?'#ffbf46':i===1?'#99c5d6':'#e98949'
+    shape(c,'M-14 26H11V97H30V117H13V128H26V139H-13Z',metal,ink,5)
+    box(c,-8,50,5,79,2,'#fff7c2')
+    oval(c,0,17,30,32,ink);oval(c,0,17,25,27,metal)
+    oval(c,0,10,10,10,ink)
+    shape(c,'M-19 18Q-17 38 3 37',null,'#fff4bb',4)
+    c.restore()
+  }
+  for(const [r,color] of [[8,ink],[4,'#ffe3a3']]){
+    c.beginPath();c.arc(0,0,36,0,tau)
+    c.strokeStyle=color;c.lineWidth=r;c.stroke()
+  }
+  c.restore()
+  oval(c,0,28,23,23,ink);oval(c,0,28,18,18,'#efa755')
+  oval(c,-5,22,8,6,'#ffeb94')
+}
+
 // Gesture distances are computed in CSS pixels from the same geometry as the art.
 export function layout(w,h,g){
   const bw=Math.min(1.12*w,.972*h),bed={x:(w-bw)/2,y:.496*h-bw/2,w:bw,h:bw/2}
   const p=g.progress
+  if(g.stage===4){
+    const s=Math.min(w/455,h/664),top=h-313*s
+    return {bed,s,top,x:w/2+(-86+172*p)*s,y:top+190*s,dx:172*s,dy:0}
+  }
+  if(g.stage===5){
+    const s=Math.min(w/470,h/795),top=h-291*s
+    return {bed,s,top,x:w/2,y:top+(74-154*p)*s,dx:0,dy:-154*s}
+  }
   if(g.stage<2){
     const s=Math.min(w/508,h/765),left=w/2-300*s,top=h-425*s
     const pt=grip(g.stage,p)
@@ -173,6 +248,7 @@ export function hit(w,h,g,L,x,y){
   const {s,top,left}=L
   const pad=24
   if(Math.hypot(x-L.x,y-L.y)<Math.max(50,73*s))return true
+  if(g.stage>=4)return Math.abs(x-w/2)<=154*s+pad&&y>L.y-52*s-pad&&y<L.y+194*s+pad
   if(g.stage<=1)return Math.abs(x-w/2)<=218*s+pad&&y>top+34*s-pad
   if(g.stage===2)return Math.abs(x-L.x)<=166*s+pad&&y>top-pad
   return x>=left-pad&&y>top-120*s-pad
@@ -184,7 +260,13 @@ export function props(c,w,h,g,L,held,entrance=0){
   let slide=0
   if(g.state==='between'||g.state==='paused'&&g.previous==='between')slide=smooth((g.delay-.5)/.54)
   else if(g.won)slide=smooth(g.delay)
-  if(stage<2){
+  if(stage>=4){
+    c.translate(0,(slide+entrance)*h*.65)
+    if(stage===4)desk(c,w,h,s,stage)
+    c.translate(w/2,top);c.scale(s,s)
+    if(stage===4)phone(c,p,t)
+    else keyring(c,p,t,g.speed)
+  }else if(stage<2){
     const lower=stage===1?slide:0
     c.save();c.translate(0,lower*h*.4)
     desk(c,w,h,s,stage)

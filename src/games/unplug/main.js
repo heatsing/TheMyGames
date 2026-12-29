@@ -1,11 +1,12 @@
 import {Shift,rounds} from './logic.js'
 import {room,device,rect} from './art.js'
 import {layout,strip,cables} from './cords.js'
+import {accident,captions} from './accidents.js'
 import './style.css'
 
 const $=selector=>document.querySelector(selector)
 document.body.classList.add('unplug')
-$('.actions').innerHTML='<button type="button" id="unplug-audio" aria-label="Sound"></button>'
+$('.actions').innerHTML='<span id="unplug-progress" role="img"></span><button type="button" id="unplug-audio" aria-label="Sound"></button>'
 $('.viewport').innerHTML=`
 <div id="unplug-game">
   <canvas aria-hidden="true" id="unplug-desk"></canvas>
@@ -19,6 +20,7 @@ $('.viewport').innerHTML=`
 const game=$('#unplug-game'),grips=$('#unplug-grips'),goal=$('#unplug-target')
 const desk=$('#unplug-desk'),board=$('#unplug-board'),c=board.getContext('2d')
 const end=$('#unplug-end'),again=$('#unplug-again'),speaker=$('#unplug-audio')
+const progress=$('#unplug-progress')
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 let muted=read('unplug-muted')===true,audio
 let shift=new Shift(),L,drag,slot=-1,focus=-1,lift=0,elapsed=0,time=0,prev=0,fan=0,tip=0
@@ -69,12 +71,15 @@ function resize(){
 function state(value){
   game.dataset.state=value
   game.dataset.round=String(shift.round+1)
+  const lives=3-shift.misses
+  progress.setAttribute('aria-label','Round '+(shift.round+1)+' of '+rounds+', '+lives+' lives left')
+  progress.innerHTML=(shift.round+1)+' / '+rounds+' <span>'+'♥'.repeat(lives)+'</span><span>'+'♥'.repeat(3-lives)+'</span>'
   const target=shift.board.items[shift.board.target]
   goal.textContent='Unplug the '+target.toLowerCase()
   if(value==='correct')goal.textContent=['Nice pull!','Sneaky!','Clean getaway!'][shift.round%3]
   if(value==='wrong'){
     const object=shift.board.items[shift.selected]
-    goal.textContent={Lamp:'Who turned out the lights?',Monitor:'My high score!',Fan:'It’s getting hot in here!',Radio:'That was my song!',Toaster:'My breakfast!'}[object]
+    goal.textContent=captions[object]
   }
 }
 function start(){
@@ -180,9 +185,10 @@ function paint(){
   board.items.forEach((name,i)=>{
     const disabled=off||(unplugged&&selected===i)
     const shake=disabled&&!reduce.matches?.16*Math.sin(elapsed*35)*Math.exp(-elapsed*6):0
-    device(c,name,deviceX(i),shelf,unit,name==='Fan'?fan:time,!disabled,!unplugged&&board.target===i,shake)
+    device(c,name,deviceX(i),shelf,unit,name==='Fan'?fan:time,!disabled,!unplugged&&board.target===i,shake,wrong&&disabled)
   })
   if(off||unplugged&&board.items[selected]==='Lamp')rect(c,0,0,w,h,0,off?'#100e29ba':'#15183d80')
+  if(wrong)accident(c,L,board.items[selected],selected,elapsed,reduce.matches)
   if((wrong||correct)&&elapsed<.4&&!reduce.matches){
     c.save();c.translate(L.plugX(slot),L.y);c.globalAlpha=1-elapsed/.4
     for(let i=0;i<11;i++){

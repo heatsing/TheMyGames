@@ -31,6 +31,34 @@ export function pressure(items,force){
 }
 export const maxDepth=94
 
+export function zipperLimit(peak){
+  return peak<=maxDepth?1:Math.max(.16,.7-(peak-maxDepth)/100)
+}
+
+// Give the objects near the jam a stronger kick. Keep the scatter in
+// the room even on portrait screens so the player sees what escaped.
+export function scatter(items,jam){
+  return items.map((o,i)=>{
+    const dx=o.x-jam.x,dy=o.y-jam.y
+    const impulse=1-Math.min(.65,Math.hypot(dx,dy)/350)
+    const side=covers(o,jam.x,jam.y)?(i%2?-1:1):Math.sign(dx)||1
+    return {...o,vx:side*(140+215*impulse+(i*91)%134),
+      vy:-260-300*impulse-(i*73)%133,a:0,s:side*(3+(i*13)%8)}
+  })
+}
+export function bounce(p,dt,room){
+  p.vy+=1450*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.s*dt
+  const r=Math.max(p.w,p.h)/2
+  if(p.x<room.left+r||p.x>room.right-r){
+    p.x=Math.max(room.left+r,Math.min(room.right-r,p.x))
+    p.vx*=-.62;p.s*=-.73
+  }
+  if(p.y<room.top+r){p.y=room.top+r;p.vy=Math.abs(p.vy)*.44}
+  if(p.y>room.bottom-r){
+    p.y=room.bottom-r;p.vy=-Math.abs(p.vy)*.37;p.vx*=.89;p.s*=.85
+  }
+}
+
 // Let the suitcase walls catch a drop. Two hard objects can slide past
 // each other at the very edge, but a deliberate stack must still burst.
 export function settle(o,items){

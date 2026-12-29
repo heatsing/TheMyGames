@@ -118,7 +118,7 @@ export class QuietAudio {
     if(this.ctx.currentTime<this.nextGrip)return
     this.nextGrip=this.ctx.currentTime+.06
     if(stage===0)return this.crackle(5,.094)
-    const pitch=[0,1250,154,654][stage]
+    const pitch=[0,1250,154,654,447,1760][stage]
     this.hit(900,530,.08,.08)
     this.hit(pitch,pitch*.95,.036,.105,.005,'sine')
     this.hit(pitch*2.49,pitch*2.46,.012,.08,.01,'sine')
@@ -136,6 +136,10 @@ export class QuietAudio {
       this.hit(680,192,.078,.15,.024,'triangle')
       this.hit(6100,3010,.22,1.1,.033,'noise',.024)
       this.hit(2820,4320,.078,.63,.14,'noise',.08)
+    }else if(stage===4){
+      this.hit(154,69,.086,.14,0,'triangle')
+    }else if(stage===5){
+      for(const [i,hz] of [1790,2410,3020].entries())this.hit(hz,hz*.98,.054,.21,.038*i,'sine')
     }else if(stage===2){
       for(const delay of [0,.081]){
         this.hit(353,160,.13,.15,delay)
@@ -160,7 +164,7 @@ export class QuietAudio {
     this.throat(.22*voice,762+220*breath,rate)
 
     const motion=Math.sqrt(clamp(Math.abs(speed)/1.7))
-    const texture=[3890,2110,418,731][stage]??700
+    const texture=[3890,2110,418,731,420,2760][stage]??700
     this.rub((.022+.056*motion)*motion+.082*turn,turn>.1?680:texture*(.76+.38*motion))
     if(motion<.028||now<this.nextGrain)return
     this.nextGrain=now+random(.028,.07)/(.42+motion)
@@ -170,6 +174,11 @@ export class QuietAudio {
       const hz=820+progress*570
       this.hit(hz,hz*1.11,.023*motion,.083,0,'triangle')
       this.hit(4300,2300,.053*motion,.061,.011)
+    }else if(stage===4){
+      this.hit(133,86,.046*motion,.07,0,'triangle')
+    }else if(stage===5){
+      const key=random(1890,2540)
+      this.hit(key,key*.96,.039*motion,.14,0,'sine')
     }else{
       // Slip-stick vibration: pitch follows the load and position of the joint.
       const wood=stage===2

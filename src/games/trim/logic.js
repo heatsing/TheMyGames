@@ -43,3 +43,17 @@ export function match(lengths,style){
   },0)
   return Math.round(100*(1-loss/locks))
 }
+// A nick here or there is forgivable. React to a patch of missing hair,
+// not the untouched lengths that are still waiting to be cut.
+export function reaction(hair,target){
+  let short=0,neat=0
+  for(let i=0;i<hair.length;i++){
+    const delta=target[i]-hair[i]
+    if(delta>8)short++
+    if(Math.abs(delta)<=7)neat++
+  }
+  if(short>=15)return 'panic'
+  if(short>=4)return 'worry'
+  if(neat>=32)return 'delight'
+  return 'smile'
+}

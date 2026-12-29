@@ -67,6 +67,16 @@ export class ServiceAudio {
     }
   }
 
+  chair() {
+    this.voice(227,118,.048,.23,0,'noise')
+    this.voice(153,91,.047,.11,.16)
+  }
+
+  skid() {
+    this.voice(1200,257,.067,.34,0,'noise')
+    this.voice(740,192,.034,.22,.025)
+  }
+
   bump(kind) {
     if (kind === 'cat') return this.voice(540, 305, .047, .43, 0, 'triangle')
     const f = kind === 'waiter' ? 1280 : 870

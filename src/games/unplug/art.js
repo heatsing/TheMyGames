@@ -215,23 +215,25 @@ function radio(c,t,on){
     for(let j=0;j<bars;j++)rect(c,-14+i*6,-38-j*4,4,3,.5,j===4?'#ff7955':'#55eca4')
   }
 }
-function toaster(c,t,on){
+function toaster(c,t,on,ejected){
   for(const x of [-47,47])rect(c,x-10,-15,20,15,3,navy)
   rect(c,-65,-87,130,79,14,'#62374a')
   rect(c,-66,-95,132,78,19,grad(c,-66,-95,66,-18,'#e8a9ad','#ed7691','#bd4e71'))
   rect(c,-49,-91,98,11,5,'#4a2032')
-  const y=on?-115:-149
-  rect(c,-38,y,76,-82-y,9,'#944224');rect(c,-45,y-5,90,28,13,'#b45c2d')
-  rect(c,-39,y,78,21,9,'#fbd69a');rect(c,-32,y+8,64,-91-y,3,'#fbd69a')
-  for(const x of [-15,15])oval(c,x,y+10,3,4,navy)
-  c.beginPath();c.arc(0,y+11,5,0,Math.PI);line(c,navy,2)
+  if(!ejected){
+    const y=on?-115:-149
+    rect(c,-38,y,76,-82-y,9,'#944224');rect(c,-45,y-5,90,28,13,'#b45c2d')
+    rect(c,-39,y,78,21,9,'#fbd69a');rect(c,-32,y+8,64,-91-y,3,'#fbd69a')
+    for(const x of [-15,15])oval(c,x,y+10,3,4,navy)
+    c.beginPath();c.arc(0,y+11,5,0,Math.PI);line(c,navy,2)
+  }
   rect(c,-50,-85,100,5,2,on?'#ffac5f':'#8e4e51')
   rect(c,41,-72,7,47,3,navy);rect(c,37,on?-38:-69,31,10,4,navy)
   oval(c,-35,-46,16,16,navy);oval(c,-35,-46,12,12,'#ffebcb')
   oval(c,15,-43,6,6,on?'#ffee72':'#7b344d')
 }
 const draw={Lamp:lamp,Fan:fan,Monitor:monitor,Radio:radio,Toaster:toaster}
-export function device(c,name,x,y,unit,t,on,target,react){
+export function device(c,name,x,y,unit,t,on,target,react,ejected=false){
   c.save();c.translate(x,y);c.scale(unit/180,unit/180)
   oval(c,0,-2,84,13,'#40162d50')
   rect(c,-8,-10,16,24,5,'#37253b')
@@ -244,6 +246,6 @@ export function device(c,name,x,y,unit,t,on,target,react){
     c.restore()
   }
   c.rotate(react)
-  draw[name](c,t,on)
+  draw[name](c,t,on,ejected)
   c.restore()
 }

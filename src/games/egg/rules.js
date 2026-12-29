@@ -1,12 +1,22 @@
 // Positions are fractions of screen height. The egg and lift use one clock.
 export const floors=8
+const ledges=[[.243],[.325],[.28,.37],[.35],[.255],[.33,.26],[.302],[.245,.33]]
+export function ledge(floor,slot=0){return ledges[floor-1][slot]}
+export function following({floor,slot}){
+  if(ledge(floor,slot+1))return fall(floor,slot+1)
+  return floor<floors?fall(floor+1):null
+}
 // The egg's lower edge is the contact point. Faster falls need more room
 // for the lift to accelerate, so the end of the safe band comes sooner.
 export function holdBand(floor){
   return {start:.516,end:.647-.005*(floor-1),ideal:.616-.0027*(floor-1)}
 }
-export function fall(floor=1){
-  return {floor,phase:'ready',y:.243,vy:0,g:.74+.094*(floor-1),basket:.67,speed:0,quality:0,pressY:null,holding:false}
+export function fall(floor=1,slot=0){
+  const y=ledge(floor,slot),pair=ledges[floor-1].length===2
+  // Keep velocity at the catch line consistent when a lower ledge starts
+  // the drop closer to the basket. Each pair shares one floor's 100 points.
+  const g=(.74+.094*(floor-1))*(.60-.243)/(.60-y)
+  return {floor,slot,pair,phase:'ready',y,vy:0,g,basket:.67,speed:0,quality:0,pressY:null,holding:false}
 }
 export function release(s){
   if(s.phase==='ready')s.phase='fall'

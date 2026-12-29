@@ -1,4 +1,26 @@
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
+export const species=['Bear','Bunny','Kitten','Frog','Star cat','Chick','Royal bear']
+export function collection(data){
+  return species.map((_,i)=>{
+    const count=Array.isArray(data)?data[i]:0
+    return Number.isSafeInteger(count)&&count>0?count:0
+  })
+}
+export const valueOfToy=kind=>kind===6?300:kind===4?200:100
+// Royal bears appear on the exposed row so the player always has a shot.
+export const rareSlot=(count,roll)=>roll<.32?Math.floor(roll/.32*count):-1
+
+// Damped pendulum in the moving carriage frame. A longer cable swings
+// slower. Use the actual acceleration after the motor's velocity limit.
+export function swingStep(swing,spin,accel,length,dt){
+  const gravity=3650/length
+  const damping=1.5+Math.sqrt(gravity)*.32
+  spin-=(gravity*swing+damping*spin+accel*.57)*dt
+  const limit=Math.min(length*.56,48)
+  const next=swing+spin*dt
+  if(Math.abs(next)>limit)spin*=-.34
+  return [clamp(next,-limit,limit),spin]
+}
 export function grip(offset,radius,swing){
   return clamp(1-Math.abs(offset)/radius*.96-Math.abs(swing)*.21,0,1)
 }

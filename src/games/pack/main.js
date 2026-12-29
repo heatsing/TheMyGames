@@ -1,7 +1,7 @@
 import {mount} from '../mini/shell.js'
 import {rect,circle,label,line,poly,oval,path} from '../mini/art.js'
 import {ink,gold,cream,ground,suitcase,item,packed,lid} from './art.js'
-import {gear,bin,covers,fits,worth,pressure,maxDepth,settle} from './logic.js'
+import {gear,bin,covers,fits,worth,pressure,maxDepth,settle,zipperLimit,scatter,bounce} from './logic.js'
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 mount(api=>{
@@ -11,14 +11,16 @@ mount(api=>{
     {x:67+(i%4)*115,y:480+Math.floor(i/4)*128}:
     {x:643+(i%2)*153,y:108+Math.floor(i/2)*130})
   const local=(x,y)=>({x:(x-bag.x)/bag.k,y:(y-bag.y)/bag.k})
-  const hint='Drag to pack. Tap to rotate. Fit the most value.'
+  const room={left:local(0,0).x,right:local(w,0).x,top:local(0,0).y,bottom:local(0,h).y}
+  const hint='Drag to pack. Tap to rotate.'
   let stock,items,mode,drag,progress,pulling,force,elapsed,flying,peak,toast,timer,click,history,landing
+  let pressing,jam,shards
   function refresh(){
     peak=pressure(items,force).peak
     api.score('$'+worth(items))
   }
   function arrange(){
-    mode='pack';drag=null;progress=force=timer=0;pulling=false
+    mode='pack';drag=jam=null;progress=force=timer=0;pulling=pressing=false
     refresh();api.buttons('Zip it','Undo');api.hint(hint)
   }
   function reset(){
@@ -33,7 +35,9 @@ mount(api=>{
     if(mode==='lid'){
       if(Math.abs(p.x-(progress*326-163))<47&&p.y>50){
         pulling=true;click=progress
-      }else if(Math.abs(p.x)<206&&p.y>-150&&p.y<60)action(0)
+      }else if(Math.abs(p.x)<206&&p.y>-150&&p.y<60){
+        pressing=true;action(0)
+      }
       return
     }
     if(mode!=='pack'||drag)return
@@ -50,22 +54,30 @@ mount(api=>{
       drag={o:{...source},x,y,source,dx:source.x-p.x,dy:source.y-p.y}
     }
     drag.snapshot=snapshot
-    landing=null;timer=0
+    landing=jam=null;timer=0
     api.tone(240,.06,'triangle',.08,340)
     refresh()
   }
   function burst(){
-    mode='burst';elapsed=0;pulling=false
-    api.buttons();api.hint('The zipper gave up.')
-    flying=items.map(o=>({...o,vx:Math.random()*700-350,vy:-400-Math.random()*430,a:0,s:Math.random()*17-8}))
+    mode='burst';elapsed=0;pulling=pressing=false
+    jam=pressure(items,Math.min(1,force*2)).spot
+    api.buttons();api.hint('The zipper gave up!')
+    flying=scatter(items,jam)
+    shards=Array.from({length:24},(_,i)=>({
+      x:progress*326-163,y:96,w:i?7:22,h:i?13:40,
+      vx:Math.cos(i*2.4)*(120+i*17),vy:-370+Math.sin(i*2.4)*375,a:0,s:9-i
+    }))
     api.tone(370,.37,'sawtooth',.09,39)
   }
   function pull(x){
     const d=clamp((local(x,0).x+163)/326,0,1)
     if(d<=progress)return
     if(d-click>.04){api.tone(110+d*490,.04,'sawtooth',.032,170);click=d}
-    progress=d
-    if(peak>maxDepth&&progress>clamp(.7-(peak-maxDepth)/100,.16,.7)){burst();return}
+    // A fast flick crosses the breaking point between pointer samples.
+    // Scatter the teeth at the jam rather than the end of the gesture.
+    const limit=zipperLimit(peak)
+    progress=Math.min(d,limit)
+    if(d>limit){burst();return}
     if(progress>.97){
       mode='closed';elapsed=0;pulling=false;progress=1
       api.buttons()
@@ -74,6 +86,10 @@ mount(api=>{
     }
   }
   function move(x,y){
+    if(pressing&&local(x,y).y>50){
+      const dx=local(x,y).x-(progress*326-163)
+      if(Math.abs(dx)<50){pulling=true;pressing=false;click=progress}
+    }
     if(pulling){pull(x);return}
     if(!drag)return
     if(Math.hypot(x-drag.x,y-drag.y)>=10)drag.moved=true
@@ -86,7 +102,7 @@ mount(api=>{
     drag.load=fits(drag.o)?pressure([...items,drag.o],0):null
   }
   function up(x,y){
-    move(x,y);pulling=false
+    move(x,y);pulling=pressing=false
     if(!drag)return
     const {o,source}=drag
     const rotate=source&&!drag.moved
@@ -112,7 +128,7 @@ mount(api=>{
     }
   }
   function cancel(){
-    pulling=false
+    pulling=pressing=false
     if(!drag)return
     items=drag.snapshot.items;stock=drag.snapshot.stock
     drag=null;refresh()
@@ -122,13 +138,13 @@ mount(api=>{
     if(mode==='pack'){
       if(i===1){
         const last=history.pop()
-        if(last){items=last.items;stock=last.stock;landing=null}
+        if(last){items=last.items;stock=last.stock;landing=jam=null}
         else note('Nothing to unpack.')
         refresh();timer=last?0:timer;return
       }
       if(!items.length){note('Pack something first!');return}
-      mode='lid';timer=0
-      api.hint('Tap the lid to squash clothes. Zip to the right.')
+      mode='lid';timer=0;jam=null
+      api.hint('Press the lid, then zip right.')
       api.buttons('Sit!','Repack')
       api.tone(175,.2,'triangle',.13,70)
     }else if(mode==='lid'){
@@ -136,17 +152,27 @@ mount(api=>{
       force=1;refresh();timer=0
       api.tone(280,.19,'sawtooth',.04,64)
       if(peak>maxDepth)note('Rigid gear won’t squash!')
+    }else if(mode==='scattered'){
+      if(i===1){reset();return}
+      const fault=jam
+      arrange();jam=fault;landing=null
+      api.hint('Move the marked stack or tap Undo.')
     }
   }
   function step(dt){
     elapsed+=dt;timer-=dt
-    if(mode==='lid'&&force>0){
+    if(mode==='lid'&&force>0&&!pressing){
       force=Math.max(0,force-dt*.35)
       peak=pressure(items,Math.min(1,force*2)).peak
     }
-    if(mode==='burst'){
-      for(const p of flying){p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.s*dt;p.vy+=1200*dt}
-      if(elapsed>1.24)api.end('Baggage explosion!','$'+worth(items)+' of luggage all over the terminal. Spread hard items apart.',0)
+    if(mode==='burst'||(mode==='scattered'&&elapsed<2)){
+      for(const p of flying)bounce(p,dt,room)
+      for(const p of shards)bounce(p,dt,room)
+      if(mode==='burst'&&elapsed>.86){
+        mode='scattered'
+        api.hint(pressure(items,1).peak>maxDepth?'Hard items collided! Spread them apart.':'Sit on the lid and zip before it springs up!')
+        api.buttons('Repack','Start over')
+      }
     }
     if(mode==='closed'&&elapsed>.79){
       const v=worth(items)
@@ -157,12 +183,14 @@ mount(api=>{
     c.save();c.lineCap=c.lineJoin='round'
     ground(c,w,h)
     const arranging=mode==='pack'
+    const burst=mode==='burst'||mode==='scattered'
     // Hotel room rug and shelf.
     rect(c,small?-16:8,small?8:45,small?512:550,small?392:526,'#348d85',ink,4,26)
     rect(c,small?-5:19,small?18:56,small?490:528,small?371:504,null,'#b3e5c2',5,23)
     label(c,'CARRY-ON',small?83:117,small?39:81,small?16:20,cream)
     c.save();c.translate(bag.x,bag.y);c.scale(bag.k,bag.k)
     if(mode==='closed')c.rotate(Math.sin(12*elapsed)*.06)
+    if(burst)c.rotate(Math.sin(43*elapsed)*.11*Math.exp(-7*elapsed))
     suitcase(c)
     if(arranging){
       if(!items.length&&!drag){
@@ -178,7 +206,12 @@ mount(api=>{
         c.scale(1+bounce,1-bounce);c.translate(-o.x,-o.y)
         packed(c,o);c.restore()
       }
-    }else if(mode!=='burst'){
+      if(jam){
+        circle(c,jam.x,jam.y,23+3*Math.cos(9*elapsed),'#ffb14266',cream,3)
+        circle(c,jam.x,jam.y,16,'#b52335',ink,2)
+        label(c,'!',jam.x,jam.y,25,cream)
+      }
+    }else if(!burst){
       const f=Math.max(0,peak-58)/66
       if(mode==='lid')c.translate(Math.sin(elapsed*34)*Math.min(3,f*2),0)
       lid(c,progress,Math.min(f,1.4))
@@ -203,10 +236,22 @@ mount(api=>{
         }
       }
     }else{
-      label(c,'POP!',0,0,81,'#ffe477','center',ink,11)
+      if(elapsed<.18){
+        c.save();c.translate(0,-elapsed*1200);c.scale(1,1-elapsed*5)
+        lid(c,progress,1.6);c.restore()
+      }
+      for(const p of shards){
+        c.save();c.translate(p.x,p.y);c.rotate(p.a)
+        rect(c,-p.w/2,-p.h/2,p.w,p.h,gold,ink,2,3)
+        if(p.h>20)rect(c,-5,-10,10,20,ink,null,0,4)
+        c.restore()
+      }
       for(const p of flying){
         c.save();c.translate(p.x,p.y);c.rotate(p.a);item(c,p);c.restore()
       }
+      const z=Math.min(1,elapsed*6)+.24*Math.sin(elapsed*21)*Math.exp(-elapsed*3)
+      c.scale(z,z);c.rotate(-.1)
+      label(c,'POP!',0,0,81,'#ffe477','center',ink,11)
     }
     c.restore()
     if(arranging){
@@ -246,7 +291,7 @@ mount(api=>{
       }
       c.restore()
     }
-    if(timer>0&&mode!=='burst'&&mode!=='closed'){
+    if(timer>0&&!burst&&mode!=='closed'){
       const y=small?397:539
       rect(c,bag.x-202,y-20,404,40,ink,null,0,12)
       label(c,toast,bag.x,y,20,cream)
@@ -254,5 +299,9 @@ mount(api=>{
     c.restore()
   }
   const aquaShade='#287a72'
-  return {reset,draw,down,move,up,cancel,action,step}
+  return {reset,draw,down,move,up,cancel,action,step,staticFrame:()=>mode==='scattered'&&elapsed>2?'landed':null,
+    key(code,on){
+      if(!on||mode!=='lid'||pulling)return
+      if(code==='ArrowRight'){click=progress;pull(bag.x+163*bag.k)}
+    }}
 })
