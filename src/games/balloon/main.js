@@ -18,6 +18,10 @@ $('.viewport').innerHTML=`
   <section id="puff-result" hidden aria-live="polite">
     <div id="puff-summary"></div>
     <h2><strong id="points"></strong> pts</h2>
+    <div id="puff-close" hidden>
+      <div class="puff-track" aria-hidden="true"><div></div></div>
+      <span></span>
+    </div>
     <div id="puff-record">Best <b id="best"></b></div>
     <div id="puff-replay">
      <button id="again" type="button">${replayIcon}Play again</button>
@@ -35,7 +39,7 @@ const format=n=>n.toLocaleString('en-US')
 let muted=read('puff-muted')===true
 let best=Number(read('puff-best'))||0, round=new Balloon(),color=0
 let drag=null,ended=0,frameId,L,ratio,prev,dirty=true
-let size=round.size,velocity=0,kick=0,kickSpeed=0,lastMove=0
+let size=round.size,velocity=0,kick=0,kickSpeed=0,lastMove=0,flow=0
 
 function speaker(){
   audio.innerHTML=icon('<path d="M3 9v6h4l5 4V5L7 9Z"/><path d="'+(muted?'M16 9l6 6m-6 0 6-6':'M16 8q4 4 0 8m3-11q7 7 0 14')+'"/>')
@@ -82,15 +86,24 @@ function finish(){
   $('#puff-summary').textContent=pop?'POP!':record?'New best!':'Score'
   $('#points').textContent=format(round.points)
   $('#best').textContent=format(best)
+  // Derive the recap from the final score only. No live pressure meter.
+  $('#puff-close').hidden=pop
+  if(!pop){
+    const percent=(round.points/100).toFixed(2)+'%'
+    $('.puff-track div').style.width=percent
+    $('#puff-close span').textContent=percent+' full'
+  }
   result.hidden=false;dirty=true
 }
 function restart(){
   if(!round.finished)return
   round=new Balloon();ended=0;color=(color+1)%colors.length
-  velocity=kick=kickSpeed=0;size=round.size
+  velocity=kick=kickSpeed=flow=0;size=round.size
   app.dataset.state=round.state
   result.hidden=true
   $('#points').textContent=$('#best').textContent=''
+  $('#puff-close').hidden=true
+  $('#puff-close span').textContent=$('.puff-track div').style.width=''
   $('#puff-copy-text').hidden=true;copy.textContent='Copy score'
   bank.disabled=true
   bank.hidden=handle.hidden=false
@@ -107,6 +120,7 @@ function moveTo(position){
   if(round.finished){finish();return}
   if(round.position===0||round.position===1)sound.stopper(round.position===1)
   if(delta>0){
+    flow=Math.min(1,flow+delta*3)
     kickSpeed=Math.min(15,kickSpeed+delta*24)
     if(bank.disabled){window.markPlayed?.();bank.disabled=false;app.dataset.state=round.state}
   }
@@ -199,8 +213,9 @@ function frame(now){
   const age=ended?Math.max(0,now-ended)/1000:0
   if(!dirty&&(reduce.matches||age>1.4))return
   dirty=false
-  if(reduce.matches){size=round.size;kick=0}
+  if(reduce.matches){size=round.size;kick=flow=0}
   else{
+    flow=flow<.01?0:flow*Math.exp(-dt*7)
     // Air expands the membrane with a short lag. It settles without changing the score.
     velocity+=((round.size-size)*296-velocity*24)*dt
     size+=dt*velocity
@@ -210,7 +225,7 @@ function frame(now){
   const t=reduce.matches?0:now/1000
   ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height)
   ctx.setTransform(ratio,0,0,ratio,0,0)
-  hose(ctx,L,kick,round.state==='popped'?null:colors[color])
+  hose(ctx,L,kick,round.state==='popped'?null:colors[color],flow,t)
   paint(ctx,L,{time:t,size,kick,state:round.state,ended:age,color,reduce:reduce.matches})
   pump(ctx,L,round.position,!!drag)
 }

@@ -8,16 +8,17 @@ mount(api=>{
   const scale=Math.min(w/(portrait?600:900),h/(portrait?900:600))
   const keys=new Set(),ink='#392545',paper='#fff8df'
   let index,total,room,x,y,a,vx,vy,spin,drag,hit,bangs,wait,complete,points,time,elapsed,active
-  let floor
+  const moves=[]
+  let floor,keyStart
   const transform=(u,v)=>portrait?[450+(v-h/2)/scale,300-(u-w/2)/scale]:[450+(u-w/2)/scale,300+(v-h/2)/scale]
   function hint(){api.hint('Drag the sofa onto HERE. Rotate in open space.')}
   function load(){
     room=rooms[index];[x,y,a]=room.start
     vx=vy=bangs=wait=time=elapsed=points=0;spin=hit=drag=null
     active=complete=false
-    keys.clear();hint()
+    keys.clear();moves.length=0;keyStart=null;hint()
     api.score((portrait?'':'Room ')+(index+1)+'/5')
-    api.buttons('Rotate','Reset')
+    api.buttons('Rotate','Undo','Reset')
     floor=document.createElement('canvas')
     floor.width=1800;floor.height=1200
     const f=floor.getContext('2d')
@@ -25,6 +26,23 @@ mount(api=>{
     roomArt(f,room,index)
   }
   function reset(){index=total=0;load()}
+  // One checkpoint per drag, keyboard move or quarter-turn. Undo restores
+  // the pose without refunding time or damage sustained on that move.
+  function remember(pose){
+    if(!pose)return
+    moves.push(pose)
+    if(moves.length>32)moves.shift()
+  }
+  function rememberMotion(pose){
+    if(pose&&Math.hypot(x-pose[0],y-pose[1])>1)remember(pose)
+  }
+  function undo(){
+    if(!moves.length||drag||keys.size)return
+    ;[x,y,a]=moves.pop()
+    spin=hit=null;vx=vy=wait=0
+    hint()
+    api.tone(390,.13,'triangle',.08,220)
+  }
   function bonk(px,py,why){
     if(wait>0)return
     wait=.62;bangs++
@@ -33,12 +51,14 @@ mount(api=>{
     api.hint(why)
   }
   function rotate(dir=1){
-    if(complete||spin)return
+    if(complete||spin||drag)return
     active=true
     if(!canTurn(room,x,y,a,dir)){
       bonk(x,y,'Too tight! Move away from the wall before turning.')
       return
     }
+    rememberMotion(keyStart);keyStart=null
+    remember([x,y,a])
     spin={from:a,dir,t:0}
     vx=vy=0
     api.tone(180,.15,'triangle',.07,365)
@@ -51,36 +71,52 @@ mount(api=>{
       return
     }
     if(i===0)rotate()
+    else if(i===1)undo()
     else load()
   }
   function down(u,v){
-    if(complete)return
+    if(complete||spin||keys.size)return
     const [xx,yy]=transform(u,v)
     active=true
     const near=Math.hypot(xx-x,yy-y)<110
-    drag={x:xx,y:yy,dx:near?xx-x:0,dy:near?yy-y:0}
+    drag={x:xx,y:yy,dx:near?xx-x:0,dy:near?yy-y:0,start:[x,y,a]}
   }
   function move(u,v){
     if(drag)[drag.x,drag.y]=transform(u,v)
   }
   function stop(){
+    rememberMotion(drag?.start)
     drag=null;vx=vy=0
   }
   function drop(u,v){
     if(drag&&!spin&&!complete){
       // Include the last pointer sample even on a fast touch flick.
       const [xx,yy]=transform(u,v)
-      const out=slide(room,x,y,a,xx-drag.dx-x,yy-drag.dy-y)
-      x=out.x;y=out.y
+      travel(xx-drag.dx-x,yy-drag.dy-y,1/19)
     }
     stop()
   }
-  function cancel(){stop();keys.clear()}
+  function cancel(){stop();rememberMotion(keyStart);keyStart=null;keys.clear()}
   function key(code,on){
+    if(complete)return
     if(on&&(code==='KeyQ'||code==='KeyE'))rotate(code==='KeyQ'?-1:1)
+    if(on&&code==='KeyU')undo()
     if(!code.startsWith('Arrow'))return
-    if(on)keys.add(code)
-    else keys.delete(code)
+    if(on&&!drag)keys.add(code)
+    else if(keys.delete(code)&&!keys.size){rememberMotion(keyStart);keyStart=null}
+  }
+  function travel(dx,dy,dt){
+    const out=slide(room,x,y,a,dx,dy)
+    if(out.hitX||out.hitY){
+      const ox=out.hitX?Math.sign(dx)*(Math.abs(Math.cos(a))>.5?92:42):0
+      const oy=out.hitY?Math.sign(dy)*(Math.abs(Math.sin(a))>.5?92:42):0
+      if(Math.hypot(dx,dy)>120*dt)bonk(x+ox,y+oy,'Ouch! Line up the narrow end with the doorway.')
+      if(drag){
+        if(out.hitX)drag.dx=drag.x-out.x
+        if(out.hitY)drag.dy=drag.y-out.y
+      }
+    }
+    x=out.x;y=out.y
   }
   function step(dt){
     time+=dt
@@ -104,19 +140,9 @@ mount(api=>{
       const dx=(+keys.has('ArrowRight')-keys.has('ArrowLeft'))*210
       const dy=(+keys.has('ArrowDown')-keys.has('ArrowUp'))*210
       vx=portrait?dy:dx;vy=portrait?-dx:dy
-      if(vx||vy)active=true
+      if(vx||vy){active=true;keyStart??=[x,y,a]}
     }
-    const out=slide(room,x,y,a,vx*dt,vy*dt)
-    if(out.hitX||out.hitY){
-      const ox=out.hitX?Math.sign(vx)*(Math.abs(Math.cos(a))>.5?92:42):0
-      const oy=out.hitY?Math.sign(vy)*(Math.abs(Math.sin(a))>.5?92:42):0
-      if(Math.hypot(vx,vy)>120)bonk(x+ox,y+oy,'Ouch! Line up the narrow end with the doorway.')
-      if(drag){
-        if(out.hitX)drag.dx=drag.x-out.x
-        if(out.hitY)drag.dy=drag.y-out.y
-      }
-    }
-    x=out.x;y=out.y
+    if(vx||vy)travel(vx*dt,vy*dt,dt)
     if(delivered(room,x,y,a)){
       complete=true;cancel()
       ;[x,y]=room.goal

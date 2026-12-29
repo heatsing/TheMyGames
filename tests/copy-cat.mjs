@@ -1,6 +1,29 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {expose,inspect,layout,scanSeconds,demo} from '../src/games/copier/scan.js'
+import {expose,inspect,layout,scanSeconds,demo,packAlbum,restoreAlbum,samplePoint} from '../src/games/copier/scan.js'
+
+test('the six latest scans round-trip without exporting any raster data',()=>{
+  const prints=Array.from({length:8},(_,j)=>{
+    const portrait=j%2===0,b=layout(portrait)
+    const points=Array.from({length:b.w},(_,i)=>samplePoint((i+.5-b.w/2)/b.k,b.h/2/b.k))
+    return {points,portrait,serial:8-j,id:j%3,image:'not stored',png:'not stored',blob:'not stored'}
+  })
+  const saved=JSON.stringify(packAlbum(prints))
+  assert.ok(saved.length<65000)
+  assert.doesNotMatch(saved,/not stored/)
+  const result=restoreAlbum(JSON.parse(saved))
+  assert.equal(result.length,6)
+  result.forEach((card,i)=>{
+    const {points,serial,portrait,id}=prints[i]
+    assert.deepEqual(card,{points,serial,id,portrait,name:inspect(points).name})
+  })
+})
+test('broken print data is skipped without losing valid cards',()=>{
+  const ok={id:0,serial:8,portrait:true,trace:Array(layout(true).w*2).fill(200)}
+  const bad=[null,{...ok,id:4},{...ok,portrait:false},{...ok,trace:[0]}, {...ok,trace:ok.trace.with(1,Infinity)}]
+  assert.deepEqual(restoreAlbum([...bad,ok]).map(c=>c.serial),[8])
+  assert.deepEqual(restoreAlbum({}),[])
+})
 
 test('scanner records every column once, independent of frame rate and partial frames',()=>{
   for(const phone of [false,true]){

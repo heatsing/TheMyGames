@@ -20,7 +20,7 @@ const c=surface.getContext('2d'),ui=touch.getContext('2d'),s=screen.getContext('
 let g,world,scale,width,models,key,dragId,previous=0,paused=false,activeTime=0,fx=0,view='',audio,muted=read('one-muted')===true
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let deskKey='',sway=0,velocity=0,prevX=0,pulse=0,sceneKey='',beat=false,record=false
-let records=read('one-best-v1')
+let records=read('one-best-v1'),returnView=''
 if(!Array.isArray(records))records=[]
 const total=()=>records.reduce((n,r)=>n+(r?.stars||0),0)
 const unlocked=()=>Math.min(7,records.findIndex(x=>!x)>=0?records.findIndex(x=>!x):records.length)
@@ -64,11 +64,12 @@ function transform(ctx){ctx.setTransform(scale,0,0,scale,touch.width/2,(touch.he
 function start(n){
  g=new Round(n)
  prevX=g.plug.x;velocity=sway=pulse=0;record=beat=false;touch.style.cursor='default'
- paused=false;view='';panel.hidden=true;panel.replaceChildren();dragId=null;key='';fx=0
+ paused=false;view=returnView='';panel.hidden=true;panel.replaceChildren();dragId=null;key='';fx=0
  set($('#levels span'),String(n+1).padStart(2,'0')+' / 08');set($('#levels b'),levels[n][0])
  touch.setAttribute('aria-label',g.hint);resize()
 }
 function menu(type){
+ if(type==='levels'&&view!=='levels')returnView=view
  if(g.drag)g.up(true)
  touch.style.cursor='default'
  dragId=null;paused=true;view=type;panel.hidden=false
@@ -77,7 +78,11 @@ function menu(type){
  const btn=(id,txt,primary=false)=>'<button data-do="'+id+'" class="'+(primary?'hot':'')+'">'+txt+'</button>'
  if(type==='levels'){
    tag=total()+' / 24 STARS';title='Choose a level';sub='Finish each challenge to unlock the next.'
-   items='<div class="grid">'+levels.map(([name],i)=>'<button '+(i>unlocked()?'disabled':'')+' data-do="'+i+'"><small>0'+(i+1)+' · '+(records[i]?'★'.repeat(records[i].stars):i>unlocked()?'Locked':'Ready')+'</small>'+name+'</button>').join('')+'</div>'+btn('close','Back')
+   items='<div class="grid">'+levels.map(([name],i)=>{
+     const best=records[i],locked=i>unlocked()
+     const stats=best?'★'.repeat(best.stars)+' · '+best.time.toFixed(1)+'s':locked?'Locked':'Ready'
+     return '<button '+(locked?'disabled':i===n?'aria-current="step"':'')+' data-do="'+i+'"><small>0'+(i+1)+' · '+stats+'</small>'+name+'</button>'
+   }).join('')+'</div>'+btn('close','Back')
  }else if(type==='pause'){
    title='Paused';sub=g.hint;items=btn('close','Resume',true)+btn('retry','Restart')+btn('levels','Levels')
  }else if(type==='lost'){
@@ -89,14 +94,20 @@ function menu(type){
  }else{
    title=record?'New best!':'Charging!';tag='LEVEL '+(n+1)+'   ·   '+'★'.repeat(g.stars)+'☆'.repeat(3-g.stars)
    sub=g.t.toFixed(1)+'s · Best '+records[n].time.toFixed(1)+'s'
-   if(g.stars<3)sub+='<br>For 3 stars, finish with over '+(g.limit*.56).toFixed(2)+'s left and at most one miss.'
+   if(g.stars<3){
+    sub+='<br>'+g.left.toFixed(1)+'s left · '+g.errors+(g.errors===1?' miss':' misses')
+    sub+='<br>For 3 stars, finish with over '+(g.limit*.56).toFixed(2)+'s left and at most one miss.'
+   }
    items=btn(n===7?'final':String(n+1),n===7?'See final score':'Next level',true)+btn('retry','Retry')+btn('levels','Levels')
  }
  panel.innerHTML='<section role="dialog" aria-label="'+title+'"><small>'+tag+'</small><h2>'+title+'</h2><p>'+sub+'</p><div class="options">'+items+'</div></section>'
+ panel.scrollTop=0
+ panel.querySelector('.hot,[aria-current]')?.focus({preventScroll:true})
 }
 function close(){
+ if(view==='levels'&&returnView)return menu(returnView)
  if(['won','lost'].includes(g.phase))return menu(g.phase)
- panel.hidden=true;paused=false;view='';previous=performance.now()
+ panel.hidden=true;paused=false;view='';previous=performance.now();touch.focus({preventScroll:true})
 }
 panel.onclick=async e=>{
  const b=e.target.closest('button');if(!b)return

@@ -7,7 +7,7 @@ mount(api=>{
   const {w,h,portrait}=api,ink='#572a2c',paper='#fff8df'
   let r
   const centerY=h*.515
-  let deck,round,total,id,cx,cy,turn,poly,from,to,cut,age,shake,crumbs
+  let deck,round,total,id,cx,cy,turn,poly,from,to,cut,last,age,shake,crumbs
   let best=0
   try{best=Number(localStorage.getItem('tmg-half-precision'))||0}catch{}
   function next(){
@@ -17,7 +17,7 @@ mount(api=>{
     turn=(Math.random()-.5)*.57
     cx=w/2+(Math.random()-.5)*r*.25
     cy=centerY+(Math.random()-.5)*r*.18
-    age=0;shake=0;from=to=cut=null;crumbs=[]
+    age=0;shake=0;from=to=cut=last=null;crumbs=[]
     api.score(round+' / 6')
     api.hint('Swipe straight through the food. Aim for exactly 50 / 50.')
     api.buttons()
@@ -51,7 +51,9 @@ mount(api=>{
     }
     api.tone(1720,.085,'triangle',.061,150)
     api.score(cut.score.toFixed(2)+'%')
-    api.hint(cut.score===100?'Perfect split!':cut.score>=97?'Almost exact!':'Closer to half earns more points.')
+    const gain=last?Math.round((cut.score-last.score)*100):0
+    const comparison=gain===0?'Just as close as before.':(gain>0?'Closer! +':'Further away. −')+(Math.abs(gain)/100).toFixed(2)+' accuracy points.'
+    api.hint(cut.score===100?'Perfect split!':last?comparison:cut.score>=97?'Almost exact!':'Closer to half earns more points.')
     for(let i=0;i<32;i++){
       const t=Math.random(),x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t
       if(Math.hypot(x,y)<.89)crumbs.push([x,y,Math.random()*2.7-1.35,-1.8*Math.random(),Math.random()*3+1])
@@ -71,9 +73,10 @@ mount(api=>{
     if(!cut||age<.46)return
     if(i===1){
       total-=cut.score
+      last=cut
       cut=null;age=0;crumbs=[]
       api.buttons();api.score(round+' / 6')
-      api.hint('Try a new angle. Only your latest cut counts.')
+      api.hint('Last cut '+(last.percent/100).toFixed(2)+'% / '+((10000-last.percent)/100).toFixed(2)+'%. Try a new angle.')
       return
     }
     if(round<6)return next()
@@ -109,7 +112,17 @@ mount(api=>{
         for(const [a,b,dx,dy,size] of crumbs)
           circle(c,(a+dx*age)*100,(b+dy*age+age*age*2.3)*100,size,paper,ink,.4)
       }
-    }else food(c,id,poly)
+    }else{
+      food(c,id,poly)
+      if(last){
+        // Show the player's last cut, never the solution.
+        const [[x,y],[u,v]]=last.chord
+        c.globalAlpha=from?.28:.82
+        c.setLineDash([5,5])
+        line(c,100*x,100*y,100*u,100*v,ink,4.6)
+        line(c,100*x,100*y,100*u,100*v,'#a9fce6',2.3)
+      }
+    }
     c.restore()
     if(from){
       const [x,y]=from,[u,v]=to

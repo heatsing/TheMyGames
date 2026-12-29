@@ -36,9 +36,10 @@ export function split(poly,a,b){
     }
   }
   if(cuts.length<2||Math.min(...cuts)>d||Math.max(...cuts)<0)return null
+  const chord=[Math.min(...cuts),Math.max(...cuts)].map(t=>[a[0]+t*dx/d,a[1]+t*dy/d])
   const ratio=area(parts[0])/area(poly)
   if(Math.min(ratio,1-ratio)<1e-5)return null
   const percent=Math.round(ratio*10000)
   const score=+(Math.min(percent,10000-percent)/50).toFixed(2)
-  return {parts,normal,percent,score}
+  return {parts,normal,percent,score,chord}
 }

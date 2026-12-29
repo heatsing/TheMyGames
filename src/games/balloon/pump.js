@@ -63,11 +63,11 @@ export function counter(c,L){
 }
 
 // Rubber hose, brass barbs and a valve that stays attached as the latex stretches.
-export function hose(c,L,flow,color){
+export function hose(c,L,kick,color,flow=0,time=0){
   const {base,px,bx,by,scale:s,portrait}=L
   const distance=(px-bx)/s,height=(base-by)/s
   c.save();c.translate(bx,by);c.scale(s,s)
-  const bottom=height+14+flow*3
+  const bottom=height+14+kick*3
   shadow(c,distance*.33,height+15,distance*.75,13,.38)
   c.beginPath();c.moveTo(0,24)
   if(portrait){
@@ -81,6 +81,13 @@ export function hose(c,L,flow,color){
   for(const [width,col] of [[20,'#0b1220'],[16,'#192336'],[9,'#293649'],[3,'#455468']]){
     c.strokeStyle=col;c.lineWidth=width;c.stroke()
     c.translate(0,-.9)
+  }
+  // Air travels toward the valve on compression. Only piston motion drives it.
+  if(flow>0&&color){
+    c.globalAlpha=flow
+    c.setLineDash([34,68]);c.lineDashOffset=time*520
+    c.strokeStyle='#95dafa';c.lineWidth=6;c.stroke()
+    c.strokeStyle='#fff';c.lineWidth=2;c.stroke()
   }
   c.restore()
   c.save();c.translate(bx,by);c.scale(s,s)

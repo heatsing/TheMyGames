@@ -5,11 +5,25 @@ export class Walk {
     this.distance=0;this.hearts=3;this.bones=0
     this.x=0;this.owner=-.21;this.velocity=0;this.strain=0;this.stress=0
     this.invulnerable=0;this.squirreltime=0;this.side=1;this.squirrelIn=3.6
-    this.offset=0;this.time=0;this.target=null;this.left=this.right=false
+    this.offset=0;this.time=0;this.target=null;this.tapTime=0;this.left=this.right=false
     this.objects=[{x:-.65,y:.9,type:'cone'},{x:0,y:.92,type:'bone'}]
     this.nextRow=1.47;this.started=false
   }
-  steer(value){this.started=true;this.target=clamp(value,-.87,.87)}
+  steer(value){
+    this.started=true;this.tapTime=0
+    this.target=clamp(value,-.87,.87)
+  }
+  stop(tap=false){
+    // A quick tap can start and finish between frames. Carry it through one
+    // short sidestep, unless the player interrupts it with a new command.
+    if(tap&&this.target!==null)this.tapTime=.28
+    else{this.target=null;this.tapTime=0}
+  }
+  get rescueDirection(){
+    if(this.invulnerable>0||!this.hearts)return 0
+    if(this.strain>.76)return Math.sign(this.owner-this.x)
+    return this.squirreltime>1.55?-this.side:0
+  }
   hit(why){
     if(this.invulnerable>0)return
     this.hearts--
@@ -32,6 +46,10 @@ export class Walk {
   step(dt){
     if(!this.started||!this.hearts)return
     this.time+=dt
+    if(this.tapTime>0){
+      this.tapTime=Math.max(0,this.tapTime-dt)
+      if(!this.tapTime)this.target=null
+    }
     this.invulnerable=Math.max(0,this.invulnerable-dt)
     this.squirrelIn-=dt
     let event

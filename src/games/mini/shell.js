@@ -13,7 +13,8 @@ export function mount(factory){
   const title=$('.gamebar h1').textContent,id=stage.dataset.i
   const store=(key,value)=>window.save?.('mini-'+id+'-'+key,value)
   const read=key=>window.read?.('mini-'+id+'-'+key)
-  let muted=read('mute')===true, audio=null, state='live'
+  const sound=window.read?.('mini-sound')
+  let muted=sound==='off'||(sound!=='on'&&read('mute')===true), audio=null, state='live'
   $('.actions').innerHTML=`
     <span id="mini-score"></span>
     <button id="mini-restart" aria-label="Restart" title="Restart (R)">${svg('M4 11a8 8 0 1 1 1 6M4 5v6h6')}</button>
@@ -99,17 +100,21 @@ export function mount(factory){
     if(state!=='live')return
     state=app.dataset.state='over'
     pointer=null;keys.clear()
-    const best=Math.max(Number(read('best'))||0,Number(points)||0)
+    const previous=Number(read('best'))||0
+    const best=Math.max(previous,Number(points)||0)
     if(Number.isFinite(points))store('best',best)
     message=title+' — '+heading+' '+detail+' '+location.origin+location.pathname
-    status(heading,detail,Number.isFinite(points)?'Score '+points+'   ·   Best '+best:'')
+    const badge=points>previous?'New best!':'Best '+best
+    status(heading,detail,Number.isFinite(points)?'Score '+points+'   ·   '+badge:'')
     draw()
   }
   const api={w,h,portrait,tone,buttons,end,get muted(){return muted},audio:()=>muted?null:audio,
     score(v){if(score.textContent!==String(v))score.textContent=v},
     hint(v){if(hint.textContent!==String(v))hint.textContent=v}}
+  let lastFrame=null
   function draw(){
     if(!game)return
+    lastFrame=game.staticFrame?.()
     c.save()
     c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
     c.clearRect(0,0,w,h)
@@ -129,7 +134,8 @@ export function mount(factory){
     if(state!=='live'||document.hidden)return
     bank+=Math.min(.09,Math.max(0,(now-time)/1000));time=now
     while(bank>=1/120&&state==='live'){game.step?.(1/120);bank-=1/120}
-    draw()
+    // A finished print or open collection only changes on input or resize.
+    if(lastFrame==null||lastFrame!==game.staticFrame?.())draw()
     if(state==='live')raf=requestAnimationFrame(tick)
   }
   function cancel(){
@@ -161,7 +167,7 @@ export function mount(factory){
   go.onclick=()=>{unlock();run(state==='over')}
   $('#mini-restart').onclick=e=>{unlock();run(true);e.currentTarget.blur()}
   mute.onclick=()=>{
-    muted=!muted;store('mute',muted);soundButton();mute.blur()
+    muted=!muted;window.save?.('mini-sound',muted?'off':'on');soundButton();mute.blur()
     if(muted)audio?.suspend().catch(()=>{})
     else if(state==='live')unlock()
   }

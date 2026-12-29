@@ -31,6 +31,7 @@ body.battery main .stage[data-i] .viewport{display:block;position:relative;conta
 #panel button:not(:disabled):hover{filter:brightness(1.2)}
 #panel .grid button{display:block;text-align:left;padding:10px}
 #panel .grid small{display:block;font-size:11px}
+#panel .grid [aria-current]{box-shadow:inset 0 0 0 2px #ffca61;background:#393b30}
 @media(max-width:850px){#levels b{display:none}#hud{gap:3px}#hud #levels{padding:4px;width:auto}body.battery main .stage[data-i] .gamebar h1{font-size:16px}#clock{width:70px}}
 @media(max-width:640px),(max-height:500px){
 body.battery main .stage[data-i] .gamebar h1,body.battery #next{display:none}

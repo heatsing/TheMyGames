@@ -27,6 +27,17 @@ function flash(c,x,y,t){
  }
  c.restore()
 }
+// Keep the alignment visible above a thumb without revealing the unlit phone.
+function sight(c,g){
+ const {x,y}=g.phone,dx=g.plug.x-x,r=g.portRadius
+ const aligned=Math.abs(dx)<r
+ rect(c,x-71,y-73,142,32,16,'#05151ee8')
+ rect(c,x-59,y-59,118,4,2,'#677578')
+ rect(c,x-r*.5,y-61,r,8,4,mint)
+ const px=x+Math.max(-59,Math.min(59,dx*.5))
+ dot(c,px,y-57,9,'#071d1c')
+ dot(c,px,y-57,6,aligned?mint:amber)
+}
 export function cues(c,g,t,pulse){
  const {phone:f,plug:p,n}=g
  if(g.phase==='lost')return
@@ -61,6 +72,7 @@ export function cues(c,g,t,pulse){
  if(n===3&&!g.solved||g.blocked)return
  if(!g.lock){
   const dist=Math.hypot(p.x-f.x,p.y-f.y)
+  if(n!==1&&g.drag?.kind==='plug'&&dist<141&&!g.fill)sight(c,g)
   if(n!==1||dist<100){
    const color=g.near()?mint:amber
    c.save();c.shadowColor=color;c.shadowBlur=12
@@ -89,6 +101,11 @@ export function cues(c,g,t,pulse){
   if(idle)ring(c,X,Y,t,amber)
  }
  if(g.fill>0||n===5&&g.lock){
+  if(g.holdTime>=1){
+   const remaining=Math.ceil((1-g.fill)*g.holdTime*10)/10
+   rect(c,f.x-73,f.y-95,146,58,16,'#05151ee8')
+   text(c,(g.contact?'Hold ':'')+remaining.toFixed(1)+'s',f.x,f.y-68,19,g.contact?mint:amber)
+  }
   rect(c,f.x-66,f.y-60,132,14,7,'#091c23')
   if(g.fill>0)rect(c,f.x-63,f.y-57,126*g.fill,8,4,g.contact?mint:amber)
  }

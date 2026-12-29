@@ -1,6 +1,19 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {outcome,tray,capacity,names,secrets,sizes} from '../src/games/flush/logic.js'
+import {outcome,tray,capacity,names,secrets,sizes,recipes,cleanupProgress} from '../src/games/flush/logic.js'
+
+test('discovery cards reload the correct secrets, including repeated ingredients',()=>{
+  assert.deepEqual(recipes.map(ids=>outcome(ids).secret),[8,9,10])
+})
+test('cleaning the bathroom takes a deliberate downward plunge or sideways sweep',()=>{
+  assert.equal(cleanupProgress('jam',85,-70),0)
+  assert.equal(cleanupProgress('jam',0,31),.5)
+  assert.equal(cleanupProgress('jam',0,68),1)
+  assert.equal(cleanupProgress('flood',0,94),0)
+  assert.equal(cleanupProgress('flood',91,11),1)
+  assert.equal(cleanupProgress('flood',-94,-8),1)
+  assert.equal(cleanupProgress('idle',145,56),0)
+})
 
 test('each object has its own drain behavior and can be collected once',()=>{
   const kinds=['flush','flush','jam','bounce','flush','jam','flood','boom']

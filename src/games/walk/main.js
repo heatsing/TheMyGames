@@ -7,10 +7,10 @@ mount(api=>{
   const {w,h,portrait}=api
   const road=portrait?188:298,half=road*.87,scale=portrait?.92:1.12
   const ink='#33223e',cream='#fff8d9'
-  let dog,time,flash,message,delay
+  let dog,time,flash,message,delay,touch
   function reset(){
     dog=new Walk()
-    time=flash=delay=0;message=''
+    time=flash=delay=0;message='';touch=null
     api.score('0 m')
     api.hint('Steer the dog. Dodge cones, grab bones, keep the leash loose!')
     api.buttons('Go!')
@@ -19,14 +19,23 @@ mount(api=>{
     if(dog.started)return
     api.buttons()
     dog.started=true
-    api.hint('Drag left or right. +10 per bone. Don’t yank the leash!')
+    api.hint('Tap to dodge or drag to steer. Follow the arrow on a tug!')
     api.tone(480,.08,'triangle',.1,795)
   }
   function steer(x){
     begin()
     dog.steer((x-w/2)/half)
   }
-  function stop(){dog.target=null}
+  function down(x){touch=time;steer(x)}
+  function release(x){
+    if(touch!==null){
+      const tap=time-touch<.17
+      if(tap)steer(x)
+      dog.stop(tap)
+    }
+    touch=null
+  }
+  function stop(){touch=null;dog.stop()}
   function key(code,on){
     if(code!=='ArrowLeft'&&code!=='ArrowRight')return
     if(on)begin()
@@ -89,6 +98,13 @@ mount(api=>{
     c.lineWidth=9*scale;c.strokeStyle=ink;c.stroke()
     c.lineWidth=4*scale;c.strokeStyle=jammed?'#fb423a':'#e66d3c';c.stroke()
     puppy(c,x,y,scale,time,Math.max(-1,Math.min(1,dog.velocity*.2)),moving,ouch)
+    if(moving&&dog.rescueDirection){
+      const side=dog.rescueDirection
+      const px=Math.max(37,Math.min(w-37,x+side*(92+5*Math.sin(time*15))))
+      c.save();c.translate(px,y-64);c.scale(side,1)
+      poly(c,[-24,-9,0,-9,0,-20,26,0,0,20,0,9,-24,9],jammed?'#ff7360':'#ffde47',ink,4)
+      c.restore()
+    }
     if(!dog.started){
       for(const side of [-1,1]){
         const dx=x+side*(115+6*Math.sin(time*4))
@@ -118,5 +134,5 @@ mount(api=>{
       line(c,mx+146,my-3,mx+146,my+15,cream,2)
     }
   }
-  return {reset,draw,step,down:steer,move:steer,up:stop,cancel:stop,action:begin,key}
+  return {reset,draw,step,down,move:steer,up:release,cancel:stop,action:begin,key}
 })

@@ -2,7 +2,7 @@ import {mount} from '../mini/shell.js'
 import {rect,line,label} from '../mini/art.js'
 import {cat,pawMark,names} from './cat.js'
 import {base,laser,panel} from './machine.js'
-import {clamp,expose,inspect,layout,scanSeconds,demo} from './scan.js'
+import {albumSize,clamp,expose,inspect,layout,scanSeconds,demo,samplePoint,packAlbum,restoreAlbum} from './scan.js'
 
 const ink='#262938',paper='#fffef5'
 function sheet(w,h,k=2){
@@ -24,6 +24,10 @@ function makeStamp(id){
   }
   c.putImageData(img,0,0)
   return c.canvas
+}
+function drawColumn(c,stamp,k,i,[d,y]){
+  if(d<=-239||d>=239)return
+  c.drawImage(stamp,480+2*d-1/k,0,2/k,600,i,(y-150)*k,1,300*k)
 }
 function makePrint(image,title,n,id){
   const w=image.width/2+40,h=image.height/2+133
@@ -69,9 +73,9 @@ mount(api=>{
   base(frame,b,w,h,portrait)
   const original=sheet(b.w,b.h)
   const home={x:b.w/2,y:b.h/2}
-  const history=[],arrows=new Set()
+  const history=restoreAlbum(window.read?.('copy-cat-prints')),arrows=new Set()
   const saved=Number(window.read?.('copy-cat-no'))
-  let serial=Number.isSafeInteger(saved)&&saved>0?saved:0
+  let serial=Math.max(Number.isSafeInteger(saved)&&saved<Number.MAX_SAFE_INTEGER?saved:0,0,...history.map(card=>card.serial))
   let id=0,preset=0,stamp=makeStamp(0),t=0,time,mode,actual,aim,held,sample,points,auto,selected=0
   const rate=b.w/scanSeconds
   function reset(){
@@ -100,11 +104,9 @@ mount(api=>{
     const until=Math.min(b.w,Math.floor(time*rate))
     const k=b.k
     expose(sample,until,actual,(i,x,y)=>{
-      const d=(i+.5-x)/k
-      points.push([d,y/k])
-      // Two pixels per logical column. No stretching across frame boundaries.
-      if(d<=-239||d>=239)return
-      original.drawImage(stamp,480+2*d-1/k,0,2/k,600,i,y-150*k,1,300*k)
+      const point=samplePoint((i+.5-x)/k,y/k)
+      points.push(point)
+      drawColumn(original,stamp,k,i,point)
     })
     const pct=Math.floor(until/b.w*100)
     api.score(pct+'%')
@@ -113,10 +115,11 @@ mount(api=>{
     if(until===b.w){
       const {name}=inspect(points)
       const image=makePrint(original.canvas,name,++serial,id)
-      const record={image,name,serial}
+      const record={image,name,serial,id,portrait,points}
       history.unshift(record)
-      if(history.length>6)history.pop()
+      if(history.length>albumSize)history.pop()
       window.save?.('copy-cat-no',serial)
+      window.save?.('copy-cat-prints',packAlbum(history))
       mode='eject';time=0;held=null;selected=0
       api.hint('Printing…');api.buttons();api.score('')
       api.tone(174,.53,'triangle',.075,360)
@@ -125,8 +128,14 @@ mount(api=>{
   function show(i){
     mode='print';selected=i;time=0;held=null
     const card=history[i]
+    if(!card.image){
+      const size=layout(card.portrait),copy=sheet(size.w,size.h)
+      const coat=card.id===id?stamp:makeStamp(card.id)
+      card.points.forEach((point,j)=>drawColumn(copy,coat,size.k,j,point))
+      card.image=makePrint(copy.canvas,card.name,card.serial,card.id)
+    }
     api.score('#'+card.serial)
-    api.hint(card.name+(history.length>1?' · Tap the paper to see the next print.':' · A one-of-a-kind print!'))
+    api.hint(card.name+(history.length>1?' · '+(i+1)+'/'+history.length+' · Tap or swipe to browse.':' · A one-of-a-kind print!'))
     api.buttons('New scan','Save PNG','Share')
   }
   async function share(){
@@ -168,14 +177,14 @@ mount(api=>{
     }
   }
   function move(x,y){
-    if(!held)return
+    if(!held||mode==='print')return
     aim.x=clamp(x-b.x+held.dx,20,b.w-20)
     aim.y=clamp(y-b.y+held.dy,46,b.h-46)
     if(Math.hypot(x-held.x,y-held.y)>4&&mode==='ready')start()
   }
   function down(x,y){
     if(mode==='print'){
-      if(history.length>1)show((selected+1)%history.length)
+      if(history.length>1)held={x,y}
       return
     }
     if(mode==='eject')return
@@ -254,7 +263,17 @@ mount(api=>{
       c.drawImage(card,-card.width/2,-card.height/2);c.restore()
     }
   }
-  return {reset,draw,step,down,move,up(x,y){if(held){move(x,y);held=null}},
+  function up(x,y){
+    if(!held)return
+    if(mode==='print'){
+      const dx=x-held.x,dy=y-held.y
+      if(Math.abs(dy)<24||Math.abs(dx)>Math.abs(dy)){
+        show((selected+(dx>28?history.length-1:1))%history.length)
+      }
+    }else move(x,y)
+    held=null
+  }
+  return {reset,draw,step,down,move,up,staticFrame:()=>mode==='print'?history[selected]:null,
     action,cancel(){held=null},key(code,on){
       if(!code.startsWith('Arrow'))return
       if(on&&mode==='print'){show((selected+(code==='ArrowLeft'?history.length-1:1))%history.length);return}

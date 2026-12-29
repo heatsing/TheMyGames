@@ -7,6 +7,22 @@ const step=1/120, gravity=13.4
 export const snapTime=.115
 const modes=['boost','glide','spin','dive']
 export const aimSpeed=p=>4+44*p
+export const minimumPower=.085
+
+// Only the sling settings are transferable. A repeat gets new wind and moves.
+export function repeatPull(previous){
+  if(previous.state!=='landed')return null
+  const next=new Flight(previous.random)
+  next.aim(previous.power,previous.angle)
+  return next
+}
+
+export function recordGap(score,target){
+  if(!target)return ''
+  if(score===target)return 'Best matched!'
+  if(score>target)return '+'+(score-target)+' m over best'
+  return (target-score)+' m to best'
+}
 
 export class Flight {
   constructor(random=Math.random){
@@ -36,7 +52,7 @@ export class Flight {
   }
   release(){
     if(this.state!=='aim')return false
-    if(this.power<.085){this.cancel();return false}
+    if(this.power<minimumPower){this.cancel();return false}
     this.state='snap'
     this.time=0
     this.next=.46+this.random()*.26

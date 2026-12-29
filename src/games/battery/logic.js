@@ -121,7 +121,9 @@ export class Round{
    }
   }
  }
- near(){return this.reachable&&Math.abs(this.plug.x-this.phone.x)<(this.n===7?39:25)&&Math.abs(this.plug.y-this.phone.y)<(this.n===7?38:31)}
+ get portRadius(){return this.n===7?39:25}
+ get holdTime(){return this.n===7?1:this.n===5?1.5:.43}
+ near(){return this.reachable&&Math.abs(this.plug.x-this.phone.x)<this.portRadius&&Math.abs(this.plug.y-this.phone.y)<(this.n===7?38:31)}
  up(cancel=false){
   const d=this.drag;if(!d)return
   this.drag=null;this.taut=false
@@ -164,7 +166,7 @@ export class Round{
   }
   if(this.contact){
    this.slip=0
-   this.fill=Math.min(1,this.fill+dt/(this.n===7?1:this.n===5?1.5:.43))
+   this.fill=Math.min(1,this.fill+dt/this.holdTime)
   }else if(this.fill>0){
    // A hand wobble costs no progress for 120 ms, but earns no charge either.
    const decay=Math.max(0,dt-Math.max(0,.12-this.slip))

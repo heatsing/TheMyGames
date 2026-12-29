@@ -1,8 +1,14 @@
 export const names=['Duck','Banana','Phone','Ball','Soap','Melon','Sofa','TNT']
 export const sizes=[39,42,47,50,42,96,151,47]
 export const secrets=['Bubble bath','Quack attack','Fruit punch']
+export const recipes=[[0,4],[0,0,0],[5,7]]
 export const clues=['A duck needs a bath.','Three birds make a flock.','Make the melon go boom.']
 export const capacity=6
+
+export function cleanupProgress(phase,dx,dy){
+  const amount=phase==='flood'?Math.abs(dx)/90:phase==='jam'?dy/62:0
+  return Math.max(0,Math.min(1,amount))
+}
 
 // Some objects squeeze through the trap. Others stay afloat or plug it.
 export function outcome(ids){

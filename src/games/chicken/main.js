@@ -1,4 +1,4 @@
-import {Flight,clamp,deg} from './logic.js'
+import {Flight,clamp,deg,minimumPower,recordGap,repeatPull} from './logic.js'
 import {layout,Scene} from './scene.js'
 import {FlightAudio} from './sound.js'
 import './style.css'
@@ -15,12 +15,15 @@ $('.actions').innerHTML=`
 $('.viewport').innerHTML=`
 <div id="hen-game">
   <canvas id="hen-scene" tabindex="0" role="application" aria-label="Angry Chicken. Drag back and down, then release. Or hold Space to pull and release it to launch. Up and Down adjust the angle. Escape pauses."></canvas>
-  <div id="hen-distance" aria-hidden="true" hidden><span>0</span><small>m</small></div>
+  <div id="hen-pull" hidden><span></span><i></i></div>
+  <div id="hen-distance" aria-hidden="true" hidden><span>0</span><small>m</small><div id="hen-gap" hidden></div></div>
   <section id="hen-end" aria-live="polite" hidden>
     <div id="hen-ribbon"></div>
     <h2><span></span><small>m</small></h2>
+    <div id="hen-summary"></div>
     <div class="hen-row">
       <button id="hen-again" type="button">${icon('M4 10a8 8 0 1 1 1 7 M4 4v6h6')}Fly again</button>
+      <button id="hen-repeat" type="button" title="Same power and angle, a new flight">Same pull</button>
       <button id="hen-copy" type="button" aria-label="Copy score" title="Copy score">${icon('M10 8h10v13H10zM6 16H4V3h11v2')}</button>
     </div>
     <span id="hen-copy-note" role="status"></span>
@@ -35,9 +38,11 @@ $('.viewport').innerHTML=`
 const app=$('#hen-game'),canvas=$('#hen-scene'),c=canvas.getContext('2d',{alpha:false})
 const sound=$('#hen-sound'),pauseBtn=$('#hen-pause'),cover=$('#hen-cover'),again=$('#hen-again')
 const result=$('#hen-end'),counter=$('#hen-distance'),digits=$('#hen-distance span')
+const meter=$('#hen-pull'),powerText=$('#hen-pull span'),gap=$('#hen-gap')
 const audio=new FlightAudio(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let g=new Flight(),scene=new Scene(),muted=read('chicken-muted')===true
 let best=Number(read('chicken-best'))||0,record=false,paused=false,drag=null,charging=false
+let target=best,shortPull=0
 let width=0,height=0,dpr=1,last=0,raf,angle=g.angle,beat=0,previous=-1
 const arrows=new Set()
 function updateBest(){
@@ -48,6 +53,18 @@ function speaker(){
   const label=muted?'Enable sound':'Mute'
   sound.setAttribute('aria-label',label);sound.title=label
   sound.innerHTML=icon('M3 9h4l5-4v14l-5-4H3z '+(muted?'M16 9l6 6M22 9l-6 6':'M16 9q3 3 0 6M19 6q6 6 0 12'))
+}
+const settings=()=>Math.round(g.power*100)+'% power · '+Math.round(g.angle/deg)+'°'
+function drawMeter(state){
+  const hint=state==='ready'&&shortPull>g.clock
+  const hidden=state!=='aim'&&!hint
+  if(meter.hidden!==hidden)meter.hidden=hidden
+  if(hidden)return
+  const low=hint||g.power<minimumPower
+  const text=low?'Drag left and down to launch':settings()
+  if(powerText.textContent!==text)powerText.textContent=text
+  meter.classList.toggle('hen-low',low)
+  meter.style.setProperty('--pull',g.power)
 }
 function wake(){if(!muted)audio.wake()}
 sound.onclick=()=>{
@@ -67,10 +84,17 @@ function draw(){
     counter.hidden=!['fly','tumble'].includes(state)
     pauseBtn.disabled=paused||g.state==='landed'
   }
-  if(g.score!==previous){digits.textContent=g.score;previous=g.score}
+  drawMeter(state)
+  if(g.score!==previous){
+    digits.textContent=g.score;previous=g.score
+    gap.hidden=!target
+    gap.textContent=recordGap(g.score,target)
+    gap.classList.toggle('hen-ahead',g.score>target)
+  }
 }
-function reset(){
-  g=new Flight()
+function reset(next=new Flight()){
+  g=next
+  target=best;shortPull=0;previous=-1
   scene=new Scene()
   charging=false;drag=null;beat=0;record=false
   result.hidden=true;$('#hen-copy-note').textContent=''
@@ -81,11 +105,18 @@ function reset(){
 function finish(){
   $('#hen-ribbon').textContent=record?'New best!':'Distance'
   $('#hen-end h2 span').textContent=g.score
+  $('#hen-summary').textContent=[settings(),recordGap(g.score,target)].filter(Boolean).join('  ·  ')
   result.hidden=false
   audio.end(record)
   if(canvas.matches(':focus-visible'))again.focus({preventScroll:true})
 }
-again.onclick=reset
+again.onclick=()=>reset()
+$('#hen-repeat').onclick=()=>{
+  const next=repeatPull(g)
+  if(!next)return
+  wake()
+  reset(next);release()
+}
 $('#hen-copy').onclick=async()=>{
   const share='I flew '+g.score+' m in Angry Chicken! '+location.origin+location.pathname
   const round=g
@@ -132,7 +163,10 @@ function resize(){
 }
 function release(){
   charging=false;drag=null
-  if(g.release()){window.markPlayed?.();audio.launch(g.power)}
+  if(g.release()){
+    angle=g.angle;shortPull=0
+    window.markPlayed?.();audio.launch(g.power)
+  }else shortPull=g.clock+1.45
   draw()
 }
 canvas.onpointerdown=e=>{
@@ -150,7 +184,7 @@ canvas.onpointerdown=e=>{
 function aim(e){
   if(!drag||drag.id!==e.pointerId)return
   const dx=Math.max(0,drag.x-e.clientX),dy=Math.max(0,e.clientY-drag.y)
-  g.aim(Math.hypot(dx,dy)/drag.distance,Math.atan2(dy,dx))
+  g.aim(Math.hypot(dx,dy)/drag.distance,dx||dy?Math.atan2(dy,dx):angle)
 }
 canvas.onpointermove=aim
 canvas.onpointerup=e=>{

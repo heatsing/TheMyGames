@@ -52,6 +52,44 @@ test('all food areas are conserved, and slivers, misses and perfect cuts score c
   assert.ok(split(pizza,[-1,.88],[1,.88]).score<10)
 })
 
+test('a retry traces the actual cut up to both food edges, even after a short swipe',()=>{
+  for(const [id] of foodNames.entries()){
+    const p=outline(id)
+    const {chord,parts}=split(p,[-.2,-.1],[.2,.1])
+    const reversed=split(p,[.2,.1],[-.2,-.1]).chord.reverse()
+    for(const [i,[x,y]] of chord.entries()){
+      assert.ok(Math.abs(y-x/2)<1e-8)
+      assert.ok(Math.hypot(x-reversed[i][0],y-reversed[i][1])<1e-8)
+      for(const part of parts)assert.ok(part.some(([u,v])=>Math.hypot(x-u,y-v)<1e-8))
+    }
+  }
+})
+
+test('a tap between frames steers briefly and a fresh command overrides it',()=>{
+  const dog=new Walk(()=>.4)
+  dog.steer(.66);dog.stop(true)
+  for(let i=0;i<26;i++)dog.step(1/120)
+  assert.ok(dog.x>.4)
+  dog.steer(-.7)
+  for(let i=0;i<16;i++)dog.step(1/120)
+  assert.equal(dog.target,-.7)
+  dog.stop()
+  assert.equal(dog.target,null)
+  dog.steer(.7);dog.stop(true)
+  for(let i=0;i<36;i++)dog.step(1/120)
+  assert.equal(dog.target,null)
+})
+
+test('the leash warning prioritizes a real tug over an upcoming squirrel',()=>{
+  const dog=new Walk()
+  dog.side=1;dog.squirreltime=2
+  assert.equal(dog.rescueDirection,-1)
+  dog.strain=.8;dog.x=-.6;dog.owner=.1
+  assert.equal(dog.rescueDirection,1)
+  dog.invulnerable=1
+  assert.equal(dog.rescueDirection,0)
+})
+
 test('dog walk waits for input, rewards bones, chases squirrels and respects hit immunity',()=>{
   const m=new Walk(()=>.4)
   m.step(1)

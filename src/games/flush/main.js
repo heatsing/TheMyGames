@@ -1,7 +1,7 @@
 import {mount} from '../mini/shell.js'
 import {rect,circle,oval,label,path,line,gradient} from '../mini/art.js'
 import {item,bathroom,ceramic,white,ink} from './art.js'
-import {tray,names,secrets,clues,capacity,outcome,sizes} from './logic.js'
+import {tray,names,secrets,clues,capacity,outcome,sizes,recipes,cleanupProgress} from './logic.js'
 
 const tau=Math.PI*2
 const unit=x=>Math.min(1,Math.max(0,x))
@@ -17,22 +17,27 @@ mount(api=>{
   const stored=window.read?.('flush-finds')
   const finds=new Set(Array.isArray(stored)?stored.filter(i=>Number.isInteger(i)&&i>=0&&i<11):[])
   let time,age,phase,objects,drops,drag,result,book,surge,jolt,notice,noise
+  let lastMix=[],clean=null,sweep=1,plunged=false
+  const canRemix=()=>phase==='idle'&&!objects.length
   function score(){api.score(finds.size+' / 11')}
   function reset(){
     noise?.stop();noise=null
     time=age=surge=jolt=0;phase='idle';objects=[];drops=[]
-    drag=result=null;book=false;notice=''
+    drag=result=clean=null;book=false;notice='';lastMix=[]
     controls();score()
   }
   function controls(){
     if(book){
       api.buttons('Back')
-      api.hint('Try mixing things to discover all three secrets.')
+      const known=recipes.some((_,i)=>finds.has(i+8))
+      api.hint(!known?'Try mixing things to discover all three secrets.':canRemix()?'Tap a gold row to load a secret mix.':'Empty the bowl to reload a secret mix.')
     }else if(phase==='jam'||phase==='flood'){
       api.buttons(phase==='jam'?'Plunge':'Mop up','Finds')
-      api.hint(phase==='jam'?'It’s stuck! Give it a plunge.':'Uh-oh. The bathroom is underwater.')
+      api.hint(phase==='jam'?'Drag down to plunge.':'Swipe across the water to mop up.')
     }else if(phase==='idle'){
-      api.buttons('Flush','Finds')
+      if(objects.length)api.buttons('Flush','Finds','Undo')
+      else if(lastMix.length)api.buttons('Flush','Finds','Last mix')
+      else api.buttons('Flush','Finds')
       api.hint(!objects.length?'Tap or drag things into the bowl.':objects.length===capacity?'Packed to the brim!':objects.length+' in the bowl. Tap one to take it out.')
     }else{
       api.buttons()
@@ -73,21 +78,34 @@ mount(api=>{
       obj.to=(i%3-(count-1)*.5)*(count===2?108:91)*(1-obj.s/230)
     }
   }
-  function add(id,x=0,y=-172){
+  function add(id,x=0,y=-172,quiet=false){
     if(objects.length===capacity){api.hint('It’s full! Flush or tap something to remove it.');pop(105);return}
     notice=''
     const s=sizes[id]
     objects.push({id,x,y:Math.min(y,-38),s,dy:0,angle:(Math.random()-.5)*.50,landed:false})
     spread()
-    pop(380);controls()
+    if(!quiet){pop(380);controls()}
+  }
+  function loadMix(ids){
+    book=false
+    ids.forEach((id,i)=>add(id,(i-(ids.length-1)/2)*52,-140-i*19,true))
+    pop(425);controls()
+  }
+  function remove(i){
+    objects.splice(i,1);spread();pop(215);controls()
   }
   function flush(){
     drag=null;age=0;notice=''
     if(phase==='jam'||phase==='flood'){
+      sweep=clean?.dir??1
+      plunged=!!clean
+      clean=null
       phase='clear';pop(118)
     }else{
       if(phase!=='idle')return
-      phase='spin';result=outcome(objects.map(o=>o.id))
+      const ids=objects.map(o=>o.id)
+      if(ids.length)lastMix=ids
+      phase='spin';result=outcome(ids)
       for(const o of objects){o.startX=o.x;o.startY=o.y;o.a=o.angle}
       rush()
       api.tone(230,.73,'triangle',.12,42)
@@ -95,12 +113,29 @@ mount(api=>{
     controls()
   }
   function action(i){
-    if(book||i===1){book=!book;drag=null;controls();return}
+    if(book||i===1){book=!book;drag=clean=null;controls();return}
+    if(i===2&&phase==='idle'){
+      drag=null
+      if(objects.length)remove(objects.length-1)
+      else loadMix(lastMix)
+      return
+    }
     flush()
   }
   const local=(x,y)=>[(x-cx)/k,(y-cy)/k]
   function down(x,y){
-    if(book){action(0);return}
+    if(book){
+      const top=h/2-263+329,i=Math.floor((y-top)/60)
+      if(i>=0&&i<recipes.length&&Math.abs(x-cx)<=203&&y-top-60*i<=51){
+        if(canRemix()&&finds.has(i+8))loadMix(recipes[i])
+        return
+      }
+      action(0);return
+    }
+    if(phase==='jam'||phase==='flood'){
+      clean={x,y,progress:0,dir:1}
+      return
+    }
     if(phase!=='idle')return
     for(let i=0;i<8;i++){
       const [u,v]=tray(P,i)
@@ -114,11 +149,19 @@ mount(api=>{
     for(let i=objects.length-1;i>=0;i--){
       const o=objects[i]
       if(Math.hypot(o.x-u,o.y-v)<o.s){
-        objects.splice(i,1);spread();pop(215);controls();return
+        remove(i);return
       }
     }
   }
+  function move(x,y){
+    if(drag){drag.x=x;drag.y=y}
+    if(!clean)return
+    clean.dir=x<clean.x?-1:1
+    clean.progress=cleanupProgress(phase,x-clean.x,y-clean.y)
+    if(clean.progress===1)flush()
+  }
   function up(x,y){
+    if(clean){move(x,y);clean=null;return}
     if(!drag)return
     const {id,u,v}=drag
     drag=null
@@ -324,8 +367,42 @@ mount(api=>{
     for(let i=0;i<3;i++){
       const known=finds.has(i+8)
       rect(c,x-203,y+329+i*60,406,51,known?'#ffe67a':'#e1edf2',null,0,18)
-      label(c,known?'★  '+secrets[i]:clues[i],x,y+355+i*60,20,ink)
+      const row=y+355+i*60
+      if(!known)label(c,clues[i],x,row,20,ink)
+      else{
+        recipes[i].forEach((id,j)=>item(c,id,x-169+j*37,row,id===5?19:17))
+        label(c,secrets[i],x+35,row,21,ink)
+        if(canRemix())path(c,'M'+(x+165)+' '+(row-10)+'l16 10l-16 10Z',ink)
+      }
     }
+  }
+  function cleanupTool(c){
+    const clearing=phase==='clear'
+    if(!clearing&&!clean)return
+    c.save()
+    if(result.kind==='flood'){
+      const travel=clearing?ease(age/.65):0
+      const dir=clearing?sweep:clean.dir
+      const x=clearing?dir*(travel*249-64):dir*(clean.progress*104-168)
+      c.translate(x,104+36*Math.sin(travel*Math.PI))
+      c.rotate(.26*dir)
+      rect(c,-7,-189,14,167,'#ffb45d',ink,4,7)
+      for(let j=-4;j<=4;j++){
+        const dx=j*10
+        const d='M'+dx+' -28q'+(-dir*16)+' 24 '+(-dir*27+dx*.36)+' '+(40+Math.cos(j)*6)
+        path(c,d,null,ink,15)
+        path(c,d,null,j%2?'#b9eff1':white,10)
+      }
+      rect(c,-49,-43,98,22,'#46ddbb',ink,4,9)
+    }else{
+      const lift=clearing?(age<.39&&plunged?0:Math.abs(Math.cos(age*4))):1-clean.progress
+      c.translate(0,-22-130*lift)
+      c.rotate(.23)
+      rect(c,-8,-163,16,148,'#eea455',ink,4,8)
+      path(c,'M-52 0Q-44 -47 0 -44Q44 -47 52 0Z','#e44e47',ink,4)
+      rect(c,-58,-9,116,19,'#ff6655',ink,4,9)
+    }
+    c.restore()
   }
   function draw(c){
     c.drawImage(room,0,0,w,h)
@@ -353,16 +430,8 @@ mount(api=>{
         item(c,o.id,o.x,o.y,s,o.angle+wobble+(buzz?Math.sin(time*70)*.13:0))
       }
     }
-    if(phase==='clear'){
-      c.save();c.translate(0,-22-130*Math.abs(Math.cos(age*4)))
-      c.rotate(.23)
-      rect(c,-8,-163,16,148,'#eea455',ink,4,8)
-      path(c,'M-52 0Q-44 -47 0 -44Q44 -47 52 0Z','#e44e47',ink,4)
-      rect(c,-58,-9,116,19,'#ff6655',ink,4,9)
-      c.restore()
-    }
-    flood(c);fx(c)
-    if(notice&&phase!=='clear'){
+    flood(c);cleanupTool(c);fx(c)
+    if(notice&&phase!=='clear'&&!clean){
       const s=Math.min(1,age*9)
       c.save();c.translate(0,-176);c.scale(s,s);c.rotate(-.07)
       label(c,notice,0,0,44,'#ffeb61','center',ink,11)
@@ -378,5 +447,5 @@ mount(api=>{
     if(/^Digit[1-8]$/.test(code))add(Number(code.slice(-1))-1)
     if(code==='Enter')flush()
   }
-  return {reset,step,draw,action,down,up,move(x,y){if(drag){drag.x=x;drag.y=y}},cancel(){drag=null},key}
+  return {reset,step,draw,action,down,up,move,cancel(){drag=clean=null},key,staticFrame:()=>book||null}
 })

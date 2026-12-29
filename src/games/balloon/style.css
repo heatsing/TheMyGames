@@ -18,6 +18,9 @@ body.balloon main .stage[data-i] #puff-game canvas{position:absolute;inset:0;dis
 #puff-game[data-state=popped] #puff-summary{color:#db2047}
 #puff-result h2{font:900 22px/1 N,sans-serif;letter-spacing:-.04em;margin:4px 0 10px}
 #points{font-size:clamp(46px,9cqh,68px)}
+#puff-close{margin:0 auto 7px;font-size:16px;line-height:1.2;font-variant-numeric:tabular-nums}
+.puff-track{width:76%;height:10px;margin:0 auto 7px;overflow:hidden;border-radius:8px;background:#dce7f2}
+.puff-track div{height:100%;border-radius:inherit;background:linear-gradient(to right,#ffaf28,#ef3152)}
 #puff-record{font-size:17px;line-height:1.2;color:#4b6580}
 #puff-replay{display:flex;gap:10px;margin-top:22px;justify-content:center}
 #puff-game #again{box-shadow:inset 0 2px 1px #ffffff59,0 4px 0 #ad1737;background:#ef3152;flex:1.2}
@@ -39,6 +42,8 @@ body.balloon main .stage[data-i] #puff-game canvas{position:absolute;inset:0;dis
  #puff-replay{margin-top:12px}
 }
 @media(prefers-reduced-motion:no-preference){
+ #puff-result:not([hidden]) .puff-track div{animation:puff-fill .4s .32s backwards;transform-origin:left}
+ @keyframes puff-fill{from{transform:scaleX(0)}}
  #puff-result{animation:reveal-puff .24s .19s both}
  #puff-game[data-state=popped] #puff-result{animation-delay:.39s}
  @keyframes reveal-puff{from{opacity:0;transform:translate(-50%,-40%) scale(.87)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
