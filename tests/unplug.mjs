@@ -27,12 +27,41 @@ test('only one pull counts at a time and a perfect game is winnable',()=>{
   }
   assert.equal(run.solved,rounds);assert.equal(run.state,'won');assert.equal(run.misses,0)
 })
-test('a miss keeps the same puzzle until the third strike',()=>{
-  const run=new Shift(),first=run.board
-  for(let i=1;i<=3;i++){
-    assert.equal(run.pull(first.sockets.findIndex(i=>i!==first.target)),'wrong')
-    assert.equal(run.misses,i);run.settle()
-    assert.equal(run.board,first)
+test('a miss keeps the same puzzle until the third distinct strike',()=>{
+  const run=new Shift()
+  // The third board is the first with three different wrong plugs.
+  for(let i=0;i<2;i++){
+    assert.equal(run.pull(run.board.sockets.indexOf(run.board.target)),'correct')
+    run.settle()
+  }
+  const board=run.board
+  const wrong=board.sockets.map((_,i)=>i).filter(i=>board.sockets[i]!==board.target)
+  assert.equal(wrong.length,3)
+  for(const [i,plug] of wrong.entries()){
+    assert.equal(run.pull(plug),'wrong')
+    assert.equal(run.misses,i+1)
+    run.settle()
+    assert.equal(run.board,board)
+    assert.equal(run.pull(plug),undefined)
+    assert.equal(run.misses,i+1)
+    assert.equal(run.state,i<2?'playing':'tripped')
   }
   assert.equal(run.state,'tripped');assert.equal(run.pull(0),undefined)
+  assert.equal(run.solved,2)
+})
+
+test('strikes carry across boards but a plug is locked only on its own board',()=>{
+  const run=new Shift(()=>.4)
+  for(let i=0;i<3;i++){
+    const {target,sockets}=run.board
+    assert.equal(run.ruledOut.size,0)
+    assert.equal(run.pull(sockets.findIndex(d=>d!==target)),'wrong')
+    run.settle()
+    assert.equal(run.misses,i+1)
+    if(i<2){
+      assert.equal(run.pull(sockets.indexOf(target)),'correct')
+      run.settle()
+    }
+  }
+  assert.equal(run.state,'tripped')
 })
