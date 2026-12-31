@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import './style.css'
 import {Shift} from './logic.js'
 import {entrance} from './art.js'
@@ -19,7 +20,7 @@ $('.viewport').innerHTML=`
 const game=$('#door-game'),view=$('#door-view'),overlay=$('#door-overlay')
 const pauseBtn=$('#door-pause'),audioBtn=$('#door-sound')
 const draw=entrance(view)
-let g=new Shift(),pointer=null,audio,sound=window.read('door-muted')!==true
+let g=new Shift(),pointer=null,audio,sound=soundEnabled(window.read('door-muted')!==true)
 let best=Number(window.read('door-best'))||0
 let then=performance.now(),clock=0
 const keys=new Set()
@@ -65,7 +66,7 @@ function chime(e){
 }
 audioBtn.onclick=()=>{
   sound=!sound
-  window.save('door-muted',!sound)
+  window.save('door-muted',!sound);saveSound(sound)
   soundIcon();unlock();tone(618,880,.25)
   audioBtn.blur()
 }
@@ -86,7 +87,7 @@ function pause(){
     <button id="door-resume">Resume</button></section>`
   sync()
   $('#door-resume').onclick=()=>{
-    g.start();then=performance.now();sync();view.focus()
+    g.start();then=performance.now();sync();view.focus({preventScroll:true})
   }
   $('#door-resume').focus()
 }
@@ -106,7 +107,7 @@ function finish(){
   sync()
   $('#door-again').onclick=()=>{
     g=new Shift()
-    sync();view.focus()
+    sync();view.focus({preventScroll:true})
   }
   $('#door-again').focus()
   if(g.lives)for(const [i,n] of [523,659,784,1046].entries())tone(n,n,.5,i*.1)
@@ -117,8 +118,9 @@ function down(){
   if(g.gap<1)tone(146,272,.3,0,'sine',.046)
 }
 view.onpointerdown=e=>{
-  if(e.button!==0||pointer!==null)return
+  if(e.button!==0||pointer!==null||!overlay.hidden)return
   e.preventDefault()
+  view.focus({preventScroll:true})
   view.setPointerCapture(e.pointerId);pointer=e.pointerId
   down()
 }

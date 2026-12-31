@@ -7,6 +7,9 @@ body.arcade .stage[data-entry="spill"] .gamebar{background:#281c20;color:#fff1d6
 #spill-status{position:absolute;inset:3% 0 auto;display:grid;justify-items:center;gap:6px;color:#fff6de;pointer-events:none;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums}
 #spill-meter,#spill-warning{padding:7px 14px;border-radius:15px;background:#28191bea}
 #spill-meter{display:flex;align-items:center;gap:10px}
+#spill-pace{min-width:4.5em;padding-left:8px;text-align:center;border-left:1px solid #ffedce55;color:#ffcf85}
+#spill-pace.careful{color:#81efd2}
+@media(max-width:335px){#spill-meter{font-size:12px;gap:6px;padding-inline:10px}}
 #spill-meter i{position:relative;width:94px;height:9px;border-radius:6px;background:linear-gradient(to right,#ffb841 var(--full),#725045 var(--full))}
 #spill-meter.low i{background:linear-gradient(to right,#ff6950 var(--full),#725045 var(--full))}
 #spill-meter i::before{content:'';position:absolute;width:3px;left:60%;top:-3px;bottom:-3px;background:#fff9e6;border-radius:3px}

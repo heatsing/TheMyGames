@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {label,line,rect,poly,path} from '../mini/art.js'
-import {Walk} from './logic.js'
+import {Walk,healAt} from './logic.js'
 import {park,cone,bone,jogger,puppy,squirrel} from './art.js'
 
 mount(api=>{
@@ -59,7 +59,14 @@ mount(api=>{
     if(event==='tug'||event==='cone'){
       message=event==='cone'?'Bonk!':'Too tight!'
       flash=1
+      if(dog.hearts)api.hint('Collect '+healAt+' bones in a row to restore a heart!')
       api.tone(195,.22,'triangle',.13,46)
+    }
+    if(event==='heal'){
+      message='+1 heart!'
+      flash=1.1
+      if(dog.hearts===3)api.hint('Full health! Dodge cones and keep the leash loose.')
+      api.tone(590,.25,'triangle',.11,1420)
     }
     if(event==='bone'&&flash<.45){
       message='+10'
@@ -122,6 +129,13 @@ mount(api=>{
       c.save();c.translate(39+i*38,36)
       path(c,'M0 13C-35 -9 -11 -23 0 -10C11 -23 35 -9 0 13Z',i<dog.hearts?'#ff5169':'#70516a',i<dog.hearts?cream:'#87647b',2.2)
       c.restore()
+    }
+    if(dog.hearts>0&&dog.hearts<3){
+      rect(c,19,61,117,30,ink,null,0,15)
+      for(let i=0;i<healAt;i++){
+        c.save();c.globalAlpha=i<dog.streak?1:.38
+        bone(c,40+i*38,83,.45,0);c.restore()
+      }
     }
     rect(c,w-137,14,122,44,ink,null,0,22)
     bone(c,w-112,44,.48,0)

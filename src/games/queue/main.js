@@ -140,7 +140,11 @@ mount(api=>{
   }
   function select(i){
     const fresh=s.phase==='pick'
-    if(!choose(s,i))return
+    if(!choose(s,i)){
+      if(!s.locked&&s.phase==='wait'&&s.lane!==i&&s.time<2)
+        api.hint('Joining the line… Tap again to switch.')
+      return
+    }
     focus=-1
     api.tone(fresh?410:310,.18,'triangle',.1,fresh?790:990)
     if(fresh){
@@ -176,8 +180,16 @@ mount(api=>{
     const heading=saved>0?'Saved '+saved+'s!':saved<0?'Oops! '+(-saved)+'s slower':actual===best?'Fastest checkout!':s.move?'It’s a tie!':'Wrong line again!'
     const whatIf=s.move?' Line '+(s.origin+1)+' would have taken '+stayed+'s.':''
     const comparison=actual===best?' Nobody beat you.':s.move&&stayed===best?' That was the fastest line.':' Fastest start: line '+(fastest+1)+' in '+best+'s.'
+    const review={
+      title:'All six lines · if you stayed from the start',
+      rows:s.lanes.map((lane,i)=>{
+        const seconds=checkout(lane)+PAY
+        const label='Line '+(i+1)+(i===s.origin?' · Your start':'')+(seconds===best?' · Fastest':'')
+        return {label,value:seconds+'s',highlight:seconds===best}
+      })
+    }
     api.hint('')
-    api.end(heading,'Line '+(s.lane+1)+' took '+actual+'s.'+whatIf+comparison,score,{label:'Same shoppers',start:()=>start(s.lanes)})
+    api.end(heading,'Line '+(s.lane+1)+' took '+actual+'s.'+whatIf+comparison,score,{label:'Same shoppers',review,start:()=>start(s.lanes)})
   }
   function step(dt){
     t+=dt

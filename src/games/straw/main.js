@@ -56,14 +56,14 @@ mount(api=>{
   let index,points,mode,age,turn,hold,power,dx,tip,particles,outcome,film,water,lean,random,aim
   const shift=portrait?217:166
   const guide='Pull up and release in green. Aim for the gold mark!'
-  let art,seal,zone,tick
+  let art,seal,zone,tick,redo,lastPull
   function round(){
     mode='ready';age=hold=power=dx=film=water=lean=0;particles=[];tip=-74;outcome=null
     random=index===0?0:Math.random()*6;aim=0;zone='';tick=0
     seal=response(flavors[index][4])
-    api.hint(guide);api.score(points+' pts');api.buttons()
+    api.hint(lastPull==null?guide:'One more shot! The black mark shows your last pull.');api.score(points+' pts');api.buttons()
   }
-  function reset(){index=points=turn=0;round()}
+  function reset(){redo=true;lastPull=null;index=points=turn=0;round()}
   function down(x,y){
     if(mode==='done'){next();return}
     if(mode!=='ready')return
@@ -95,8 +95,13 @@ mount(api=>{
       particles.push({x:dx,y:0,vx:Math.sin(a)*speed,vy:-Math.cos(a)*speed,r:boba?11+Math.random()*5:3+Math.random()*(big?10:5),boba,floor:277+Math.random()*40})
     }
   }
-  function next(){
+  function next(i=0){
     if(mode!=='done')return
+    if(i===1&&redo&&!outcome.points){
+      redo=false;lastPull=power;round()
+      return
+    }
+    lastPull=null
     if(index===flavors.length-1){
       api.end(points>=380?'Boba boss!':points>=150?'Freshly shaken':'Mop duty!',points+' out of 500. Aim near the middle and adjust for each seal.',points)
     }else{index++;round()}
@@ -132,7 +137,10 @@ mount(api=>{
         lean=(dx>=0?1:-1)*q*.96
       }else tip=film+(kind==='sip'?86+outcome.depth*91:232)*(1-(1-q)**6)
       if(turn>.64){
-        mode='done';api.buttons(index===4?'Results':'Next cup')
+        mode='done'
+        const label=index===4?'Results':'Next cup'
+        if(redo&&!outcome.points)api.buttons(label,'Retry ×1')
+        else api.buttons(label)
         api.hint(({sip:'Nice! Every pearl stayed in the cup.',miss:'You hit the rim. Line up the tip before letting go.',bounce:'The film held. Pull up farther.',splash:'Too hard! Try a shorter pull.'})[kind])
       }
     }
@@ -214,6 +222,10 @@ mount(api=>{
     rect(c,px(band.end),y-8,px(1)-px(band.end),16,'#ed5363',null,0,6)
     rect(c,px(band.start),y-8,px(band.end)-px(band.start),16,off?'#ed5363':'#13bc91')
     if(!off)line(c,px(band.sweet),y-8,px(band.sweet),y+8,'#ffea60',6)
+    if(lastPull!=null){
+      line(c,px(lastPull),y-12,px(lastPull),y+12,cream,8)
+      line(c,px(lastPull),y-12,px(lastPull),y+12,ink,4)
+    }
     circle(c,px(power),y,11,cream,ink,4)
     circle(c,px(power),y,4,ink)
     if(off)label(c,'Rim!',X,y,18,cream,'center',ink,4)

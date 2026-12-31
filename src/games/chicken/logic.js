@@ -8,6 +8,10 @@ export const snapTime=.115
 const modes=['boost','glide','spin','dive']
 export const aimSpeed=p=>4+44*p
 export const minimumPower=.085
+export function validPull(saved,score){
+  return score>0&&saved?.score===score&&Number.isFinite(saved.power)&&saved.power>=minimumPower&&saved.power<=1&&
+    Number.isFinite(saved.angle)&&saved.angle>=4*deg&&saved.angle<=83*deg
+}
 
 // Only the sling settings are transferable. A repeat gets new wind and moves.
 export function repeatPull(previous){

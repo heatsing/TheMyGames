@@ -88,6 +88,7 @@ body.arcade main.wrap .stage[data-entry="smile"] .gamebar .actions button:hover{
 }
 #sp-result{width:min(100%,1180px);margin:auto;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(344px,1fr);gap:clamp(40px,5.9vw,92px);align-items:center}
 #sp-picture{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;transform:rotate(-3deg);padding:15px 0}
+#sp-timing{position:absolute;top:0;z-index:1;transform:rotate(5deg);pointer-events:none;background:#ffdf7b;color:#152848;padding:6px 14px;box-shadow:0 2px 4px #0b1b3640;font-size:clamp(13px,2vw,17px);white-space:nowrap}
 #sp-game #sp-print{position:relative;display:block;width:fit-content;border-radius:3px;max-width:100%;min-width:0;cursor:zoom-in;box-shadow:0 4px 1px #adb4b9,0 14px 32px #07132a77;overflow:visible;touch-action:manipulation}
 #sp-game #sp-print:is(:hover,:active){filter:none;translate:none}
 #sp-print:before{content:"";position:absolute;z-index:1;top:0;left:50%;width:27%;height:clamp(19px,2.5vw,34px);background:#ffe69bcf;transform:translate(-50%,-50%) rotate(5deg);clip-path:polygon(1% 0,100% 0,99% 25%,100% 47%,99% 68%,100% 80%,99% 100%,0 100%,1% 80%,0 67%,1% 48%,0 30%);pointer-events:none}

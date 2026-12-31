@@ -10,6 +10,7 @@ body.taxi #info small{font-size:13px}
 body.taxi #info b{font-size:17px}
 body.taxi .bay{display:block;position:relative;height:8px;margin:11px 3px 8px;border-radius:9px;background:linear-gradient(to right,#65828d 36.11%,#7aefad 36.11% 63.89%,#65828d 63.89%)}
 body.taxi .bay:before{content:'';position:absolute;left:var(--car,50%);top:50%;transform:translate(-50%,-50%);background:#fff;width:6px;height:16px;border:2px solid #122d32;border-radius:4px}
+body.taxi .bay.ready{box-shadow:0 0 0 2px #7aefad,0 0 12px #7aefad80}
 body.taxi #toast{bottom:30%}
 @media(max-width:750px){
  body.taxi #info{max-width:calc(100% - clamp(90px,17vmin,175px) - 40px)}

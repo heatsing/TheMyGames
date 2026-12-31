@@ -77,6 +77,7 @@ mount(api=>{
   const saved=Number(window.read?.('copy-cat-no'))
   let serial=Math.max(Number.isSafeInteger(saved)&&saved<Number.MAX_SAFE_INTEGER?saved:0,0,...history.map(card=>card.serial))
   let id=0,preset=0,stamp=makeStamp(0),t=0,time,mode,actual,aim,held,sample,points,auto,selected=0
+  let print
   const rate=b.w/scanSeconds
   function reset(){
     mode='ready';held=null;time=0;auto=false
@@ -125,9 +126,14 @@ mount(api=>{
       api.tone(174,.53,'triangle',.075,360)
     }
   }
-  function show(i){
+  // A coat swap redraws the original beam path. It never pushes a print
+  // out of the six saved slots, and never reuses a previous coat's PNG.
+  function show(i,coatId=history[i].id){
     mode='print';selected=i;time=0;held=null
-    const card=history[i]
+    const source=history[i]
+    const card=print=coatId===source.id?source:{
+      id:coatId,name:source.name,serial:source.serial,portrait:source.portrait,points:source.points
+    }
     if(!card.image){
       const size=layout(card.portrait),copy=sheet(size.w,size.h)
       const coat=card.id===id?stamp:makeStamp(card.id)
@@ -136,12 +142,13 @@ mount(api=>{
     }
     api.score('#'+card.serial)
     api.hint(card.name+(history.length>1?' · '+(i+1)+'/'+history.length+' · Tap or swipe to browse.':' · A one-of-a-kind print!'))
-    api.buttons('New scan','Save PNG','Share')
+    if(card!==source)api.hint(names[coatId]+' remix · Original saved in Prints.')
+    api.buttons('New scan','Save PNG','Share','Swap cat')
   }
   async function share(){
-    const record=history[selected]
+    const record=print
     const text=record.name+' · Copy Cat · '+location.origin+location.pathname
-    const finish=msg=>{if(mode==='print'&&history[selected]===record)api.hint(msg)}
+    const finish=msg=>{if(mode==='print'&&print===record)api.hint(msg)}
     try{
       const blob=pngBlob(record)
       const files=window.File?[new File([blob],'copy-cat.png',{type:'image/png'})]:[]
@@ -169,11 +176,15 @@ mount(api=>{
     else if(mode==='print'){
       if(i===0)reset()
       if(i===1){
-        const record=history[selected]
+        const record=print
         download(record)
         api.hint('PNG ready. Check your downloads.')
       }
       if(i===2)share()
+      if(i===3){
+        show(selected,(print.id+1)%names.length)
+        api.tone(410,.12,'triangle',.07,775)
+      }
     }
   }
   function move(x,y){
@@ -245,7 +256,7 @@ mount(api=>{
     }
     c.restore()
     if(mode==='eject'||mode==='print'){
-      const card=history[selected].image
+      const card=(mode==='print'?print:history[selected]).image
       const k=Math.min((w-28)/card.width,(h-32)/card.height)
       const q=mode==='print'?1:1-Math.pow(1-clamp(time/.83,0,1),3)
       rect(c,0,0,w,h,'rgba(8,25,45,'+(.55*q)+')')
@@ -273,7 +284,7 @@ mount(api=>{
     }else move(x,y)
     held=null
   }
-  return {reset,draw,step,down,move,up,staticFrame:()=>mode==='print'?history[selected]:null,
+  return {reset,draw,step,down,move,up,staticFrame:()=>mode==='print'?print:null,accepts:code=>code.startsWith('Arrow'),
     action,cancel(){held=null},key(code,on){
       if(!code.startsWith('Arrow'))return
       if(on&&mode==='print'){show((selected+(code==='ArrowLeft'?history.length-1:1))%history.length);return}

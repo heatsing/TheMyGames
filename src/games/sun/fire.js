@@ -298,7 +298,7 @@ export class BurnField {
   drawLine(ax,ay,x,y,dt,power) {
     const dx = x - ax, dy = y - ay, length2 = dx * dx + dy * dy
     const {level, dirty, weight} = this
-    const radius = 7.2
+    const radius = this.nibRadius ?? 7.2
     const startX = Math.max(0, Math.ceil((Math.min(ax, x) - radius) / CELL))
     const startY = Math.max(0, Math.ceil((Math.min(ay, y) - radius) / CELL))
     const endX = Math.min(SIZE / CELL, Math.floor((Math.max(ax, x) + radius) / CELL))

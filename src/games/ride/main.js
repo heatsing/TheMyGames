@@ -1,11 +1,11 @@
 import './style.css'
 import {counter} from './counter.js'
 import {exchange,over} from './exchange.js'
-import {startAudio,hum,ding} from './sound.js'
+import {startAudio,hum,ding,soundControl} from './sound.js'
 import {Shift,drive,traffic,moveTraffic,route,clamp,recenter,length} from './city.js'
 import {View} from './render.js'
 import {buildCity} from './scene.js'
-import {gps,guide,rideArt,interior,routeControl} from './art.js'
+import {gps,guide,rideArt,interior,routeControl,cancelPrompt} from './art.js'
 document.body.classList.add('courier')
 const $=q=>document.querySelector(q),root=$('.viewport')
 $('.actions').innerHTML='<span id="day"></span><button id="pause" aria-label="Pause">Ⅱ</button>'
@@ -80,8 +80,20 @@ function show(){
  sheet.hidden=!body
  sheet.innerHTML=body?'<div class="paper"><small>'+eyebrow+'</small><h2>'+title+'</h2>'+body+'</div>':''
  sheet.classList.toggle('dispatch',!pause&&s==='offers')
+ if(pause||s==='offers')soundControl(sheet)
  map.classList.toggle('large',big)
+ if(!pause&&s==='gate')updatePin()
  hud(g.onRoad&&g.target?route(g.p,g.target):[])
+}
+function updatePin(){
+ const output=$('#pin')
+ const matches=g.o.gate.startsWith(pin)
+ output.textContent=pin.padEnd(g.o.gate.length,'·')
+ output.setAttribute('aria-invalid',String(!matches))
+ output.setAttribute('aria-label',matches?'Entry code':'Check your code. Backspace to correct.')
+ const back=$('[data-act="key⌫"]')
+ back.classList.toggle('correct-pin',!matches)
+ back.setAttribute('aria-label','Delete last digit')
 }
 function wrong(msg){ding('miss');notice(msg);saveGame()}
 function act(a){
@@ -92,7 +104,8 @@ function act(a){
  }else if(a==='refresh')g.turn++
  else if(a==='resume')pause=big=false
  else if(a==='reset'&&g.onRoad){recenter(g.p,g.target);pause=big=false;notice(g.target?'Back on course':'Recentered')}
- else if(a==='cancel'){pause=false;g.cancel()}
+ else if(a==='cancel')return cancelPrompt(sheet,'order')
+ else if(a==='confirm-cancel'&&pause&&g.o){pause=false;g.cancel()}
  else if(a==='answer'){g.answer();if(g.o.wrong)notice('New route · '+g.target.name)}
  else if(a==='park'){if(g.near){g.p.speed=0;g.clock(0)}}
  else if(a==='new'){g=new Shift();t=0;cars=traffic(0)}
@@ -111,7 +124,7 @@ function act(a){
     if(!g.enterCode(pin))wrong('Incorrect code')
     pin=''
    }
-   if(g.stage==='gate'){$('#pin').textContent=pin.padEnd(g.o.gate.length,'·');return}
+   if(g.stage==='gate'){updatePin();return}
  }else if(a.startsWith('floor')){
    if(!g.chooseFloor(+a.at(-1))){wrong('Check the apartment number');return}
  }else if(['end','offers'].includes(a)&&!g.o){g.stage=a;pause=false;g.p.speed=0}

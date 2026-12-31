@@ -1,7 +1,35 @@
+import {soundEnabled,saveSound} from '../sound.js'
+
 // Both city games share one motor and a noise buffer, unlocked by a gesture.
 let audio,motor,volume,wind,noise
+let enabled
 const last = new Map()
+export function soundControl(sheet){
+ enabled??=soundEnabled()
+ const button=document.createElement('button')
+ button.id='city-sound'
+ button.type='button'
+ function label(){
+  button.textContent=enabled?'Sound on':'Sound off'
+  button.setAttribute('aria-pressed',String(enabled))
+ }
+ label()
+ button.onclick=()=>{
+  enabled=!enabled
+  saveSound(enabled)
+  if(enabled)startAudio()
+  else if(audio){
+   // Stop the engine, rain and any queued notification tones immediately.
+   audio.close().catch(()=>{})
+   audio=motor=volume=wind=noise=null
+  }
+  label()
+  button.blur()
+ }
+ sheet.querySelector('h2').append(button)
+}
 export function startAudio(){
+ if(!(enabled??=soundEnabled()))return
  const Context=window.AudioContext||window.webkitAudioContext
  if(!Context)return
  if(audio&&audio.state!=='closed'){
@@ -27,7 +55,7 @@ export function startAudio(){
  }
 }
 export function hum(speed,rain){
- if(!audio)return
+ if(!enabled||!audio)return
  const t=audio.currentTime,v=Math.abs(speed)/15
  motor.frequency.setTargetAtTime(64+v*136,t,.07)
  volume.gain.setTargetAtTime(v*.032,t,.09)
@@ -69,7 +97,7 @@ function paper(t,level){
 }
 const chimes={call:[690,880,690,880],counter:[440,660],ready:[784,1047],receipt:[440,554,659,880],hall:[740,554],drop:[540,740]}
 export function ding(stage){
- if(!audio||audio.state==='closed')return
+ if(!enabled||!audio||audio.state==='closed')return
  const t=audio.currentTime
  const notes=chimes[stage]
  if(notes){

@@ -258,15 +258,15 @@ function ashes(c,g){
 }
 // A small translucent layer fogs up again independently of display density.
 // Coordinates use the same window sill and world units as pointer input.
-export function windowPane(w,h){
+export function windowPane(w,h,full=false){
  const {ox,oy,scale}=layout(w,h)
- const edge=oy-170*scale,ratio=min(1,800/w,480/edge)
+ const edge=full?h:oy-170*scale,ratio=min(1,800/w,(full?800:480)/edge)
  return {edge,width:Math.ceil(w*ratio),height:Math.ceil(edge*ratio),
   point:(x,y)=>[(ox+x*scale)*ratio,(oy+y*scale)*ratio],
   radius:clamp(scale*ratio*14,7,15)}
 }
-function glass(w,h){
- const {edge,width,height,point,radius}=windowPane(w,h)
+function glass(w,h,full=false,previous=null){
+ const {edge,width,height,point,radius}=windowPane(w,h,full)
  const mist=layer(width,height),m=mist.getContext('2d'),r=random(70)
  const drops=Array.from({length:Math.ceil(width/10)},()=>({x:r()*width,y:r()*height,k:1+r()*2,speed:r()**4*28}))
  let last=-1
@@ -274,7 +274,8 @@ function glass(w,h){
   m.fillStyle='#c3e3ee';m.globalAlpha=amount;m.fillRect(0,0,width,height);m.globalAlpha=1
  }
  function clear(){last=-1;restore(1)}
- clear()
+ if(previous)m.drawImage(previous,0,0,width,height)
+ else clear()
  function wipe(x0,y0,x,y){
   const [a,b]=point(x0,y0),[u,v]=point(x,y)
   if(min(b,v)>height+radius)return false
@@ -287,7 +288,7 @@ function glass(w,h){
  }
  function draw(c,t){
   if(last<0||t<last)last=t
-  if(t-last>.07){restore(1-Math.exp(-(t-last)/5));last=t}
+  if(!full&&t-last>.07){restore(1-Math.exp(-(t-last)/5));last=t}
   c.save()
   c.globalAlpha=.34;c.drawImage(mist,0,0,w,edge);c.globalAlpha=1
   c.scale(w/width,edge/height)
@@ -300,24 +301,31 @@ function glass(w,h){
   }
   c.restore()
  }
- return {clear,wipe,draw}
+ return {clear,wipe,draw,mist}
 }
-export function scene(canvas){
+export function scene(canvas,previous=null){
  const w=canvas.width,h=canvas.height,c=canvas.getContext('2d')
  const {scale:k,ox,oy}=layout(w,h)
  const room=layer(w,h),b=room.getContext('2d')
  background(b,w,h,oy,k)
  b.save();b.translate(ox,oy);b.scale(k,k);tray(b);b.restore()
  const texture=paper(),textures=cloudTextures()
- let pane
- function paint(g,rain){
-  c.drawImage(room,0,0)
+ let pane,sketch,sky
+ function paint(g,rain,full=false){
+  if(full&&!sky){
+   sky=layer(w,h)
+   background(sky.getContext('2d'),w,h,h+170*k,k)
+   sketch=glass(w,h,true,previous)
+   previous=null
+  }
+  c.drawImage(full?sky:room,0,0)
   const t=g.time
   if(rain)for(let i=0;i<68;i++){
    const x=(i*2971)%w
-   const y=(i*171+t*(10+i%9*8)*k)%(oy-172*k)
+   const y=(i*171+t*(10+i%9*8)*k)%(full?h:oy-172*k)
    line(c,x,y,x+1,y-(6+i%17)*k,k*.64,'#bbe2ff2c')
   }
+  if(full){sketch.draw(c,t);return}
   if(rain){
    pane??=glass(w,h)
    pane.draw(c,t)
@@ -342,10 +350,12 @@ export function scene(canvas){
   }
   c.restore()
  }
- paint.wipe=(...points)=>{
+ paint.wipe=(x0,y0,x,y,full=false)=>{
+  if(full)return sketch.wipe(x0,y0,x,y)
   pane??=glass(w,h)
-  return pane.wipe(...points)
+  return pane.wipe(x0,y0,x,y)
  }
- paint.clear=()=>pane?.clear()
+ paint.clear=(full=false)=>(full?sketch:pane)?.clear()
+ paint.sketch=()=>sketch?.mist??previous
  return paint
 }

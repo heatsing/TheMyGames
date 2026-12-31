@@ -36,6 +36,12 @@ export class Night {
     return Math.round(1000*(.48+.3*(1-this.peak)+.22*time))
   }
   get active(){return this.state==='ready'||this.state==='playing'}
+  get sleepCue(){
+    if(this.alert>=.72)return 'Let go!'
+    if(this.turn>.25||this.blink>.4)return 'Stirring'
+    if(this.snore>.54)return 'Snoring'
+    return 'Light sleep'
+  }
   start(){
     if(this.state==='ready')this.state='playing'
   }

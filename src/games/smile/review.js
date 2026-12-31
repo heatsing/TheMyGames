@@ -11,6 +11,7 @@ export function mountReview(review,icon){
   <div id="sp-result">
     <div id="sp-picture">
       <button type="button" id="sp-print" aria-label="Enlarge photo"></button>
+      <span id="sp-timing" hidden></span>
     </div>
     <div id="sp-details">
       <div id="sp-caption" role="status">

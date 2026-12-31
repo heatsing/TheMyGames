@@ -87,7 +87,7 @@ function select(i){
 const drawer=document.createElement('div');drawer.className='drawer';stage.append(drawer)
 let chosen=null,item='Plant'
 function menu(){drawer.replaceChildren()}
-function choice(name,fn){let b=document.createElement('button');b.textContent=name;b.onclick=fn;drawer.append(b)}
+function choice(name,fn){let b=document.createElement('button');b.textContent=name;b.onclick=fn;drawer.append(b);return b}
 function addFish(i,baby){
  window.markPlayed?.()
  state.fish.push({i,mark:Math.random()*40,age:0,full:0,meals:0,baby});spawn(state.fish.length-1)
@@ -123,9 +123,48 @@ action('Fish shop',()=>{
  }));choice('Cancel',menu)})
  choice('Close',menu)
 })
+// A gesture is one edit. Keep only scenery, independent of fish, food and water.
+const past=[],future=[]
+let beforeEdit,undo,redo
+const arrangement=()=>({width:W,items:state.decor.map(m=>({...m}))})
+function restoreDecor(snapshot){
+ state.decor=snapshot.items.map(m=>({...m,x:m.x*(W/snapshot.width)}))
+}
+function updateEdits(){
+ undo.disabled=!past.length||!!beforeEdit
+ redo.disabled=!future.length||!!beforeEdit
+}
+function finishEdit(cancel=false){
+ if(!beforeEdit)return
+ const previous=beforeEdit.items
+ if(cancel)restoreDecor(beforeEdit)
+ else if(previous.length!==state.decor.length||state.decor.some((m,i)=>
+  Math.abs(m.x-previous[i].x*(W/beforeEdit.width))>.001||m.y!==previous[i].y)){
+  past.push(beforeEdit)
+  if(past.length>25)past.shift()
+  future.length=0
+ }
+ chosen=beforeEdit=null
+ updateEdits()
+}
+function edit(from,to){
+ if(beforeEdit||!from.length)return
+ to.push(arrangement())
+ restoreDecor(from.pop())
+ updateEdits();persist()
+ say((from===past?'Undone':'Redone')+' · '+state.decor.length+' / 10 decorations')
+}
 action('Arrange',()=>{
  select(4);item='Plant'
- for(let type of ['Plant','Stone','Lotus','Driftwood','Remove'])choice(type,()=>{item=type;say(type==='Remove'?'Tap a decoration to remove it.':'Tap empty gravel to place a '+type.toLowerCase()+'. Drag to move.')})
+ const choices=['Plant','Stone','Lotus','Driftwood','Remove'].map(type=>choice(type,()=>{
+  item=type
+  choices.forEach(b=>b.setAttribute('aria-pressed',b.textContent===item))
+  say(type==='Remove'?'Tap a decoration to remove it.':'Tap empty gravel to place a '+type.toLowerCase()+'. Drag to move.')
+ }))
+ choices[0].setAttribute('aria-pressed','true')
+ undo=choice('Undo',()=>edit(past,future))
+ redo=choice('Redo',()=>edit(future,past))
+ updateEdits()
  choice('Done',()=>select(0))
 })
 action('Change water',()=>{window.markPlayed?.();state.water=min(100,state.water+30);refresh();persist();say('Fresh water added. Siphon leftover food for clearer water.');canvas.animate([{filter:'brightness(1.4)'},{filter:'none'}],800)})
@@ -231,7 +270,8 @@ canvas.onpointerdown=e=>{
    autoTool=mode!==0
  }
  if(mode===4){
- chosen=state.decor.find(m=>abs(x-m.x)<60&&abs(y-m.y+44)<91)
+ beforeEdit=arrangement();updateEdits()
+ chosen=state.decor.findLast(m=>abs(x-m.x)<60&&abs(y-m.y+44)<91)
  if(item==='Remove'){if(chosen)state.decor.splice(state.decor.indexOf(chosen),1);chosen=null}
  else if(!chosen&&state.decor.length<10){chosen={x:max(55,min(W-55,x)),y:max(465,min(547,y)),type:item};state.decor.push(chosen)}
  else if(!chosen)say('Room for ten decorations. Remove one first.')
@@ -256,13 +296,14 @@ canvas.onpointermove=e=>{if(!e.isPrimary)return;let p=pointer(e);cursor=p
  drag=p}
 canvas.onpointerup=e=>{
  if(!e.isPrimary)return
+ finishEdit()
  if(pressed&&!pressed.moved){
   if(mode===3)tapFish(pressed)
   else if(mode===0&&performance.now()-pressed.time<405)tap(pressed)
  }
  pressed=null;resetTool();if(e.pointerType!=='mouse')hover=null
 }
-canvas.onpointercancel=e=>{if(e.isPrimary){pressed=hover=null;resetTool()}}
+canvas.onpointercancel=e=>{if(e.isPrimary){finishEdit(true);pressed=hover=null;resetTool()}}
 canvas.onpointerleave=()=>{if(!drag){cursor=null;hover=null}}
 function advance(f,i,t,dt,interest){
  const a=state.fish[i]

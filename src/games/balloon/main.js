@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import {Balloon} from './logic.js'
 import {BalloonSound} from './sound.js'
 import {paint,sky,colors} from './scene.js'
@@ -13,7 +14,7 @@ $('.viewport').innerHTML=`
  <div id="puff-game" data-state="ready">
   <canvas id="puff-clouds" aria-hidden="true"></canvas>
   <canvas id="sky" aria-hidden="true"></canvas>
-  <div id="pump-handle" tabindex="0" role="slider" aria-label="Pump handle" aria-orientation="vertical" aria-keyshortcuts="ArrowUp ArrowDown" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
+  <div id="pump-handle" tabindex="0" role="slider" aria-label="Pump handle" aria-orientation="vertical" aria-keyshortcuts="ArrowUp ArrowDown Home End" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
   <button id="bank" type="button" aria-keyshortcuts="Enter" disabled>${icon('<path d="m4 13 5 5L20 6"/>')}Finish</button>
   <section id="puff-result" hidden aria-live="polite">
     <div id="puff-summary"></div>
@@ -36,7 +37,7 @@ const sound=new BalloonSound(),audio=$('#puff-sound'),handle=$('#pump-handle'),b
 const result=$('#puff-result'),again=$('#again'),copy=$('#puff-copy-score')
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 const format=n=>n.toLocaleString('en-US')
-let muted=read('puff-muted')===true
+let muted=!soundEnabled(read('puff-muted')!==true)
 let best=Number(read('puff-best'))||0, round=new Balloon(),color=0
 let drag=null,ended=0,frameId,L,ratio,prev,dirty=true
 let size=round.size,velocity=0,kick=0,kickSpeed=0,lastMove=0,flow=0
@@ -47,7 +48,7 @@ function speaker(){
   audio.setAttribute('aria-pressed',String(!muted))
 }
 audio.onclick=()=>{
-  muted=!muted;save('puff-muted',muted);speaker()
+  muted=!muted;save('puff-muted',muted);saveSound(!muted);speaker()
   if(muted)sound.silence()
   else sound.wake()
   audio.blur()
@@ -56,6 +57,10 @@ speaker()
 
 function align(){
   handle.style.transform='translate3d('+L.px+'px,'+(L.top+round.position*L.travel)+'px,0) translate(-50%,-50%)'
+  // A thumb can re-grip anywhere along the stroke, including the rod.
+  // The visible piston only moves by the distance actually dragged.
+  handle.style.setProperty('--stroke-top',-round.position*L.travel+'px')
+  handle.style.setProperty('--stroke-bottom',(round.position-1)*L.travel+'px')
   handle.setAttribute('aria-valuenow',Math.round(100*(1-round.position)))
   dirty=true
 }
@@ -140,7 +145,7 @@ function stroke(e){
   if(Math.abs(dy)<.8)return
   drag.y=e.clientY
   // Reversing direction always takes effect immediately, even beyond a stop.
-  moveTo(round.position+dy/L.travel)
+  moveTo(round.position+dy/L.travel*(e.shiftKey?.18:1))
 }
 handle.onpointermove=e=>{
   const samples=e.getCoalescedEvents?.()
@@ -197,10 +202,11 @@ window.addEventListener('keydown',e=>{
     if(!round.finished)settle()
     else if(performance.now()-ended>400)restart()
   }
-  if(round.finished||!['ArrowUp','ArrowDown'].includes(e.key))return
+  if(round.finished||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return
   e.preventDefault()
   if(!muted)sound.wake()
-  moveTo(round.position+(e.key==='ArrowDown'?1:-1)*(e.shiftKey ? .01 : .125))
+  if(e.key==='Home'||e.key==='End')moveTo(e.key==='Home'?1:0)
+  else moveTo(round.position+(e.key==='ArrowDown'?1:-1)*(e.shiftKey ? .01 : .125))
 })
 function suspend(){interrupt();sound.silence()}
 window.addEventListener('blur',suspend)

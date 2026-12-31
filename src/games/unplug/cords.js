@@ -98,7 +98,7 @@ function plug(c,x,y,size,lift,focus,lit){
   c.restore()
 }
 
-export function cables(c,L,board,selected,lift,focus,color,misses){
+export function cables(c,L,board,selected,lift,focus,color,misses,ruledOut){
   const {size:b,y,plugX,n}=L
   for(let i=0;i<3;i++){
     const x=plugX(n-1)+b*.806,v=y+(i-1)*b*.254
@@ -111,4 +111,14 @@ export function cables(c,L,board,selected,lift,focus,color,misses){
   })
   if(id!=null)cable(c,L,board.routes[id],board.phase,lift,color)
   for(let i=0;i<n;i++)plug(c,plugX(i),y,b,i===selected?lift/b:0,i===focus,i===selected?color:null)
+  for(const i of ruledOut){
+    if(i===selected&&color)continue
+    c.save();c.translate(plugX(i),y);c.scale(b,b)
+    oval(c,0,0,.36,.36,'#25192de6')
+    oval(c,0,0,.29,.29,'#bc3848')
+    c.lineCap='round'
+    c.beginPath();c.moveTo(-.12,-.12);c.lineTo(.12,.12);c.moveTo(-.12,.12);c.lineTo(.12,-.12)
+    line(c,'#ffe5c4',.09)
+    c.restore()
+  }
 }

@@ -2,6 +2,7 @@
 #unplug-game canvas{position:absolute;inset:0;width:100%;height:100%;max-height:none;pointer-events:none;border-radius:0}
 #unplug-game .unplug-plug{position:absolute;transform:translate(-50%,-50%);min-width:0;min-height:0;color:transparent;background:none;box-shadow:none;outline:none;margin:0;border:0;padding:0;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
 #unplug-game .unplug-plug:active{cursor:grabbing}
+#unplug-game .unplug-plug:disabled{cursor:not-allowed}
 #unplug-game .unplug-plug:focus-visible{outline:2px dashed #fffbde;border-radius:30%}
 #unplug-target,#unplug-end{position:absolute;left:50%;transform:translateX(-50%);color:#fff3cc;background:#251831ed;font-weight:800;text-align:center;box-shadow:0 4px 0 #33183147;white-space:nowrap}
 #unplug-target{top:1.7cqh;line-height:1.1;font-size:clamp(11px,min(3.6cqh,4.8cqw),25px);padding:.4em .94em;border-radius:2em}

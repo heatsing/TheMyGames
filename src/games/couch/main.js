@@ -1,7 +1,7 @@
 import {mount} from '../mini/shell.js'
 import {label,rect} from '../mini/art.js'
 import {rooms,slide,canTurn,delivered} from './logic.js'
-import {roomArt,target,couch,bumpEffect} from './art.js'
+import {roomArt,target,couch,bumpEffect,turnGuide} from './art.js'
 
 mount(api=>{
   const {w,h,portrait}=api
@@ -9,13 +9,13 @@ mount(api=>{
   const keys=new Set(),ink='#392545',paper='#fff8df'
   let index,total,room,x,y,a,vx,vy,spin,drag,hit,bangs,wait,complete,points,time,elapsed,active
   const moves=[]
-  let floor,keyStart
+  let floor,keyStart,preview
   const transform=(u,v)=>portrait?[450+(v-h/2)/scale,300-(u-w/2)/scale]:[450+(u-w/2)/scale,300+(v-h/2)/scale]
-  function hint(){api.hint('Drag the sofa onto HERE. Rotate in open space.')}
+  function hint(){api.hint('Drag to HERE. Green arrows mean room to turn.')}
   function load(){
     room=rooms[index];[x,y,a]=room.start
     vx=vy=bangs=wait=time=elapsed=points=0;spin=hit=drag=null
-    active=complete=false
+    active=complete=false;preview=null
     keys.clear();moves.length=0;keyStart=null;hint()
     api.score((portrait?'':'Room ')+(index+1)+'/5')
     api.buttons('Rotate','Undo','Reset')
@@ -160,6 +160,12 @@ mount(api=>{
     c.translate(-450,-300)
     c.drawImage(floor,0,0,900,600)
     target(c,room,time,portrait,complete)
+    if(!complete&&!spin){
+      if(!preview||preview.x!==x||preview.y!==y||preview.a!==a){
+        preview={x,y,a,clear:canTurn(room,x,y,a,1)}
+      }
+      turnGuide(c,x,y,a,preview.clear)
+    }
     couch(c,index,x,y,a,hit?.life||0,drag||spin)
     if(hit?.life)bumpEffect(c,hit.x,hit.y,hit.life)
     c.restore()

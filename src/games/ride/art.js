@@ -11,6 +11,9 @@ function fade(c,y,Y,...stops){
  let a=c.createLinearGradient(0,y,0,Y);stops.forEach((col,i)=>a.addColorStop(i/(stops.length-1),col));return a
 }
 export function gps(c,g,path,full=false){
+ // Sharpen street labels only while the expanded map is on screen.
+ const size=full?720:360
+ if(c.canvas.width!==size)c.canvas.width=c.canvas.height=size
  const p=g.p,w=c.canvas.width,h=c.canvas.height
  c.save()
  c.clearRect(0,0,w,h)
@@ -18,16 +21,26 @@ export function gps(c,g,path,full=false){
  c.fillStyle='#152c34';c.fillRect(0,0,360,360)
  c.translate(180,180)
  if(!full)c.rotate(-p.yaw)
- const zoom=full?.98:2.3
- c.scale(zoom,zoom);c.translate(full?-150:-p.x,full?-150:-p.z)
+ const zoom=full?.92:2.3
+ c.scale(zoom,zoom);c.translate(full?-140:-p.x,full?-150:-p.z)
  for(let i=0;i<6;i++){
    line(c,-7,i*60,307,i*60,13,'#587078');line(c,i*60,-7,i*60,307,13,'#587078')
-   if(full){txt(c,street[i],-10,i*60+3,9,'#cadddf','right');txt(c,avenue[i],i*60,-12,9,'#cadddf')}
+   if(full){txt(c,street[i],-10,i*60+3,10,'#cadddf','right');txt(c,avenue[i],i*60,-12,10,'#cadddf')}
  }
  c.lineJoin='round';c.lineCap='round'
  if(g.target){
   c.strokeStyle='#5affe0';c.lineWidth=full?5:4;c.beginPath();c.moveTo(p.x,p.z)
   path.forEach(q=>c.lineTo(q.x,q.z));c.stroke()
+  if(full)for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i]
+   if(dist(a,b)<34)continue
+   c.save()
+   c.translate((a.x+b.x)/2,(a.z+b.z)/2)
+   c.rotate(atan2(b.z-a.z,b.x-a.x))
+   c.beginPath();c.moveTo(-4,-5);c.lineTo(2,0);c.lineTo(-4,5)
+   c.strokeStyle='#052930';c.lineWidth=3;c.stroke()
+   c.restore()
+  }
   for(const [x,z] of [[g.target.x,g.target.z]]){
    circle(c,x,z,full?11:7,'#152b2d');circle(c,x,z,full?8:5,'#ffbe43')
   }
@@ -36,6 +49,14 @@ export function gps(c,g,path,full=false){
  c.beginPath();c.moveTo(0,-11);c.lineTo(7,8);c.lineTo(0,5);c.lineTo(-7,8);c.closePath()
  c.strokeStyle='#082123';c.lineWidth=3;c.stroke();c.fillStyle='#fff';c.fill()
  c.restore()
+ if(full&&g.target){
+  c.save()
+  c.scale(w/360,h/360)
+  const cue=guide(p,path)+'  ·  '+round(length(path))+' m to '+g.target.road
+  txt(c,cue,180,348,13,'#a4ffe6')
+  c.canvas.setAttribute('aria-label','Close map. '+cue)
+  c.restore()
+ }else if(c.canvas.getAttribute('aria-label')!=='Route map')c.canvas.setAttribute('aria-label','Route map')
 }
 // Keep the recovery action outside the moving HUD so a tap survives a GPS update.
 export function routeControl(root){
@@ -60,12 +81,26 @@ export function guide(p,path){
  const q=path[turn],d=dist(p,q),a=angle(atan2(q.x-p.x,p.z-q.z)-p.yaw)
  if(abs(a)>2.35)return '↶  Turn around'
  if(abs(a)>.57)return a<0?'←  Turn left':'Turn right  →'
- let next=path[turn+1]
- if(next&&d<50){
-   const delta=angle(atan2(next.x-q.x,q.z-next.z)-p.yaw)
-   if(abs(delta)>.72)return (delta<0?'←  Left':'Right  →')+' in '+Math.ceil(d)+' m'
+ // A route can contain several intersections on the same street. Report the
+ // first real turn, including all straight legs between here and the corner.
+ let meters=d
+ const heading=atan2(q.x-p.x,p.z-q.z)
+ for(let i=turn+1;i<path.length;i++){
+   const from=path[i-1],next=path[i]
+   const delta=angle(atan2(next.x-from.x,from.z-next.z)-heading)
+   if(abs(delta)>.72)return (delta<0?'←  Left':'Right  →')+' in '+Math.ceil(meters)+' m'
+   meters+=dist(from,next)
  }
  return '↑  Straight ahead'
+}
+
+// Canceling consumes a shift slot. Keep one-tap Resume and require a second,
+// explicit decision before changing either game's saved shift.
+export function cancelPrompt(sheet,kind){
+ const panel=sheet.querySelector('.paper')
+ panel.innerHTML='<h2>Cancel this '+kind+'?</h2><p>This counts toward your shift. You’ll lose the fare and tip.</p>'+
+  '<button class="mint" data-act="resume">Keep '+kind+'</button><button data-act="confirm-cancel">Yes, cancel '+kind+'</button>'
+ panel.querySelector('[data-act=resume]').focus({preventScroll:true})
 }
 export function rideArt(view,g,path,t,hold){
  const {ctx:c,w,h,hz}=view,p=g.p

@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {shopper,kg,pack,leave,balance,LIMIT,copyLoad,catchBag} from './rules.js'
+import {shopper,kg,pack,leave,balance,LIMIT,copyLoad,catchBag,swapBags} from './rules.js'
 
 const ink='#34253b',ivory='#fff8df',red='#f34b50',green='#04766d'
 const bags=['#ffc744','#fa6b55','#72d5a1','#f79aba','#69c8e8','#edb97c']
@@ -151,11 +151,16 @@ mount(api=>{
   const {w,h}=api,small=api.portrait
   const ground=h*.72,foot=h*.84,scale=small?1.11:1.25
   let s,t,lean,kick,drops,finish,weights
-  let startLoad,rescue,used,saved
+  let startLoad,rescue,used,saved,swapping,choice,history,cursor
   const windowTime=1.25
+  const armX=d=>w/2+d*(small?151:216),armY=foot-scale*225
   function stats(){
     api.score(sum(s)+' kg')
     if(s.phase!=='load')return
+    swapping=false;choice=cursor=null
+    const canSwap=s.left.length&&s.right.length&&s.left.length+s.right.length>2
+    if(canSwap)api.buttons('Walk home','Undo','Swap')
+    else api.buttons('Walk home','Undo')
     const diff=kg(s.left)-kg(s.right)
     const load=diff?Math.abs(diff)+' kg heavier on the '+(diff>0?'left':'right'):'Even load'
     api.hint(load+' · '+(s.left.length+s.right.length===2*LIMIT?'Ready to walk':'Tap either side to pack'))
@@ -170,18 +175,46 @@ mount(api=>{
       weights=[1,1,2,...Array.from({length:2*LIMIT-3},()=>1+Math.floor(Math.random()*4))]
       pack(s,-1,1);pack(s,1,1)
     }
-    stats()
-    api.buttons('Walk home','Undo')
+    history=[];stats()
+  }
+  function remember(load){
+    history.push(load)
+    if(history.length>32)history.shift()
+  }
+  function pick(d,i){
+    const arm=d<0?s.left:s.right
+    if(!arm[i])return
+    if(!choice||choice.d===d){
+      choice={d,i}
+      api.hint('Swap '+arm[i].weight+' kg with a bag on the '+(d<0?'right.':'left.'))
+      api.tone(520,.09)
+      return
+    }
+    const before=copyLoad(s)
+    if(swapBags(s,d<0?i:choice.i,d>0?i:choice.i)){
+      remember(before);kick=1;stats()
+      api.tone(350,.14,'triangle',.08,740)
+    }
   }
   function take(side){
+    const before=copyLoad(s)
     if(pack(s,side,next())){
+      remember(before)
       kick=1;api.tone(350+sum(s)*12,.1,'triangle',.11,510)
       stats()
     }else api.tone(100,.1)
   }
   function action(i){
     if(s.phase!=='load')return
+    if(swapping){stats();return}
+    if(i===2){
+      swapping=true;api.buttons('Cancel swap')
+      cursor=small?null:{d:-1,i:0}
+      api.hint(small?'Pick one bag on each arm to trade places.':'Pick a bag on each arm. Click or use arrows and Enter.')
+      return
+    }
     if(i===1){
+      if(history.length){s=history.pop();stats();return}
       const arm=(s.left.at(-1)?.id??-1)>(s.right.at(-1)?.id??-1)?s.left:s.right
       if(s.left.length+s.right.length>1){arm.pop();stats()}
       return
@@ -198,11 +231,35 @@ mount(api=>{
     api.hint('Caught it! Keep your balance.')
   }
   return {reset,action,
-    down(x){if(rescue)return attempt(x<w/2?-1:1);if(s.phase==='load')take(x<w/2?-1:1);else lean=steer(x)},
+    down(x,y){
+      const d=x<w/2?-1:1
+      if(rescue)return attempt(d)
+      if(swapping){
+        cursor=null
+        if(Math.abs(x-armX(d))<80)pick(d,Math.round((y-armY)/60)-1)
+        return
+      }
+      if(s.phase==='load')take(d)
+      else lean=steer(x)
+    },
     move(x){if(!rescue&&s.phase==='walk')lean=steer(x)},
     up(){lean=0},cancel(){lean=0},
     key(code,pressed){
       const d=code==='ArrowLeft'?-1:code==='ArrowRight'?1:0
+      if(swapping){
+        if(!pressed)return
+        cursor??={d:-1,i:0}
+        if(d)cursor={d,i:0}
+        if(code==='ArrowUp'||code==='ArrowDown'){
+          const count=(cursor.d<0?s.left:s.right).length
+          cursor.i=(cursor.i+count+(code==='ArrowUp'?-1:1))%count
+        }
+        if(code==='Enter'){
+          pick(cursor.d,cursor.i)
+          if(swapping)cursor={d:-cursor.d,i:0}
+        }
+        return
+      }
       if(!d)return
       if(rescue){if(pressed)attempt(d);return}
       if(s.phase==='load'&&pressed)take(d)
@@ -240,7 +297,7 @@ mount(api=>{
     },
     draw(c){
       const full=s.left.length+s.right.length===2*LIMIT
-      const offer=full?'All packed!':'Next bag  '+next()+' kg'
+      const offer=swapping?'Swap bags':full?'All packed!':'Next bag  '+next()+' kg'
       street(c,w,h,ground,s.distance*16,small?null:s.phase==='load'?offer:'')
       c.save();c.translate(w/2,foot+(s.phase==='walk'?Math.cos(20*t)*3:0));c.scale(scale,scale)
       hero(c,s,t,kick)
@@ -257,8 +314,20 @@ mount(api=>{
           label(c,offer,w/2,41,23,ink)
         }
         for(const d of [-1,1]){
-          const x=w/2+d*(small?151:216),y=foot-scale*225
+          const x=armX(d),y=armY
           const arm=d<0?s.left:s.right
+          if(swapping){
+            rect(c,x-58,y-25,116,50,green,ink,3.5,18)
+            label(c,kg(arm)+' kg',x,y,22,ivory)
+            arm.forEach((b,i)=>{
+              const by=y+(i+1)*60,chosen=choice?.d===d&&choice.i===i
+              rect(c,x-68,by-27,136,54,chosen?'#ffcf65':ivory,chosen?green:ink,chosen?5:3,16)
+              if(cursor?.d===d&&cursor.i===i)rect(c,x-63,by-22,126,44,null,'#195fca',4,11)
+              tote(c,b,x-41,by-20,0,.54)
+              label(c,b.weight+' kg',x+18,by,23,ink)
+            })
+            continue
+          }
           rect(c,x-58,y-25,116,50,arm.length<LIMIT?ivory:'#ffcf65',ink,3.5,18)
           if(arm.length<LIMIT){
             circle(c,x-34,y,16,green)

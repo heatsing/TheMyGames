@@ -146,8 +146,9 @@ function example(c,x,y,k,hair,colors,title,detail,mood='smile'){
   label(c,detail,-4,125,25,ink)
   c.restore()
 }
-function clippers(c,x,y,k,on){
+function clippers(c,x,y,k,on,detail){
   c.save();c.translate(x,y);c.scale(k,k);c.rotate(-.28)
+  if(detail)c.scale(.52,.85)
   rect(c,-21,0,42,100,'#fc614b',ink,4,19)
   rect(c,-15,11,12,61,'#ffc299',null,0,7)
   rect(c,-23,1,46,17,'#6492ac',ink,3,4)
@@ -162,7 +163,11 @@ mount(api=>{
   const {w,h,portrait:small}=api
   const k=small?1:1.23,cx=small?240:532,cy=small?424:302
   let style,palette,target,hair,drag,cursor,t,actionTime,flinch,score,finished,parts,buzz,head,before,undo
-  let mood,speech,until,original,compare
+  let mood,speech,until,original,compare,detail
+  function tools(){
+    api.buttons('Done',...(undo.length?['Undo']:[]),detail?'Wide blade':'Fine blade')
+    api.hint(detail?'Use the narrow blade around ears and edges.':'Drag the blade to match the photo. Mind the sneezes!')
+  }
   const comments={worry:'Easy!',panic:'MY HAIR!',delight:'Love it!'}
   function react(){
     const next=reaction(hair,target)
@@ -176,17 +181,16 @@ mount(api=>{
       style=(style===undefined?Math.floor(Math.random()*styles.length):(style+1)%styles.length)
       palette=colors[Math.floor(Math.random()*colors.length)]
     }
-    before=undo=null
+    before=null;undo=[];detail=false
     hair=grow();target=hair.map((_,i)=>wanted(angle(i),style))
     original=hair.slice();compare=false;mood='smile';until=0;speech=''
     t=buzz=score=0;flinch=false;finished=false;drag=false;parts=[];cursor=null
     actionTime=4+Math.random()*2;head={x:cx,y:cy,a:0}
-    api.hint('Drag the blade to match the photo. Mind the sneezes!')
-    api.score('');api.buttons('Done')
+    api.score('');tools()
   }
   function cut(x,y){
     const u=(x-head.x)/k,v=(y-head.y)/k,cs=Math.cos(head.a),sn=Math.sin(head.a)
-    const pieces=trim(hair,u*cs+v*sn,v*cs-u*sn)
+    const pieces=trim(hair,u*cs+v*sn,v*cs-u*sn,detail?8:17)
     if(pieces.length&&buzz<=0){
       buzz=.065
       api.tone(104+Math.random()*18,.06,'sawtooth',.024,84)
@@ -198,7 +202,7 @@ mount(api=>{
   }
   function move(x,y){
     if(!drag||finished)return
-    const n=Math.max(1,Math.ceil(Math.hypot(x-cursor.x,y-cursor.y)/7))
+    const n=Math.max(1,Math.ceil(Math.hypot(x-cursor.x,y-cursor.y)/(detail?3:7)))
     for(let i=1;i<=n;i++)cut(cursor.x+(x-cursor.x)*i/n,cursor.y+(y-cursor.y)*i/n)
     react()
     cursor={x,y}
@@ -208,9 +212,10 @@ mount(api=>{
     drag=false
     if(cancel){hair=before;parts=[];mood=reaction(hair,target);until=0}
     else if(hair.some((d,i)=>d<before[i])){
-      // Only replace the last real stroke. A stray tap in thin air is free.
-      undo=before
-      api.buttons('Done','Undo')
+      // A sneeze can ruin several short strokes. Empty taps cost nothing.
+      undo.push(before)
+      if(undo.length>32)undo.shift()
+      tools()
     }
     before=null
   }
@@ -262,10 +267,10 @@ mount(api=>{
     }
     for(const p of parts)oval(c,p.x,p.y,3,p.l,palette[0],null,0,p.a)
     if(drag){
-      circle(c,cursor.x,cursor.y,17*k,'#ffed992f',paper,2)
-      clippers(c,cursor.x,cursor.y,k,true)
+      circle(c,cursor.x,cursor.y,(detail?8:17)*k,'#ffed992f',paper,2)
+      clippers(c,cursor.x,cursor.y,k,true,detail)
     }
-    else if(!parts.length)clippers(c,small?w-76:154,h-152,1.16,false)
+    else if(!parts.length)clippers(c,small?w-76:154,h-152,1.16,false,detail)
     c.restore()
   }
   return {reset,step,draw,staticFrame:()=>finished?(compare?'before':'target'):null,
@@ -280,9 +285,13 @@ mount(api=>{
         }else reset(i===1)
         return
       }
-      if(i===1&&undo){
-        hair=undo;undo=null;parts=[];mood=reaction(hair,target);until=0
-        api.buttons('Done');api.tone(230,.18,'triangle',.09,720)
+      if(i===1&&undo.length){
+        hair=undo.pop();parts=[];mood=reaction(hair,target);until=0
+        tools();api.tone(230,.18,'triangle',.09,720)
+        return
+      }
+      if(i!==0){
+        detail=!detail;tools();api.tone(detail?680:410,.07,'triangle',.06)
         return
       }
       finished=true;drag=false;score=match(hair,style)

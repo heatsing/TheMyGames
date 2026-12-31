@@ -4,8 +4,8 @@ import {Cab,cash,names} from './trip.js'
 import {View} from '../ride/render.js'
 import {driverView} from './gpu.js'
 import {route,length,clamp} from '../ride/city.js'
-import {guide,gps,routeControl} from '../ride/art.js'
-import {startAudio,ding,hum} from '../ride/sound.js'
+import {guide,gps,routeControl,cancelPrompt} from '../ride/art.js'
+import {startAudio,ding,hum,soundControl} from '../ride/sound.js'
 import {createScene} from './art.js'
 
 const $=q=>document.querySelector(q),root=$('.viewport')
@@ -81,6 +81,7 @@ function show(){
  sheet.hidden=!body
  sheet.innerHTML=body?'<div class="paper"><small>'+tag+'</small><h2>'+title+'</h2>'+body+'</div>':''
  sheet.scrollTop=0
+ if(paused||s==='offers')soundControl(sheet)
  hud(path())
 }
 function act(a){
@@ -90,7 +91,8 @@ function act(a){
   hint=g.t+5
  }else if(a==='skip')g.batch++
  else if(a==='resume')paused=big=false
- else if(a==='cancel'){paused=false;g.finish(true)}
+ else if(a==='cancel')return cancelPrompt(sheet,'trip')
+ else if(a==='confirm-cancel'&&paused&&g.ride){paused=false;g.finish(true)}
  else if(a==='reset'&&g.road){paused=big=false;g.reset();warn(g.target?'Back on course':'Recentered')}
  else if(a==='park'){if(g.near)g.tick(.001,{park:true},warn)}
  else if(a.startsWith('name')){
@@ -201,7 +203,18 @@ function hud(path){
   if(speed.textContent!==reading)speed.textContent=reading
  }
  if(info.dataset.msg!==msg){info.innerHTML=msg;info.dataset.msg=msg}
- if(bay)info.style.setProperty('--car',clamp(50-bay.ahead*100/18,0,100)+'%')
+ if(bay){
+  info.style.setProperty('--car',clamp(50-bay.ahead*100/18,0,100)+'%')
+  // Approximate the coast after release using road grip and curb deceleration.
+  // Keep the real marker and the game's precision test independent of this cue.
+  const decel=(3.8+.16*Math.abs(p.speed))*(g.rain?.78:1)+(p.parking?10:6)
+  const remaining=bay.ahead-p.speed*Math.abs(p.speed)/(2*decel)
+  const ready=g.near&&Math.abs(remaining)<=2.5
+  const tip=info.querySelector('.perk')
+  const cue=ready?(p.parking?'On target':'Release now')+' · +50¢':'Stop in green · +50¢'
+  if(tip.textContent!==cue)tip.textContent=cue
+  info.querySelector('.bay').classList.toggle('ready',ready)
+ }
 }
 let last=0,lastSave=0,slow=0,smooth=0,lastPhysics=0
 function physics(){

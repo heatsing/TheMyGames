@@ -21,12 +21,16 @@ body.courier main .stage[data-i] .gamebar .actions #pause{width:36px;height:34px
 .courier #sheet.dispatch{justify-content:flex-start;padding-left:clamp(14px,5vw,110px);background:linear-gradient(90deg,#091c3066,transparent)}
 .courier .paper{width:min(356px,100%);background:#102930f7;border:1px solid #ffffff44;color:#fff;box-shadow:0 16px 52px #00192350;border-radius:26px;padding:21px;display:grid;gap:11px;margin-block:auto;text-align:left}
 .courier .paper h2{margin:0;font:900 28px/1.12 N,sans-serif;letter-spacing:-.8px;color:white}
+.courier .paper h2:has(#city-sound){display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:clamp(20px,6vw,26px)}
+body.courier .stage[data-i] .viewport #city-sound{width:auto;flex:none;padding:8px 9px;font-size:13px}
 .courier .paper>small{font-size:12px;letter-spacing:1.5px;color:#83f0d4;text-transform:uppercase}
 .courier .paper p{line-height:1.45;font-size:14px;color:#d5e2e6;margin:0;padding:0}
 .courier .paper .pair,.courier .pad{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .courier .pad{grid-template-columns:repeat(3,1fr)}
 .courier .stars{color:#ffc556;font-size:27px}
 .courier #pin{text-align:center;letter-spacing:8px;font-size:26px}
+.courier #pin[aria-invalid=true]{color:#ffab99;text-decoration:underline wavy;font-size:26px}
+body.courier .stage[data-i] .viewport button.correct-pin{background:#ffab99;color:#401a19}
 body.courier .stage[data-i] .viewport button{font:800 15px/1.3 N,Arial,sans-serif;color:white;border:1px solid #ffffff22;box-shadow:none;border-radius:13px;background:#28444b;padding:11px 12px;cursor:pointer;margin:0;width:100%;transition:background .14s;touch-action:manipulation}
 body.courier .stage[data-i] .viewport button.mint{background:#7bf1ca;color:#0d2a2c}
 body.courier .stage[data-i] .viewport #reroute{position:absolute;right:14px;bottom:14px;width:auto;box-shadow:0 3px 12px #05171c66}

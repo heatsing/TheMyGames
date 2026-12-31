@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import './style.css'
 import {items} from './items.js'
 import {BurnField} from './fire.js'
@@ -26,7 +27,7 @@ async function start() {
   const feedback = document.getElementById('feedback-dialog')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const scene = new Scene(canvas,table)
-  const sound = new SunSound(read('sun-sound') !== 'off')
+  const sound = new SunSound(soundEnabled(read('sun-sound') !== 'off'))
   const saved = read('sun-complete')
   const collection = read('sun-charms')
   const found = new Set(charmIds.filter(i=>Array.isArray(collection) && collection.includes(i)))
@@ -38,6 +39,16 @@ async function start() {
   const drafts = items.map((_,i)=>readDraft(read('sun-draft-'+i),BurnField.cellCount))
   let mirror=read('sun-mirror')===true
   ui.mirror.setAttribute('aria-pressed',mirror)
+  const nibs=[['Medium',7.2],['Bold',13],['Fine',4.3]]
+  let nib=Math.max(0,nibs.findIndex(([name])=>name===read('sun-nib')))
+  function showNib(){
+    const [name,radius]=nibs[nib]
+    ui.nib.style.setProperty('--nib',Math.round(radius*1.6)+'px')
+    ui.nib.textContent=name
+    ui.nib.title=name+' stroke. Tap for '+nibs[(nib+1)%nibs.length][0].toLowerCase()+'.'
+    ui.nib.setAttribute('aria-label',ui.nib.title)
+  }
+  showNib()
   const keys = new Set()
   const fingers = new Map()
   const lens = {x:280,y:160,focus:0,heat:0,tilt:0}
@@ -117,6 +128,7 @@ async function start() {
     const material = items[index].material
     const field = new BurnField(original,material,seed,mode!=='burn')
     field.mirror=mode==='draw' && mirror
+    if (mode==='draw') field.nibRadius=nibs[nib][1]
     if (memo) field.restore(memo.state)
     else if (draft) {
       field.level.set(draft.level)
@@ -148,6 +160,13 @@ async function start() {
 
   for (const [button,key] of [[ui.burn,'burn'],[ui.etch,'draw'],[ui.trace,'trace']]) {
     button.onclick=()=>{ if (mode!==key) choose(index,key) }
+  }
+  ui.nib.onclick=()=>{
+    if (mode!=='draw' || holding() || pinch) return
+    nib=(nib+1)%nibs.length
+    board.field.nibRadius=nibs[nib][1]
+    save('sun-nib',nibs[nib][0])
+    showNib()
   }
   ui.mirror.onclick=()=>{
     if (mode!=='draw' || holding() || pinch) return
@@ -201,7 +220,7 @@ async function start() {
   ui.reset.onclick=resetBoard
   // A swipe can suppress the next compatibility click. Activate on touch
   // release, including over the nested SVG, then suppress the duplicate.
-  for (const button of [ui.undo,ui.redo,ui.reset,ui.burn,ui.trace,ui.etch,ui.mirror,ui.prev,ui.next,ui.objects,ui.download,ui.fit,ui.audio]) {
+  for (const button of [ui.undo,ui.redo,ui.reset,ui.burn,ui.trace,ui.etch,ui.nib,ui.mirror,ui.prev,ui.next,ui.objects,ui.download,ui.fit,ui.audio]) {
     button.addEventListener('touchend',e=>{
       if (!e.cancelable || e.touches.length || e.changedTouches.length!==1 || button.disabled) return
       const {clientX,clientY}=e.changedTouches[0]
@@ -239,6 +258,7 @@ async function start() {
   }
   ui.audio.onclick=()=>{
     sound.setEnabled(!sound.enabled)
+    saveSound(sound.enabled)
     save('sun-sound',sound.enabled?'on':'off')
     showSound()
     sound.pick()

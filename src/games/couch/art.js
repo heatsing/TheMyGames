@@ -89,6 +89,22 @@ export function target(c,room,time,tall,success){
   for(const d of [-1,1])poly(c,[0,22*d+y0,-9,32*d+y0,9,32*d+y0],'#efffaa')
   c.restore()
 }
+// Green arrows preview a clockwise turn. Crosses use the clearance check
+// across the whole arc, including corners that only snag mid-rotation.
+export function turnGuide(c,x,y,a,clear){
+  c.save();c.translate(x,y);c.rotate(a)
+  const accent=clear?'#08705d':'#b4233b'
+  c.setLineDash([8,6])
+  rect(c,-D/2,-L/2,D,L,clear?'#4ff7be4d':'#fb293944',accent,3.5,16)
+  c.setLineDash([])
+  for(let i=0;i<2;i++){
+    c.rotate(Math.PI)
+    circle(c,0,-68,16,accent,'#fffbdf',2.4)
+    if(clear)poly(c,[-9,-71,1,-71,1,-77,10,-68,1,-59,1,-65,-9,-65],'#fffbdf')
+    else for(const d of [-1,1])line(c,6*d,-74,-6*d,-62,'#fffbdf',4)
+  }
+  c.restore()
+}
 export function couch(c,id,x,y,a,bump,raised){
   c.save();c.translate(x,y);c.rotate(a)
   const [dark,base,light,shade]=themes[id]

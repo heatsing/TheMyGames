@@ -1,5 +1,6 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import './style.css'
-import {Delivery,clamp,orders} from './logic.js'
+import {Delivery,clamp,orders,paceAt,skidSpeed} from './logic.js'
 import {makeBowl} from './bowl.js'
 import {ServiceAudio} from './sound.js'
 import {restaurant} from './world.js'
@@ -17,7 +18,7 @@ $('.viewport').innerHTML=`
     <canvas id="spill-room"></canvas><canvas id="spill-bowl"></canvas>
     <div id="spill-hint">Hold to walk · Slide to steer · Let go to stop</div>
     <div id="spill-status" hidden>
-      <div id="spill-meter"><span></span><i></i></div>
+      <div id="spill-meter"><span></span><i></i><b id="spill-pace"></b></div>
       <div id="spill-warning" role="status"></div>
     </div>
     <div id="spill-panel" hidden></div>
@@ -25,8 +26,9 @@ $('.viewport').innerHTML=`
 const game=$('#spill-game'),panel=$('#spill-panel'),pauseButton=$('#spill-pause')
 const soundButton=$('#spill-audio'),route=$('#spill-route'),hint=$('#spill-hint')
 const meter=$('#spill-meter'),amount=meter.querySelector('span'),warning=$('#spill-warning')
+const pace=$('#spill-pace')
 const bowl=makeBowl($('#spill-bowl')),audio=new ServiceAudio()
-let sound=window.read('spill-muted')!==true
+let sound=soundEnabled(window.read('spill-muted')!==true)
 let g,world,state,aim=0,pointer=null,clock=0,previous=0,frameId,arrived=0
 const keys=new Set()
 function fallback(){
@@ -123,7 +125,10 @@ function draw(lost=0){
     meter.style.setProperty('--full',percent+'%')
     meter.classList.toggle('low',percent<60)
   }
-  const text=g.over?'':g.sliding?'Whoa!':g.wetAhead?(g.vy<=1.25?'Wet floor · Easy does it':pointer?'Wet floor · Slide down to slow':'Wet floor · Hold ↓ to slow'):''
+  const current=g.pace
+  if(pace.textContent!==current)pace.textContent=current
+  pace.classList.toggle('careful',g.speed<skidSpeed&&!g.sliding&&!g.stun)
+  const text=g.over?'':g.sliding?'Whoa!':g.wetAhead?(g.speed<skidSpeed?'Wet floor · Easy does it':pointer?'Wet floor · Slide down to slow':'Wet floor · Hold ↓ to slow'):''
   if(warning.textContent!==text)warning.textContent=text
 }
 function resize(){
@@ -145,7 +150,7 @@ function frame(now){
       const held=pointer||keys.has('Space')||keys.has('ArrowUp')||keys.has('KeyW')
       const slow=keys.has('ArrowDown')||keys.has('KeyS')
       const rush=keys.has('ShiftLeft')||keys.has('ShiftRight')
-      const speed=held?(rush?3.1:slow?1.05:pointer?.speed??1.85):0
+      const speed=slow?1.05:held?(rush?3.1:pointer?.speed??1.85):0
       const stride=Math.floor(g.stride)
       const event=g.advance(dt,aim,speed)
       lost=event.lost
@@ -165,15 +170,15 @@ game.onpointerdown=e=>{
   if(e.button!==0||pointer||!panel.hidden||panel.contains(e.target))return
   e.preventDefault()
   game.setPointerCapture(e.pointerId)
-  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,speed:1.85}
+  const {top,height}=game.getBoundingClientRect(),y=e.clientY-top
+  pointer={id:e.pointerId,x:e.clientX,top,y,height,speed:paceAt(y,y,height)}
   start()
 }
 game.onpointermove=e=>{
   if(e.pointerId!==pointer?.id)return
   aim=clamp(aim+(e.clientX-pointer.x)*3.35/Math.min(game.clientWidth,650),-1.16,1.16)
   pointer.x=e.clientX
-  const dy=(pointer.y-e.clientY)/Math.min(130,game.clientHeight*.25)
-  pointer.speed=1.85+clamp(dy,-1,1)*(dy>0?1.25:.9)
+  pointer.speed=paceAt(pointer.y,e.clientY-pointer.top,pointer.height)
 }
 game.onpointerup=game.onpointercancel=game.onlostpointercapture=e=>{
   if(pointer?.id===e.pointerId)pointer=null
@@ -197,7 +202,7 @@ window.addEventListener('keyup',e=>keys.delete(e.code))
 pauseButton.onclick=pause
 soundButton.onclick=()=>{
   sound=!sound
-  window.save('spill-muted',!sound)
+  window.save('spill-muted',!sound);saveSound(sound)
   if(!sound)audio.mute()
   else if(state==='playing')audio.wake()
   soundIcon();soundButton.blur()

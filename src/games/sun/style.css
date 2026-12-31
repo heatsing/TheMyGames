@@ -40,6 +40,17 @@
 .ps-label.drawing :is(span,div) {display:none}
 .ps .ps-label .ps-mirror {font-size:13px;gap:4px;padding:0 9px;min-height:38px;margin:-7px -10px -7px 0;border-radius:13px;background:#ecddc0;color:#55321f}
 .ps .ps-label .ps-mirror[aria-pressed=true] {color:#fff;background:#335f57}
+.ps .ps-label .ps-nib {width:94px;padding:0;margin-block:-7px;min-height:38px;font-size:13px;background:#ecddc0;color:#55321f;border-radius:13px}
+.ps .ps-label .ps-nib::before {content:"";background:currentColor;width:var(--nib);height:var(--nib);border-radius:50%}
+@media(max-width:1070px) {
+  .ps .ps-label .ps-nib {width:38px;gap:0;font-size:0}
+  .ps .ps-label.drawing {column-gap:5px}
+}
+@media(max-width:370px), (max-width:535px) and (orientation:landscape) {
+  .ps .ps-label.drawing {padding-inline:6px}
+  .ps .ps-label.drawing b {font-size:12px;max-width:57px}
+  .ps .ps-label.drawing .ps-mirror {margin-inline-end:0}
+}
 @media(max-width:880px){
   .ps .ps-label .ps-mirror {font-size:0;gap:0;padding:0 8px;margin-inline-end:-7px}
 }

@@ -8,6 +8,14 @@ body.river main.wrap .stage[data-i="8"] #fishinfo{font-size:clamp(12px,1.6vw,15p
 body.river main.wrap .stage[data-i="8"] #status{pointer-events:none;color:#d5eee9}
 body.river main.wrap .stage[data-i="8"] .drawer{margin:5px auto 0;max-width:900px}
 body.river main.wrap .stage[data-i="8"] .drawer:empty{display:none}
+body.river main.wrap .stage[data-i="8"] .drawer button[aria-pressed=true]{background:#99f8cf;color:#092d31}
+body.river main.wrap .stage[data-i="8"] .drawer button:disabled{opacity:.45;cursor:default}
+@media(max-width:550px){
+ body.river main.wrap .stage[data-i="8"] .drawer:has(button[aria-pressed=true]){
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:98%;
+ }
+ body.river main.wrap .stage[data-i="8"] .drawer:has(button[aria-pressed=true]) button{padding-inline:2px}
+}
 body.river main.wrap .stage[data-i="8"].watching .viewport{container-type:normal}
 body.river main.wrap .stage[data-i="8"].watching .viewport #play{width:100%;position:fixed;background:black;z-index:6}
 body.river main.wrap .stage[data-i="8"].watching #play canvas{width:min(100vw,calc(100dvh * var(--tank,1.93)));height:auto;max-height:100dvh}

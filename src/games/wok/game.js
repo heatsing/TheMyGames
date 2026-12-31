@@ -167,6 +167,16 @@ export class Kitchen {
   get pouringStage() { return this.stage === 'oil' || this.stage === 'sauce' }
   get goal() { return this.stage === 'oil' ? this.dish.oil : this.dish.dose }
   get tolerance() { return this.dish.tolerance }
+  get catchGuide() {
+    if (!this.air) return null
+    // Use the same limits as move(). Difficult tosses can drift past the
+    // end of the stove, but the player can still center the nearest edge.
+    const x = clamp(this.landing, -165, 165)
+    const aligned = abs(x - this.pan) <= 40
+    const rail = v => clamp((v + 165) / 330, 0, 1)
+    return {x, aligned, zone:[rail(x - 40), rail(x + 40)], cursor:rail(this.pan),
+      cue:aligned ? 'Hold steady' : this.pan < x ? 'Right →' : '← Left'}
+  }
   get zone() {
     if (this.pouringStage) return [(this.goal - this.tolerance) / 24, (this.goal + this.tolerance) / 24]
     return [.65 - this.dish.width / 2, .65 + this.dish.width / 2]

@@ -11,6 +11,14 @@ export function following({floor,slot}){
 export function holdBand(floor){
   return {start:.516,end:.647-.005*(floor-1),ideal:.616-.0027*(floor-1)}
 }
+// Estimate the gap from the gold line in milliseconds. Each red/blue egg
+// has its own ledge and acceleration, so a fixed pixel offset won't work.
+export function timingOffset({floor,slot,g,pressY}){
+  if(pressY===null)return null
+  const start=ledge(floor,slot)
+  const time=y=>Math.sqrt(2*Math.max(0,y-start)/g)
+  return Math.round((time(pressY)-time(holdBand(floor).ideal))*100)*10
+}
 export function fall(floor=1,slot=0){
   const y=ledge(floor,slot),pair=ledges[floor-1].length===2
   // Keep velocity at the catch line consistent when a lower ledge starts

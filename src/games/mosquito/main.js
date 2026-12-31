@@ -205,6 +205,8 @@ function hum(api){
 mount(api=>{
   const {w,h}=api,voices=Array.from({length:3},()=>hum(api))
   let bugs,t,phase,timer,hits,bites,points,light,swipe,gain,lastSound,drag,limit
+  let targetPoint,streak,longest
+  const directions=new Set()
   const silence=()=>voices.forEach(fx=>fx.stop())
   const leftAlive=()=>bugs.filter(p=>!p.out).length
   function display(){
@@ -222,6 +224,7 @@ mount(api=>{
   }
   function reset(){
     silence()
+    directions.clear();targetPoint=null;streak=longest=0
     bugs=swarm(w,h,0)
     const p=bugs[0]
     p.x=w*.48;p.y=h*.39;p.dir=.12
@@ -232,7 +235,7 @@ mount(api=>{
     drag=null
     gain=score
     phase=gain?'hit':'bite';timer=1.06
-    if(!gain)bites++
+    if(!gain){bites++;streak=0}
     silence()
     api.tone(gain?180:500,.2,gain?'triangle':'sine',.11,gain?40:200)
     display()
@@ -249,7 +252,7 @@ mount(api=>{
     swipe={x,y,t:0}
     const hit=hitBug(bugs,x,y,Math.min(windowTime(hits),timer))
     if(!hit){
-      swipe.miss=true
+      swipe.miss=true;streak=0
       timer=Math.max(0,timer-.34)
       for(const p of bugs)if(!p.out&&!p.stunned)p.dir=Math.atan2(p.y-y,p.x-x)
       api.tone(120,.12,'triangle',.08,50)
@@ -258,6 +261,7 @@ mount(api=>{
     const {target,score}=hit
     voices[target.voice].stop()
     if(score){
+      longest=Math.max(longest,++streak)
       points+=score;hits++;target.points=score;target.since=t
       if(!leftAlive()){finish(score);return}
       api.tone(170,.14,'triangle',.11,53)
@@ -267,7 +271,17 @@ mount(api=>{
   }
   return {
     reset,action:lamp,pause:silence,dispose:silence,
+    accepts:code=>code.startsWith('Arrow')||code==='Enter',
+    key(code,down){
+      if(!down){directions.delete(code);return}
+      targetPoint??={x:w/2,y:h*.4}
+      if(code==='Enter'){
+        if(phase==='lit')strike(targetPoint.x,targetPoint.y)
+        else lamp()
+      }else directions.add(code)
+    },
     down(x,y){
+      targetPoint=null
       if(phase==='lit')strike(x,y)
       else if(phase==='dark'||phase==='ready'){
         lamp()
@@ -282,6 +296,13 @@ mount(api=>{
     cancel(){drag=null},
     step(dt){
       t+=dt
+      if(targetPoint&&directions.size){
+        const dx=directions.has('ArrowRight')-directions.has('ArrowLeft')
+        const dy=directions.has('ArrowDown')-directions.has('ArrowUp')
+        const step=dt*440/(Math.hypot(dx,dy)||1)
+        targetPoint.x=Math.max(28,Math.min(w-28,targetPoint.x+dx*step))
+        targetPoint.y=Math.max(100,Math.min(h-30,targetPoint.y+dy*step))
+      }
       if(swipe&&(swipe.t+=dt)>.45)swipe=null
       if(phase==='ready'){
         const p=bugs[0]
@@ -309,8 +330,8 @@ mount(api=>{
         if(sound)lastSound=t
         if(timer<=0)finish(0)
       }else if(timer<=0){
-        if(hits===goal)api.end('Sweet dreams!',hits+' mosquitoes caught. '+bites+' bites.',points)
-        else if(bites===3)api.end('Midnight snack!',hits+' swatted before the third bite.',points)
+        if(hits===goal)api.end('Sweet dreams!',hits+' mosquitoes caught. '+bites+' bites. Best streak: '+longest+'.',points)
+        else if(bites===3)api.end('Midnight snack!',hits+' swatted before the third bite. Best streak: '+longest+'.',points)
         else{
           phase='dark';timer=5.5;bugs=swarm(w,h,hits)
           display()
@@ -346,6 +367,19 @@ mount(api=>{
           if(phase==='lit'&&p.out)label(c,'+'+p.points,p.x,p.y-24-(t-p.since)*34,24,gold,'center',ink,5)
           if(fake)label(c,'Again!',Math.max(64,Math.min(w-64,p.x)),Math.max(105,p.y-55),24,gold,'center',ink,5)
         }
+      }
+      if(targetPoint&&(ready||dark||phase==='lit')){
+        const {x,y}=targetPoint
+        circle(c,x,y,39,null,ink,6);circle(c,x,y,39,null,cream,3)
+        circle(c,x,y,4,gold,ink,2)
+        for(const d of [-1,1]){
+          line(c,x,y+27*d,x,y+48*d,cream,4)
+          line(c,x+27*d,y,x+48*d,y,cream,4)
+        }
+      }
+      if(streak>1){
+        rect(c,w/2-82,h-49,164,37,ink,gold,2,18)
+        label(c,streak+' in a row!',w/2,h-30,21,gold)
       }
       if(swipe)racket(c,swipe.x,swipe.y,swipe.t/.45)
       const panelW=Math.min(w-28,452),left=(w-panelW)/2

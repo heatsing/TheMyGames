@@ -1,4 +1,5 @@
-import {Flight,clamp,deg,minimumPower,recordGap,repeatPull} from './logic.js'
+import {soundEnabled,saveSound} from '../sound.js'
+import {Flight,clamp,deg,minimumPower,recordGap,repeatPull,validPull} from './logic.js'
 import {layout,Scene} from './scene.js'
 import {FlightAudio} from './sound.js'
 import './style.css'
@@ -17,6 +18,7 @@ $('.viewport').innerHTML=`
   <canvas id="hen-scene" tabindex="0" role="application" aria-label="Angry Chicken. Drag back and down, then release. Or hold Space to pull and release it to launch. Up and Down adjust the angle. Escape pauses."></canvas>
   <div id="hen-pull" hidden><span></span><i></i></div>
   <div id="hen-distance" aria-hidden="true" hidden><span>0</span><small>m</small><div id="hen-gap" hidden></div></div>
+  <button type="button" id="hen-record-pull" title="Use your best power and angle with fresh wind" hidden></button>
   <section id="hen-end" aria-live="polite" hidden>
     <div id="hen-ribbon"></div>
     <h2><span></span><small>m</small></h2>
@@ -40,14 +42,18 @@ const sound=$('#hen-sound'),pauseBtn=$('#hen-pause'),cover=$('#hen-cover'),again
 const result=$('#hen-end'),counter=$('#hen-distance'),digits=$('#hen-distance span')
 const meter=$('#hen-pull'),powerText=$('#hen-pull span'),gap=$('#hen-gap')
 const audio=new FlightAudio(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
-let g=new Flight(),scene=new Scene(),muted=read('chicken-muted')===true
+let g=new Flight(),scene=new Scene(),muted=!soundEnabled(read('chicken-muted')!==true)
 let best=Number(read('chicken-best'))||0,record=false,paused=false,drag=null,charging=false
 let target=best,shortPull=0
+let saved=read('chicken-best-pull')
+const bestPull=$('#hen-record-pull')
 let width=0,height=0,dpr=1,last=0,raf,angle=g.angle,beat=0,previous=-1
 const arrows=new Set()
 function updateBest(){
   $('#hen-best span').textContent=best+' m'
   $('#hen-best').hidden=best===0
+  if(!validPull(saved,best))saved=null
+  if(saved)bestPull.textContent='Fly best pull · '+Math.round(saved.power*100)+'% · '+Math.round(saved.angle/deg)+'°'
 }
 function speaker(){
   const label=muted?'Enable sound':'Mute'
@@ -69,7 +75,7 @@ function drawMeter(state){
 function wake(){if(!muted)audio.wake()}
 sound.onclick=()=>{
   muted=!muted
-  save('chicken-muted',muted)
+  save('chicken-muted',muted);saveSound(!muted)
   if(muted)audio.mute()
   else if(!paused)wake()
   speaker();sound.blur()
@@ -83,6 +89,7 @@ function draw(){
     app.dataset.state=state
     counter.hidden=!['fly','tumble'].includes(state)
     pauseBtn.disabled=paused||g.state==='landed'
+    bestPull.hidden=!saved||!(state==='ready'||state==='landed'&&(saved.power!==g.power||saved.angle!==g.angle))
   }
   drawMeter(state)
   if(g.score!==previous){
@@ -111,6 +118,12 @@ function finish(){
   if(canvas.matches(':focus-visible'))again.focus({preventScroll:true})
 }
 again.onclick=()=>reset()
+bestPull.onclick=()=>{
+  if(!saved||paused||drag||charging||!['ready','landed'].includes(g.state))return
+  const next=new Flight()
+  next.aim(saved.power,saved.angle)
+  wake();reset(next);release()
+}
 $('#hen-repeat').onclick=()=>{
   const next=repeatPull(g)
   if(!next)return
@@ -235,7 +248,11 @@ function frame(now){
     for(const event of g.advance(dt)){
       if(event==='impact'){
         record=g.score>best
-        if(record){best=g.score;save('chicken-best',best);updateBest()}
+        if(record||(!saved&&g.score>0&&g.score===best)){
+          best=g.score
+          saved={score:best,power:g.power,angle:g.angle}
+          save('chicken-best',best);save('chicken-best-pull',saved);updateBest()
+        }
         audio.impact(g.impact)
       }else if(event==='end')finish()
       else audio.event(event)

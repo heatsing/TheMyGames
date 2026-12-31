@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {fall,release,advance,floors,holdBand,ledge,following} from './rules.js'
+import {fall,release,advance,floors,holdBand,ledge,following,timingOffset} from './rules.js'
 const ink='#272641',cream='#fff8e4',red='#ee4b52',mint='#00be99'
 function sky(c,w,h,t){
   rect(c,0,0,w,h,gradient(c,0,0,0,h,'#5cc8ff','#c6f4fc','#ffe3a7','#ffbf94'))
@@ -134,7 +134,7 @@ function splat(c,x,y,dt){
 }
 mount(api=>{
   const {w,h}=api,x=w/2
-  let state,points,lives,held,time,settle,ended,streak,saved,countdown,gain
+  let state,points,lives,held,time,settle,ended,streak,saved,countdown,gain,lastPress
   const lane=85
   const side=s=>s.pair?(s.slot?lane:-lane):0
   function update(){api.score(points+' pts')}
@@ -148,9 +148,12 @@ mount(api=>{
     else api.buttons('Drop')
     update()
   }
-  function reset(){time=points=saved=streak=0;lives=3;ready(fall())}
+  function reset(){time=points=saved=streak=0;lives=3;lastPress=null;ready(fall())}
   function next(){
-    if(ended)ready(fall(state.floor,state.slot))
+    if(ended){
+      lastPress=state.pressY
+      ready(fall(state.floor,state.slot))
+    }
     if(state.phase==='ready'){
       if(countdown>0)return
       release(state)
@@ -160,6 +163,7 @@ mount(api=>{
     }
   }
   function result(){
+    lastPress=null
     const ok=state.phase==='safe'
     if(ok){
       saved++;streak++
@@ -243,18 +247,25 @@ mount(api=>{
         line(c,cx-42,ey+29,cx+42,ey+29,ink,11)
         line(c,cx-42*q,ey+29,cx+42*q,ey+29,'#ffda45',6)
       }
-      if(state.pressY!==null){
+      if(state.pressY!==null||lastPress!==null){
         // Keep the player's input visible after impact so the next attempt
         // can be adjusted without judging the speed of the falling egg.
-        const rx=cx+(state.slot?-136:136),mark=state.pressY*h
+        const previous=state.pressY===null
+        const rx=cx+(state.slot?-136:136),mark=(state.pressY??lastPress)*h
         line(c,rx,greenTop,rx,greenBottom,ink,16)
         line(c,rx,greenTop,rx,greenBottom,mint,10)
         line(c,rx-7,h*band.ideal,rx+7,h*band.ideal,'#ffda45',5)
-        poly(c,[rx+12,mark,rx+30,mark-11,rx+30,mark+11],broken?red:cream,ink,3)
+        poly(c,[rx+12,mark,rx+30,mark-11,rx+30,mark+11],broken||previous?red:cream,ink,3)
+        if(previous)label(c,'LAST',rx+34,mark-27,16,cream,'center',ink,4)
       }
       if(settle){
         const msg=ok?'Saved! +'+gain:phase==='early'?'Too soon!':released()?'Hold longer!':'Too late!'
         label(c,msg,cx,h*.42,state.pair?33:40,ok?'#adff91':'#ffcf50','center',ink,9)
+        const gap=timingOffset(state)
+        const feedback=gap===null?'No hold detected':released()?'Released before landing':
+          Math.abs(gap)<=10?'Right on gold!':Math.abs(gap)+' ms '+(gap<0?'before':'after')+' gold'
+        rect(c,cx-132,h*.42+28,264,36,ink,cream,2,18)
+        label(c,feedback,cx,h*.42+46,19,cream)
       }
     }
   }

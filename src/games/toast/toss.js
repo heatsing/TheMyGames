@@ -22,6 +22,13 @@ export function round(index=0,points=0,random=Math.random){
   perfect:0,plate:.5,target:.5,v:0,impulse:0,last:null,stack:[],focus:null}
 }
 export const focusWindow=.58
+// Both the front edge of the plate and the actual catch use these bounds.
+export const catchRadius=.112,centerRadius=.036
+export function landing(plate,slice){
+ const offset=slice.x-plate,caught=Math.abs(offset)<catchRadius
+ const success=slice.burnt?!caught:caught
+ return {offset,caught,success,center:caught&&success&&Math.abs(offset)<centerRadius}
+}
 export function advance(g,dt,dir=0){
  if(g.done)return
  while(dt>0){
@@ -36,9 +43,7 @@ export function advance(g,dt,dir=0){
   g.impulse*=Math.exp(-step*10)
   for(const slice of g.slices){
    if(slice.result||slice.land>g.t)continue
-   const offset=slice.x-g.plate
-   const caught=Math.abs(offset)<.112,success=slice.burnt?!caught:caught
-   const center=caught&&success&&Math.abs(offset)<.036
+   const {offset,caught,success,center}=landing(g.plate,slice)
    if(success)g.streak++
    else g.streak=0
    g.focus=success && g.streak%3===0 ? g.slices[slice.id+1]??null : null

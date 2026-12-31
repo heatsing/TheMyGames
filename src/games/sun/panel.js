@@ -19,6 +19,7 @@ export function createPanel(root, atlas, maple) {
     <div class="ps-reward" role="status" hidden></div>
     <div class="ps-hud">
       <div class="ps-label"><b></b><span></span><div><i></i></div><small hidden></small>
+        <button class="ps-nib" hidden></button>
         <button class="ps-mirror" aria-label="Mirror drawing" title="Draw on both sides" aria-pressed="false" hidden>${icon('M12 2v20M8 5v14H2ZM16 5v14h6Z')}Mirror</button>
       </div>
       <div class="ps-mode" role="group" aria-label="Game mode">
@@ -105,7 +106,7 @@ export function createPanel(root, atlas, maple) {
     canvas:$('.ps-board'), trace:$('.ps-trace'), fit:$('.ps-fit'), picker, choices, download, objects:$('.ps-objects'),
     prev:$('.ps-prev'), next:$('.ps-next'), burn:$('.ps-burn'), etch:$('.ps-etch'),
     audio:bar.querySelector('.ps-audio'), reset:bar.querySelector('.ps-reset'),
-    undo,redo,pins,clearPrize,mirror:$('.ps-mirror'),
+    undo,redo,pins,clearPrize,mirror:$('.ps-mirror'),nib:$('.ps-nib'),
     history(history) {
       undo.hidden=redo.hidden=!history
       undo.disabled=!history?.canUndo
@@ -160,6 +161,7 @@ export function createPanel(root, atlas, maple) {
       $('.ps-label b').textContent = guide?.name || items[index].name
       label.classList.toggle('drawing',mode==='draw')
       $('.ps-mirror').hidden=mode!=='draw'
+      $('.ps-nib').hidden=mode!=='draw'
       label.classList.toggle('tracing',tracing)
       const record = $('.ps-label small')
       record.hidden = !tracing

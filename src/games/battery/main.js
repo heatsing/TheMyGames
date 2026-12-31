@@ -1,4 +1,5 @@
-import {Round,levels} from './logic.js'
+import {soundEnabled,saveSound} from '../sound.js'
+import {Round,levels,keyboardGrip,nudge} from './logic.js'
 import {desk,display,cable,fallback,rect,dot,text} from './art.js'
 import {cues,alerts} from './cues.js'
 import './style.css'
@@ -17,10 +18,12 @@ const surface=$('#surface'),gl=$('#objects'),touch=$('#touch'),panel=$('#panel')
 const off=()=>document.createElement('canvas'),screen=off(),bg=off()
 screen.width=546;screen.height=1128
 const c=surface.getContext('2d'),ui=touch.getContext('2d'),s=screen.getContext('2d')
-let g,world,scale,width,models,key,dragId,previous=0,paused=false,activeTime=0,fx=0,view='',audio,muted=read('one-muted')===true
+let g,world,scale,width,models,key,dragId,previous=0,paused=false,activeTime=0,fx=0,view='',audio,muted=!soundEnabled(read('one-muted')!==true)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 let deskKey='',sway=0,velocity=0,prevX=0,pulse=0,sceneKey='',beat=false,record=false
 let records=read('one-best-v1'),returnView=''
+const held=new Set()
+let keyboard=false,loop=0
 if(!Array.isArray(records))records=[]
 const total=()=>records.reduce((n,r)=>n+(r?.stars||0),0)
 const unlocked=()=>Math.min(7,records.findIndex(x=>!x)>=0?records.findIndex(x=>!x):records.length)
@@ -39,7 +42,7 @@ function sound(...freqs){
  o.connect(gain);gain.connect(audio.destination);o.start(start);o.stop(start+.3)
  })
 }
-$('#audio').onclick=()=>{muted=!muted;save('one-muted',muted);paintButton();wake();sound(640)}
+$('#audio').onclick=()=>{muted=!muted;save('one-muted',muted);saveSound(!muted);paintButton();wake();sound(640);$('#audio').blur()}
 function resize(){
  let b=touch.getBoundingClientRect()
  if(!b.width||!b.height)return
@@ -62,6 +65,7 @@ function resize(){
 }
 function transform(ctx){ctx.setTransform(scale,0,0,scale,touch.width/2,(touch.height-720*scale)/2)}
 function start(n){
+ held.clear();keyboard=false;loop=0
  g=new Round(n)
  prevX=g.plug.x;velocity=sway=pulse=0;record=beat=false;touch.style.cursor='default'
  paused=false;view=returnView='';panel.hidden=true;panel.replaceChildren();dragId=null;key='';fx=0
@@ -69,6 +73,7 @@ function start(n){
  touch.setAttribute('aria-label',g.hint);resize()
 }
 function menu(type){
+ held.clear()
  if(type==='levels'&&view!=='levels')returnView=view
  if(g.drag)g.up(true)
  touch.style.cursor='default'
@@ -84,7 +89,7 @@ function menu(type){
      return '<button '+(locked?'disabled':i===n?'aria-current="step"':'')+' data-do="'+i+'"><small>0'+(i+1)+' · '+stats+'</small>'+name+'</button>'
    }).join('')+'</div>'+btn('close','Back')
  }else if(type==='pause'){
-   title='Paused';sub=g.hint;items=btn('close','Resume',true)+btn('retry','Restart')+btn('levels','Levels')
+   title='Paused';sub=g.hint+'<br>Arrow keys to move · Space to release or switch loops.';items=btn('close','Resume',true)+btn('retry','Restart')+btn('levels','Levels')
  }else if(type==='lost'){
    title='Power off';sub=['Grab the white end. Line up its metal tip with the center port.','Move the plug around the lower edge of the screen to find the port.','Pull the phone down and left first.','Move the loops apart so the white cord never crosses itself.','Pull the black brick down. Put the white one in its place, then charge.','Once connected, hold the cable at the green mark for 1.5 seconds.','Swipe both alerts off the screen before the next one arrives.','Follow the port as it slows near the edge. Keep holding for a full second.'][n]
    items=btn('retry','Try again',true)+btn('levels','Levels')
@@ -125,8 +130,43 @@ $('#levels').onclick=()=>view==='levels'?close():menu('levels')
 function pause(){if(!paused&&g.phase==='live')menu('pause')}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 window.addEventListener('blur',pause)
+const directions=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']
+function steer(step){
+ const x=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
+ const y=Number(held.has('ArrowDown'))-Number(held.has('ArrowUp'))
+ if(!g.drag||(!x&&!y))return
+ const lock=g.lock,reachable=g.reachable
+ nudge(g,x*step,y*step)
+ if(!lock&&g.lock)held.clear()
+ feedback(lock,reachable)
+}
+window.addEventListener('keyup',e=>held.delete(e.code))
+touch.addEventListener('blur',()=>held.clear())
 window.addEventListener('keydown',e=>{
- if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#feedback-dialog')?.open)return
+ if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||$('dialog[open]')||e.target.closest('input,textarea,select'))return
+ if(!paused&&dragId==null&&(g.phase==='live'||g.phase==='ready')&&!e.target.closest('a,button')&&(directions.includes(e.code)||e.code==='Space')){
+  e.preventDefault()
+  if(e.repeat)return
+  touch.focus({preventScroll:true})
+  keyboard=true
+  if(e.code==='Space'){
+   held.clear()
+   if(g.n===3&&!g.solved)loop=(loop+1)%g.nodes.length
+   if(g.drag)drop()
+   return
+  }
+  if(!g.drag){
+   const p=keyboardGrip(g,loop)
+   if(!p)return
+   g.down(p)
+   if(!g.drag)return
+   previous=performance.now()
+   wake();sound(275);window.markPlayed?.()
+  }
+  held.add(e.code);steer(6)
+  return
+ }
+ if(e.repeat)return
  if(e.key==='Escape'&&!document.fullscreenElement)$('#pause').click()
  if(e.key.toLowerCase()==='r'&&view!=='levels'&&view!=='final')start(g.n)
  if(e.key==='Enter'&&paused&&!e.target.closest('a,button')){
@@ -136,6 +176,7 @@ window.addEventListener('keydown',e=>{
 function point(e){let b=touch.getBoundingClientRect();return{x:((e.clientX-b.left)/b.width-.5)*width,y:360+((e.clientY-b.top)/b.height-.5)*world}}
 touch.onpointerdown=e=>{
  if(paused||!e.isPrimary||e.button!==0)return
+ if(keyboard){held.clear();g.up(true);keyboard=false}
  if(g.phase==="ready")previous=performance.now()
  g.down(point(e))
  if(!g.drag)return
@@ -147,6 +188,9 @@ function move(e){
  if(e.pointerId!==dragId||paused)return
  const lock=g.lock,reachable=g.reachable
  g.move(point(e))
+ feedback(lock,reachable)
+}
+function feedback(lock,reachable){
  if(!lock&&g.lock){pulse=1;sound(600,910)}
  if(!reachable&&g.reachable)sound(490,705)
 }
@@ -157,8 +201,11 @@ touch.onpointermove=e=>{
 touch.onpointerup=e=>{
  if(e.pointerId!==dragId)return
  move(e)
+ drop();dragId=null;touch.style.cursor=g.hit(point(e))?'grab':'default'
+}
+function drop(){
  const {block,power,solved}=g,count=g.messages.length
- g.up();dragId=null;touch.style.cursor=g.hit(point(e))?'grab':'default'
+ g.up()
  if(block!==g.block||power!==g.power||solved!==g.solved||count!==g.messages.length)sound(510,735)
 }
 touch.onlostpointercapture=touch.onpointercancel=e=>{if(e.pointerId===dragId){dragId=null;g.up(true);touch.style.cursor='default'}}
@@ -209,7 +256,17 @@ function draw(){
  }
  if(g.blocked)alerts(ui,g)
  cues(ui,g,reduced.matches?0:activeTime,reduced.matches?0:pulse)
- set(hint,g.hint);if(touch.getAttribute('aria-label')!==g.hint)touch.setAttribute('aria-label',g.hint)
+ let status=g.hint
+ if(keyboard&&(g.phase==='live'||g.phase==='ready')){
+  if(n===3&&!g.solved){
+   const node=g.nodes[loop]
+   ui.beginPath();ui.arc(node.x,node.y,30,0,Math.PI*2)
+   ui.strokeStyle='#fff';ui.lineWidth=4;ui.stroke()
+   status='Loop '+(loop+1)+' · Arrows move · Space switches'
+  }else if(g.drag?.kind==='angle'&&!g.contact)status='Use ← → to tilt into green.'
+  else if(g.drag&&!['plug','angle'].includes(g.drag.kind))status+=' Space to release.'
+ }else if(g.phase==='ready'&&n===0)status+=' Or use arrow keys.'
+ set(hint,status);if(touch.getAttribute('aria-label')!==status)touch.setAttribute('aria-label',status)
  set($('#clock span'),g.left.toFixed(1)+'s')
  $('#clock').classList.toggle('danger',g.left<5)
  $('#clock i').style.width=g.left/g.limit*100+'%'
@@ -219,6 +276,7 @@ function frame(t){
  if(!paused&&!document.hidden){
    activeTime+=dt
    const last=g.phase,sec=Math.ceil(g.left),messages=g.messages.length
+   if(held.size)steer(Math.min(.05,dt)*(g.drag?.kind==='angle'?155:246))
    g.step(dt)
    pulse=Math.max(0,pulse-dt*2.25)
    // A damped bend trails the plug. Keep the tip exactly under player control.

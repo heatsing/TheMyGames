@@ -33,13 +33,21 @@ export class Shift{
     this.random=random
     this.round=0;this.misses=0
     this.board=puzzle(0,random)
+    this.ruledOut=new Set()
     this.state='playing'
   }
+  nextPlug(from,direction){
+    const count=this.board.sockets.length
+    let i=from<0&&direction<0?0:from
+    do i=(i+direction+count)%count
+    while(this.ruledOut.has(i))
+    return i
+  }
   pull(socket){
-    if(this.state!=='playing'||!Number.isInteger(socket)||socket<0||socket>=this.board.items.length)return
+    if(this.state!=='playing'||!Number.isInteger(socket)||socket<0||socket>=this.board.items.length||this.ruledOut.has(socket))return
     this.selected=this.board.sockets[socket]
     const correct=this.selected===this.board.target
-    if(!correct)this.misses++
+    if(!correct){this.misses++;this.ruledOut.add(socket)}
     this.state=correct?'correct':'wrong'
     return this.state
   }
@@ -47,6 +55,7 @@ export class Shift{
     if(this.state==='correct'){
       if(this.round+1===rounds){this.state='won';return}
       this.board=puzzle(++this.round,this.random)
+      this.ruledOut.clear()
     }else if(this.state==='wrong'){
       if(this.misses>=3){this.state='tripped';return}
     }else return

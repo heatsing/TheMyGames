@@ -1,4 +1,4 @@
-import {approach,clamp,distanceToDoor,turnAway} from './logic.js'
+import {approach,clamp,distanceToDoor,turnAway,waitLeft} from './logic.js'
 
 // Draw the plaza once at display resolution. The actors and both moving
 // panes share its coordinate system, with the vanishing point at (0, 222).
@@ -474,8 +474,23 @@ export function entrance(canvas){
       const next=g.events[g.next],moment=next&&turnAway(next,g.time)
       const quip=moment&&moment.age>=-.07?['Wrong mall!','Forgot my wallet!','Not today!'][next.decoy.quip]:''
       const sprint=next?.express&&distanceToDoor(next,g.time)<approach
-      const message=quip||(sprint?'Express delivery!':(g.customers+g.blocked)+' / '+g.events.length)
-      label(message,0,669,Math.min(D*((quip||sprint) ? .115 : .15),26),quip||sprint?'#ffe565':white)
+      const waiting=waitLeft(g)
+      const miss=elapsed<.92&&!last?.good
+      const warning=miss?(last.bird?'Animal slipped in!':'Guest turned away'):''
+      const message=waiting?'Open now!':warning||quip||(sprint?'Express delivery!':(g.customers+g.blocked)+' / '+g.events.length)
+      const size=Math.min(26,D*(2.15/Math.max(message.length,13)))
+      label(message,0,656,size,waiting?'#ffe565':miss?'#ffaca8':quip||sprint?'#ffe565':white)
+      if(waiting){
+        const width=Math.min(D,205)
+        box(-width/2,681,width,10,'#18333d',5)
+        box(-width/2,681,width*waiting,10,waiting<.35?'#ff8c80':'#ffda64',5)
+      }else{
+        const resolved=last&&last.good&&elapsed<.74
+        const result=resolved?(last.bird?'Blocked!':'Welcome!')+'  +1':null
+        const streak=g.streak>1?g.streak+' in a row':''
+        const detail=miss?(last.bird?'Release to close':'Hold to open'):[result,streak].filter(Boolean).join('  ·  ')
+        label(detail,0,692,Math.min(D*.092,19),miss?'#ffe7c7':resolved?'#99ffc7':'#beeadd')
+      }
     }
     header(g)
   }

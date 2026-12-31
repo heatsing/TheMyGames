@@ -3,6 +3,11 @@
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 export const approach=4.15
 export const patience=.68
+export function waitLeft(g){
+  const e=g.events[g.next]
+  if(!e||e.bird||!g.lives||g.time<e.at)return 0
+  return clamp(1-(g.time-e.at)/patience)
+}
 export const shiftSize=18
 // Couriers cover the same distance faster. They still wait for a late door.
 export const distanceToDoor=(e,time)=>(e.at-time)*(e.express?1.68:1)

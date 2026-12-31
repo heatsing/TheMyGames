@@ -14,6 +14,14 @@ body.arcade .stage[data-i='7'] canvas.smoke-room:focus-visible{outline:2px solid
  transition:opacity .6s;user-select:none;text-wrap:balance;
 }
 .smoke-tip.faded{opacity:0}
+.rain-sketch:not([hidden]){
+ position:absolute;bottom:max(14px,env(safe-area-inset-bottom));right:14px;
+ display:flex;gap:8px;
+}
+body.arcade main .stage[data-i='7'] .rain-sketch button{
+ padding:9px 14px;min-height:42px;border-radius:24px;background:#102338de;
+ font:600 14px system-ui,sans-serif;color:#e6f6ff;border:1px solid #abd5ed60;
+}
 .smoke-card{
  top:11%;max-height:80%;overflow:auto;width:min(420px,91%);padding:22px;
  background:#081422ed;border:1px solid #94b7d346;border-radius:20px;box-shadow:0 12px 42px #03091838;

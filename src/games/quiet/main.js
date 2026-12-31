@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import {Night,smooth,tasks} from './logic.js'
 import {makeRoom} from './room.js'
 import {drawSleeper} from './sleeper.js'
@@ -15,6 +16,7 @@ $('.actions').innerHTML=`
 $('.viewport').innerHTML=`
   <div id="quiet-game">
     <canvas id="quiet-scene" tabindex="0" role="application" aria-label="Don’t wake your roommate. Drag slowly in the direction of the arrow, or hold Space. Stop when he stirs. Press Escape to pause."></canvas>
+    <div id="quiet-watch" hidden><span></span><i role="meter" aria-label="Alertness" aria-valuemin="0" aria-valuemax="100"></i></div>
     <div id="quiet-grip" aria-hidden="true">
       <svg viewBox="-20 -20 88 40"><circle cx="0" cy="0" r="14"/>
         <path d="M23 0H52M40 -11L52 0L40 11"/><path d="M23 0H52M40 -11L52 0L40 11"/>
@@ -26,8 +28,9 @@ const game=$('#quiet-game'),canvas=$('#quiet-scene'),ctx=canvas.getContext('2d',
 const audioButton=$('#quiet-sound'),pauseButton=$('#quiet-pause'),grip=$('#quiet-grip')
 const panel=$('#quiet-panel'),task=$('#quiet-task'),audio=new QuietAudio(),room=makeRoom()
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
+const watch=$('#quiet-watch'),cue=$('#quiet-watch span'),alertness=$('#quiet-watch i')
 let g=new Night(Math.random,true),w=0,h=0,dpr,L
-let sound=window.read('quiet-muted')!==true
+let sound=soundEnabled(window.read('quiet-muted')!==true)
 let last=0,frameId,pointer,key,slow=false,miss=-10,arrive=-10
 const arrows=['ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','ArrowRight','ArrowUp']
 
@@ -42,13 +45,14 @@ function soundIcon(){
 function wakeAudio(){if(sound)audio.wake()}
 audioButton.onclick=()=>{
   sound=!sound
-  window.save('quiet-muted',!sound)
+  window.save('quiet-muted',!sound);saveSound(sound)
   if(!sound)audio.mute()
   else if(g.state!=='paused'&&g.state!=='ended')wakeAudio()
   soundIcon();audioButton.blur()
 }
 function clear(){
   pointer=key=null
+  canvas.classList.remove('dragging')
   slow=false
   canvas.style.cursor='grab'
 }
@@ -56,6 +60,7 @@ function sync(){
   game.dataset.state=g.state
   game.dataset.task=g.task
   task.textContent=(g.index+1)+'/'+g.route.length+' · '+tasks[g.task]
+  watch.hidden=g.state!=='playing'&&g.state!=='between'
   pauseButton.disabled=!['playing','between'].includes(g.state)
   panel.hidden=g.state!=='paused'&&g.state!=='ended'
   if(panel.hidden)panel.replaceChildren()
@@ -117,6 +122,16 @@ function draw(){
   ctx.scale(bed.w/800,bed.w/800)
   drawSleeper(ctx,g)
   ctx.restore()
+  if(!watch.hidden){
+    if(cue.textContent!==g.sleepCue)cue.textContent=g.sleepCue
+    const value=String(Math.round(g.alert*100))
+    if(alertness.getAttribute('aria-valuenow')!==value){
+      alertness.setAttribute('aria-valuenow',value)
+      alertness.style.setProperty('--noise',value+'%')
+    }
+    watch.classList.toggle('danger',g.alert>=.72)
+    watch.classList.toggle('safe',g.sleepCue==='Snoring')
+  }
   const entrance=motion.matches?0:1-smooth((g.t-arrive)/.38)
   ctx.save()
   if(g.stage===3)ctx.translate(entrance*w*.56,0)

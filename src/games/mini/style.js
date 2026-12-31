@@ -14,7 +14,9 @@ body.arcade main .stage.mini #mini-canvas:active{cursor:grabbing}
 #mini-bar{display:flex;flex-shrink:0;align-items:center;justify-content:center;gap:clamp(12px,2.4vw,32px);min-height:calc(52px + max(12px,env(safe-area-inset-bottom)));padding:9px max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));width:100%}
 #mini-hint{font:700 clamp(15px,1.45vw,20px)/1.25 N,sans-serif;text-wrap:balance}
 #mini-controls,.mini-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}
-#mini-controls{flex:none}
+#mini-controls{flex:0 1 auto;max-width:100%}
+#mini-hint{min-width:0;max-width:100%}
+#mini-controls button{white-space:nowrap}
 #mini-controls:empty,#mini-hint:empty{display:none}
 #mini-app button{display:inline-flex;justify-content:center;align-items:center;padding:7px clamp(12px,1.8vw,24px);border:0;border-radius:13px;min-height:43px;font:900 clamp(15px,1.6vw,19px)/1.1 N,sans-serif;letter-spacing:-.012em;color:#15213e;background:#fffaf1;box-shadow:0 4px #97aaca,0 6px #091332;margin:0;touch-action:manipulation}
 #mini-app button:first-child{background:var(--accent);box-shadow:0 4px #da8a2d,0 6px #091332}
@@ -28,6 +30,15 @@ body.arcade main .stage.mini #mini-canvas:active{cursor:grabbing}
 #mini-modal #mini-best:not(:empty){display:block;background:#d7f3eb;color:#0a5f60;padding:8px 12px;border-radius:12px;margin-bottom:16px}
 body.arcade main.wrap .stage.mini :is(#mini-next,#mini-extra){display:flex;width:100%;margin-top:16px;background:transparent;color:#354889;box-shadow:none;font-size:16px;min-height:40px;border:1px solid #b3bcd7}
 body.arcade main.wrap .stage.mini #mini-extra{background:#d7f3eb;color:#085657;border-color:#90c6b6}
+#mini-recent:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;font-size:14px;color:#4b5373;margin:-7px 0 13px}
+#mini-recent b{padding:3px 6px;background:#e4e8f4;border-radius:7px;font-variant-numeric:tabular-nums}
+#mini-recent b:last-child{background:var(--accent);color:#18223e}
+#mini-review{margin:-6px 0 14px;color:#344378;font-size:15px}
+#mini-review summary{cursor:pointer;line-height:2.2;touch-action:manipulation}
+#mini-review div{padding:5px 10px;background:#eef1fa;border-radius:12px}
+#mini-review span{display:flex;justify-content:space-between;gap:8px;line-height:1.65}
+#mini-review span.highlight{color:#08655b}
+#mini-modal #mini-best{font-size:clamp(14px,3.4vw,16px);text-wrap:balance}
 #mini-msg:not(:empty){display:block;font-size:14px;overflow-wrap:anywhere;margin-top:16px;user-select:text;-webkit-user-select:text}
 #mini-app[data-state="over"] #mini-pause{visibility:hidden}
 @media(max-width:660px) and (orientation:portrait){
@@ -60,7 +71,11 @@ body.arcade main.wrap .stage.mini #mini-extra{background:#d7f3eb;color:#085657;b
  #mini-bar{min-height:35px;padding:5px 8px max(8px,env(safe-area-inset-bottom));gap:12px}
  #mini-hint{font-size:13px}
  #mini-app button{font-size:14px;min-height:32px;padding:4px 12px}
- #mini-modal section{padding:13px 16px 18px}
+ #mini-modal{padding:7px 10px 14px}
+ #mini-modal section{padding:11px 16px 13px;max-width:530px}
+ #mini-modal #mini-best:not(:empty){padding:4px 8px;margin-bottom:10px}
+ #mini-recent:not([hidden]){margin:0 0 8px}
+ body.arcade main.wrap .stage.mini :is(#mini-next,#mini-extra){margin-top:9px;min-height:32px;font-size:14px}
  #mini-modal h2{font-size:24px}
  #mini-modal p{margin:6px 0 10px;font-size:15px}
 }

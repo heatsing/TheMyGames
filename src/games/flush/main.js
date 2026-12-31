@@ -1,7 +1,7 @@
 import {mount} from '../mini/shell.js'
 import {rect,circle,oval,label,path,line,gradient} from '../mini/art.js'
 import {item,bathroom,ceramic,white,ink} from './art.js'
-import {tray,names,secrets,clues,capacity,outcome,sizes,recipes,cleanupProgress} from './logic.js'
+import {tray,names,secrets,clues,capacity,outcome,sizes,recipes,cleanupProgress,restoreMix} from './logic.js'
 
 const tau=Math.PI*2
 const unit=x=>Math.min(1,Math.max(0,x))
@@ -23,7 +23,7 @@ mount(api=>{
   function reset(){
     noise?.stop();noise=null
     time=age=surge=jolt=0;phase='idle';objects=[];drops=[]
-    drag=result=clean=null;book=false;notice='';lastMix=[]
+    drag=result=clean=null;book=false;notice='';lastMix=restoreMix(window.read?.('flush-last-mix'))
     controls();score()
   }
   function controls(){
@@ -104,7 +104,7 @@ mount(api=>{
     }else{
       if(phase!=='idle')return
       const ids=objects.map(o=>o.id)
-      if(ids.length)lastMix=ids
+      if(ids.length){lastMix=ids;window.save?.('flush-last-mix',ids)}
       phase='spin';result=outcome(ids)
       for(const o of objects){o.startX=o.x;o.startY=o.y;o.a=o.angle}
       rush()
@@ -179,7 +179,8 @@ mount(api=>{
     phase=kind==='jam'||kind==='flood'?kind:'idle'
     age=0;notice=title
     if(objects.length){
-      for(const i of result.finds)finds.add(i)
+      const fresh=result.finds.filter(i=>!finds.has(i))
+      for(const i of fresh)finds.add(i)
       score()
       window.save?.('flush-finds',[...finds])
     }else notice='Just water!'
@@ -202,6 +203,7 @@ mount(api=>{
     if(phase==='idle')objects=[]
     else for(const o of objects){o.landed=true;o.dy=0;o.angle=o.a;o.y=-o.s*.44}
     controls()
+    if(phase==='idle'&&result.secret!==null)api.hint(title+' Open Finds to play this mix again.')
   }
   function step(dt){
     if(book)return
@@ -345,6 +347,11 @@ mount(api=>{
       oval(c,x,y+14,30,6,'#6b677d26')
       item(c,i,x,y-14,i===6?40:31,selected?Math.sin(time*16)*.14:i===2?-.22:0)
       label(c,names[i],x,y+30,18,ink)
+      const count=objects.filter(o=>o.id===i).length
+      if(count&&phase==='idle'){
+        circle(c,x-width/2+15,y-34,14,'#ffdb63',ink,2)
+        label(c,count,x-width/2+15,y-33,18,ink)
+      }
       if(finds.has(i)){
         circle(c,x+width/2-12,y-36,10,'#149474')
         label(c,'✓',x+width/2-12,y-35,14,white)
@@ -446,6 +453,7 @@ mount(api=>{
     if(!on||book||phase!=='idle')return
     if(/^Digit[1-8]$/.test(code))add(Number(code.slice(-1))-1)
     if(code==='Enter')flush()
+    if(code==='Backspace'&&objects.length)remove(objects.length-1)
   }
-  return {reset,step,draw,action,down,up,move,cancel(){drag=clean=null},key,staticFrame:()=>book||null}
+  return {reset,step,draw,action,down,up,move,accepts:code=>/^(Digit[1-8]|Enter|Backspace)$/.test(code),cancel(){drag=clean=null},key,staticFrame:()=>book||null}
 })

@@ -565,10 +565,14 @@ export function makeRenderer(ctx,bg,makeCanvas) {
       c.restore()
       if(progress===1)steam(g)
     }
-    if(g.air&&g.flightAge>.08&&g.level>0){
-      c.save();c.translate(clamp(g.landing,-165,165),155)
-      c.strokeStyle='#ffde73'; c.lineWidth=5;c.lineCap='round'
+    if(g.air&&g.flightAge>.08){
+      const {x,aligned}=g.catchGuide
+      c.save();c.translate(x,155)
+      c.strokeStyle=aligned?'#5be7ab':'#ffde73'; c.lineWidth=5;c.lineCap='round'
       c.beginPath();c.ellipse(0,0,52,13,0,0,2*PI);c.stroke()
+      if(aligned){
+        c.beginPath();c.moveTo(-12,-4);c.lineTo(-3,5);c.lineTo(14,-12);c.stroke()
+      }
       c.restore()
     }else if(plate&&!progress){
       const d=sin(g.time*5)*7

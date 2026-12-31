@@ -1,3 +1,5 @@
+import {soundEnabled,saveSound} from '../sound.js'
+import {recordResult,resultText} from './results.js'
 import {styles} from './style.js'
 
 const svg=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
@@ -14,7 +16,7 @@ export function mount(factory){
   const store=(key,value)=>window.save?.('mini-'+id+'-'+key,value)
   const read=key=>window.read?.('mini-'+id+'-'+key)
   const sound=window.read?.('mini-sound')
-  let muted=sound==='off'||(sound!=='on'&&read('mute')===true), audio=null, state='live'
+  let muted=!soundEnabled(sound!=='off'&&(sound==='on'||read('mute')!==true)), audio=null, state='live'
   $('.actions').innerHTML=`
     <span id="mini-score"></span>
     <button id="mini-restart" aria-label="Restart" title="Restart (R)">${svg('M4 11a8 8 0 1 1 1 6M4 5v6h6')}</button>
@@ -26,6 +28,8 @@ export function mount(factory){
       <div id="mini-bar"><span id="mini-hint" role="status"></span><div id="mini-controls"></div></div>
       <div id="mini-modal" hidden><section role="dialog" aria-labelledby="mini-heading">
         <h2 id="mini-heading"></h2><p id="mini-detail"></p><span id="mini-best"></span>
+        <div id="mini-recent" hidden></div>
+        <details id="mini-review" hidden><summary></summary><div></div></details>
         <div class="mini-row"><button id="mini-go">Resume</button><button id="mini-share">Share</button></div>
         <button id="mini-extra" hidden></button>
         <button id="mini-next" hidden></button><span role="status" id="mini-msg"></span>
@@ -85,24 +89,56 @@ export function mount(factory){
       return b
     }))
   }
-  function status(title,detail,best='',option){
+  function results(result,review){
+    const recent=$('#mini-recent'),panel=$('#mini-review')
+    const best=$('#mini-best')
+    best.textContent=result?'Score '+result.points+'   ·   '+(result.record?'New best!':'Best '+result.best):''
+    recent.hidden=result?.delta==null
+    if(!recent.hidden){
+      const {delta}=result
+      const change=delta===0?'Tied':(delta>0?'+':'')+delta
+      const heading=document.createElement('span')
+      heading.textContent='Recent'
+      recent.title=change+' vs last round'
+      recent.replaceChildren(heading,...result.recent.map(n=>{
+        const chip=document.createElement('b')
+        chip.textContent=String(n)
+        return chip
+      }))
+      best.textContent+='   ·   '+change+' vs last'
+    }
+    panel.hidden=!review
+    panel.open=false
+    if(review){
+      panel.querySelector('summary').textContent=review.title
+      panel.querySelector('div').replaceChildren(...review.rows.map(({label,value,highlight})=>{
+        const row=document.createElement('span'),amount=document.createElement('b')
+        row.textContent=label;amount.textContent=value
+        if(highlight)row.classList.add('highlight')
+        row.append(amount)
+        return row
+      }))
+    }
+  }
+  function status(title,detail,result,option){
     modal.hidden=false
     $('#mini-heading').textContent=title
     $('#mini-detail').textContent=detail
-    $('#mini-best').textContent=best
+    results(result,option?.review)
+    modal.scrollTop=0
     $('#mini-msg').textContent=''
     share.hidden=state!=='over'
-    extra.hidden=!option
+    extra.hidden=!option?.start
     extra.textContent=option?.label||''
-    extra.onclick=option?()=>{
+    extra.onclick=option?.start?()=>{
       if(state!=='over')return
-      unlock();run(false)
+      unlock();run(false);canvas.focus({preventScroll:true})
       option.start(()=>{
         if(state!=='live')return
         cancelAnimationFrame(raf)
         cancel()
         state=app.dataset.state='over'
-        status(title,detail,best,option)
+        status(title,detail,result,option)
         draw()
       })
     }:null
@@ -116,12 +152,13 @@ export function mount(factory){
     if(state!=='live')return
     state=app.dataset.state='over'
     pointer=null;keys.clear()
-    const previous=Number(read('best'))||0
-    const best=Math.max(previous,Number(points)||0)
-    if(Number.isFinite(points))store('best',best)
-    message=title+' — '+heading+' '+detail+' '+location.origin+location.pathname
-    const badge=points>previous?'New best!':'Best '+best
-    status(heading,detail,Number.isFinite(points)?'Score '+points+'   ·   '+badge:'',option)
+    const result=recordResult(points,read('best'),read('recent'))
+    if(result){
+      store('best',result.best)
+      store('recent',result.recent)
+    }
+    message=resultText(title,heading,detail,result,location.origin+location.pathname)
+    status(heading,detail,result,option)
     draw()
   }
   const api={w,h,portrait,tone,buttons,end,get muted(){return muted},audio:()=>muted?null:audio,
@@ -142,7 +179,8 @@ export function mount(factory){
     const k=Math.min(field.clientWidth/w,field.clientHeight/h)
     if(k<=0)return
     const density=Math.min(2.25,k*(devicePixelRatio||1))
-    canvas.width=Math.round(w*density);canvas.height=Math.round(h*density)
+    const width=Math.round(w*density),height=Math.round(h*density)
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
     canvas.style.width=w*k+'px';canvas.style.height=h*k+'px'
     draw()
   }
@@ -178,12 +216,14 @@ export function mount(factory){
     game.pause?.()
     audio?.suspend().catch(()=>{})
     status('Paused',hint.textContent||title)
+    const best=read('best')
+    if(Number.isFinite(best))$('#mini-best').textContent='Personal best  ·  '+best
   }
   pauseBtn.onclick=pause
-  go.onclick=()=>{unlock();run(state==='over')}
+  go.onclick=()=>{unlock();run(state==='over');canvas.focus({preventScroll:true})}
   $('#mini-restart').onclick=e=>{unlock();run(true);e.currentTarget.blur()}
   mute.onclick=()=>{
-    muted=!muted;window.save?.('mini-sound',muted?'off':'on');soundButton();mute.blur()
+    muted=!muted;saveSound(!muted);window.save?.('mini-sound',muted?'off':'on');soundButton();mute.blur()
     if(muted)audio?.suspend().catch(()=>{})
     else if(state==='live')unlock()
   }
@@ -225,7 +265,8 @@ export function mount(factory){
       if(!e.repeat)(state!=='live'?go:controls.firstElementChild)?.click()
       return
     }
-    if(state!=='live'||!game.key||!/^(Arrow|Key|Enter|Digit)/.test(e.code))return
+    if(state!=='live'||!game.key)return
+    if(game.accepts?!game.accepts(e.code):!/^(Arrow|Key|Enter|Digit)/.test(e.code))return
     e.preventDefault()
     if(!keys.has(e.code)){play();keys.add(e.code);game.key(e.code,true)}
   })

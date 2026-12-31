@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import {round, advance, levels, clamp} from './toss.js'
 import {renderer} from './art.js'
 import './style.css'
@@ -21,8 +22,8 @@ const canvas = view.querySelector('canvas')
 const [title, progress, score, best] = view.querySelectorAll('.brunch-hud b, .brunch-hud span')
 const shade = view.querySelector('.brunch-shade')
 const [caption, heading, message, stat, primary, secondary] = shade.firstElementChild.children
-let g = round(), mode = 'ready', record = Number(window.read?.('toast-best')) || 0
-let sound = window.read?.('toast-muted') !== true, audio, draw, lastFrame = 0, lastPaint = 0
+let g = round(), mode = 'ready', pausedReady = false, record = Number(window.read?.('toast-best')) || 0
+let sound = soundEnabled(window.read?.('toast-muted') !== true), audio, draw, lastFrame = 0, lastPaint = 0
 const held = new Set()
 
 function resize() {
@@ -76,6 +77,7 @@ function note(freq, end, time, wait=0) {
 soundButton.onclick = () => {
  sound = !sound
  window.save?.('toast-muted', !sound)
+ saveSound(sound)
  hud()
  unlock()
  note(750, 980, .12)
@@ -110,8 +112,16 @@ function dialog(label, name, body, detail, text, action, allowRetry) {
 }
 function pause() {
  if (mode !== 'play' && mode !== 'ready') return
+ pausedReady = mode === 'ready'
  mode = 'paused'
- dialog('Round ' + (g.index+1), 'Paused', g.level.hint, 'Drag or use ← →. Get three right in a row to slow the next slice.', 'Resume', start, true)
+ dialog('Round ' + (g.index+1), 'Paused', g.level.hint, 'Drag or use ← →. Get three right in a row to slow the next slice.', 'Resume', resume, !pausedReady)
+}
+function resume() {
+ if (!pausedReady) return start()
+ mode = 'ready'
+ shade.hidden = true
+ canvas.focus({preventScroll:true})
+ hud()
 }
 function finish() {
  mode = 'result'
@@ -127,15 +137,16 @@ function finish() {
   stats, !won ? 'Retry round' : next ? 'Start round ' + (g.index+2) : 'Play again',
   !won ? replay : () => {g = next ? round(g.index+1, g.points) : round(); start()}, won)
 }
-pauseButton.onclick = () => mode === 'paused' ? start() : pause()
+pauseButton.onclick = () => mode === 'paused' ? resume() : pause()
 window.addEventListener('blur', pauseIfPlaying)
 function pauseIfPlaying() {
  if (mode === 'play') pause()
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfPlaying() })
+document.querySelector('[data-feedback-open]')?.addEventListener('click', pauseIfPlaying)
 
 function move(event) {
- if (!event.isPrimary || mode !== 'play') return
+ if (!event.isPrimary || mode !== 'play' || (held.size && event.pointerType === 'mouse' && !event.buttons)) return
  const rect = canvas.getBoundingClientRect()
  g.target = clamp((event.clientX - rect.left) / rect.width, .09, .91)
 }
@@ -149,9 +160,9 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', move)
 const controls = ['ArrowLeft','ArrowRight','KeyA','KeyD','Space']
 window.addEventListener('keydown', e => {
- if (e.altKey || e.ctrlKey || e.metaKey) return
+ if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]') || e.target.closest('input,textarea,select')) return
  if (e.code === 'KeyP' || e.code === 'Escape') {
-  if (!e.repeat && mode !== 'result') mode === 'paused' ? start() : pause()
+  if (!e.repeat && mode !== 'result') mode === 'paused' ? resume() : pause()
   return
  }
  if (mode === 'paused' || mode === 'result' || !controls.includes(e.code)) return
@@ -159,6 +170,10 @@ window.addEventListener('keydown', e => {
  if (!e.repeat) window.markPlayed?.()
  e.preventDefault()
  if (mode === 'ready') start()
+ if (!e.repeat && e.code !== 'Space') {
+  const dir = e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : -1
+  g.target = clamp(g.target+dir*.022,.09,.91)
+ }
  held.add(e.code)
 })
 window.addEventListener('keyup', e => held.delete(e.code))

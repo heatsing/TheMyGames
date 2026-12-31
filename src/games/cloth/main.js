@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {length,state,clamp,tug,advance,kept,grade,settled,capture} from './logic.js'
+import {length,state,clamp,tug,advance,kept,grade,dishPoints,settled,capture} from './logic.js'
 
 const ink='#241b39',cream='#fff4d0',gold='#ffbe40',red='#d92948',glass='#d2f7ffdd'
 function plate(c,w){
@@ -162,9 +162,9 @@ mount(api=>{
   const board={x:small?28:112,y:small?407:297,k:small?424/length:1}
   board.leg=(h-board.y-34)/board.k
   let m,drag,elapsed,started,snap,parts,result
-  let frames,replay,angle,firstLoss,nextFrame
+  let frames,replay,angle,firstLoss,nextFrame,trail
   function reset(){
-    frames=[];replay=null;angle=nextFrame=0;firstLoss=''
+    frames=[];trail=[];replay=null;angle=nextFrame=0;firstLoss=''
     m=state();drag=null;elapsed=0;started=false;snap=false;parts=[];result=null
     api.score('5/5')
     api.hint('Flick the cloth right in one quick, level swipe.')
@@ -177,6 +177,7 @@ mount(api=>{
       return
     }
     drag={x,y,d:0,dy:0}
+    trail=[{x,y,t:elapsed}]
   }
   function move(x,y){
     if(!drag)return
@@ -186,6 +187,12 @@ mount(api=>{
     if(drag.d>=8&&drag.t===undefined){
       drag.t=elapsed
       capture(frames,m,parts,elapsed,true)
+    }
+    if(drag.t!==undefined){
+      // Keep one position per physics tick, including the final release.
+      if(trail.length>1&&trail.at(-1).t===elapsed)trail.pop()
+      if(trail.length>=180)trail.splice(1,1)
+      trail.push({x,y,t:elapsed})
     }
   }
   function up(x,y){
@@ -242,7 +249,12 @@ mount(api=>{
       api.hint('')
       const {score,saved}=grade(m)
       capture(frames,m,parts,elapsed,false)
-      const option={label:'Slow-motion replay',start(done){
+      const review={title:'What stayed upright?',rows:m.items.map(o=>({
+        label:o.kind[0].toUpperCase()+o.kind.slice(1),
+        value:o.fell?'Fell off':o.tipped?'Tipped':m.cloth<length?'Standing':dishPoints(m,o)+' / 20 pts',
+        highlight:!o.fell&&!o.tipped
+      }))}
+      const option={review,label:'Slow-motion replay',start(done){
         replay={done,t:0,duration:Math.min(5,frames.length/23)}
         show(frames[0])
         api.buttons('Skip replay')
@@ -267,6 +279,29 @@ mount(api=>{
     const {done}=replay
     show(frames.at(-1));replay=null
     api.buttons();api.hint('');done()
+  }
+  function guide(c){
+    const start=trail[0]
+    c.save()
+    c.setLineDash([8,7])
+    line(c,start.x,start.y,w-12,start.y,ink,5)
+    line(c,start.x,start.y,w-12,start.y,cream,2.5)
+    c.setLineDash([])
+    let tip=start
+    for(const p of trail){
+      if(p.t>elapsed)break
+      line(c,tip.x,tip.y,p.x,p.y,ink,8)
+      line(c,tip.x,tip.y,p.x,p.y,gold,4)
+      tip=p
+    }
+    circle(c,start.x,start.y,8,cream,ink,3)
+    circle(c,tip.x,tip.y,9,gold,ink,3)
+    c.restore()
+    if(replay){
+      const tilt=angle===0?'Level':Math.abs(angle)+'° '+(angle<0?'up':'down')
+      rect(c,w/2-121,h-64,242,41,ink,cream,2,20)
+      label(c,'Your pull  ·  '+tilt,w/2,h-43,21,cream)
+    }
   }
   function draw(c){
     c.save();c.lineJoin=c.lineCap='round'
@@ -305,6 +340,7 @@ mount(api=>{
       c.rotate(o.a);dish(c,o.kind,elapsed);c.restore()
     }
     for(const p of parts)circle(c,board.x+p.x*board.k,board.y+p.y*board.k,5,p.color,ink,1)
+    if(drag||replay)guide(c)
     c.restore()
   }
   return {draw,reset,step,down,move,up,cancel,action:finishReplay}

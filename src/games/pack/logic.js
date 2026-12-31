@@ -31,6 +31,25 @@ export function pressure(items,force){
 }
 export const maxDepth=94
 
+// The edges of every footprint divide the case into constant-depth rectangles.
+// Mark the actual overlap, including stacks where no single pair would jam.
+export function risks(items){
+  const edges=(axis,size)=>[...new Set(items.flatMap(o=>[o[axis]-size(o)/2,o[axis]+size(o)/2]))].sort((a,b)=>a-b)
+  const xs=edges('x',width),ys=edges('y',height),zones=[]
+  let hard=false
+  for(let i=1;i<xs.length;i++)for(let j=1;j<ys.length;j++){
+    const x=xs[i-1],y=ys[j-1],w=xs[i]-x,h=ys[j]-y
+    if(w<=.0001||h<=.0001)continue
+    let bulk=0,soft=0
+    for(const o of items)if(covers(o,x+w/2,y+h/2)){bulk+=o.bulk;soft+=o.soft}
+    if(bulk<=maxDepth)continue
+    const rigid=bulk-soft>maxDepth
+    if(rigid)hard=true
+    zones.push({x,y,w,h,rigid})
+  }
+  return {hard,zones}
+}
+
 export function zipperLimit(peak){
   return peak<=maxDepth?1:Math.max(.16,.7-(peak-maxDepth)/100)
 }

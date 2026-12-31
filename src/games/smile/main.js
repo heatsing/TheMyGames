@@ -1,4 +1,5 @@
-import {sizes,burst,frameAt,grade,restoreFrame} from './logic.js'
+import {soundEnabled,saveSound} from '../sound.js'
+import {sizes,burst,frameAt,grade,restoreFrame,shutterTiming} from './logic.js'
 import {background,scene} from './scene.js'
 import {snapshot,releasePhoto} from './snapshot.js'
 import {readChallenge} from './challenge.js'
@@ -59,17 +60,18 @@ const backdrops=locations.map(([name])=>{
   return img
 })
 let backdrop
-let muted=read('smile-muted')===true
+let muted=!soundEnabled(read('smile-muted')!==true)
 const completed=Number(read('smile-completed'))
 let cleared=Number.isInteger(completed)&&completed>=0&&completed<=sizes.length?completed:0
 let level=0,plan,elapsed=0,clock=0,last=0,raf=0,shot,displayed
+let lastPerfect=-Infinity
 let w=0,h=0
 function speaker(){
   mute.innerHTML=icon('M3 9h4l5-4v14l-5-4H3z '+(muted?'M16 9l6 6M22 9l-6 6':'M16 9q3 3 0 6M19 6q6 6 0 12'))
   mute.title=muted?'Enable sound':'Mute'
   mute.setAttribute('aria-label',mute.title)
 }
-mute.onclick=()=>{muted=!muted;save('smile-muted',muted);speaker();mute.blur()}
+mute.onclick=()=>{muted=!muted;saveSound(!muted);save('smile-muted',muted);speaker();mute.blur()}
 function refreshSize(){
   portraits.clear()
   w=view.clientWidth;h=view.clientHeight
@@ -84,6 +86,7 @@ function refreshSize(){
 function draw(){
   if(!w||!h||!plan||shot)return
   const faces=frameAt(plan,elapsed)
+  if(!faces.some(face=>face?.miss))lastPerfect=clock
   displayed={faces,time:clock,w,h,reduced:reduced.matches,level,place:locations[Math.floor(level/3)][1]}
   ctx.setTransform(1,0,0,1,0,0)
   ctx.drawImage(plate,0,0)
@@ -113,6 +116,7 @@ function resume(){
 }
 function start(index){
   level=index;plan=burst(level)
+  lastPerfect=-Infinity
   backdrop=backdrops[Math.floor(level/3)]
   releasePhoto(shot)
   clock=elapsed=0;shot=null
@@ -180,6 +184,16 @@ function present(frame,verdict,label){
   const photo=shot=snapshot({...frame,place:locations[Math.floor(level/3)][1]},backdrop)
   badge.hidden=!label
   badge.textContent=label||''
+  const timing=$('#sp-timing')
+  timing.hidden=true
+  if(!browsing&&frame===displayed&&!photo.score.perfect){
+    const delta=shutterTiming(plan,elapsed,clock-lastPerfect)
+    if(delta){
+      const seconds=Math.abs(delta)
+      timing.textContent=(seconds<.1?'<0.1':seconds.toFixed(1))+'s '+(delta<0?'late':'early')
+      timing.hidden=false
+    }
+  }
   showPhoto(photo,()=>shot===photo,verdict)
 }
 best.onclick=()=>{

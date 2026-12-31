@@ -105,6 +105,15 @@ mount(api=>{
     }
     controls();stats()
   }
+  // The preview and collision test use the same reach and front-to-back order.
+  function underClaw(height){
+    let target
+    for(const p of toys){
+      if(Math.abs(p.x-tip())>=p.r*1.05||p.y-height>1.16*r)continue
+      if(!target||p.y<target.y)target=p
+    }
+    return target
+  }
   function aim(px){if(mode==='aim')tx=clamp(px,left+r*.82,right-r*.82)}
   function drop(){
     if(mode!=='aim')return
@@ -129,7 +138,7 @@ mount(api=>{
     settle(toys,held,left,right,floor,dt)
     if(mode==='down'){
       y+=dt*330
-      const touched=toys.filter(p=>Math.abs(p.x-tip())<p.r*1.05&&p.y-y<=1.16*r).sort((a,b)=>a.y-b.y)[0]
+      const touched=underClaw(y)
       if(touched||y>=floor-r*1.5){
         held=touched||null
         if(held){
@@ -251,7 +260,19 @@ mount(api=>{
     line(c,23,rail-4,w-23,rail-4,'#fff4da',3)
     if(mode==='aim'){
       const steady=Math.abs(tx-x)<4&&Math.abs(swing)<5&&Math.abs(spin)<35
-      c.save();c.setLineDash([6,9]);line(c,tip(),y+2*r,tip(),floor,steady?'#fffef0dc':'#ffc244',steady?3:4);c.restore()
+      const target=underClaw(floor)
+      const center=target&&grip(target.x-tip(),r,spin/145)>=.55
+      const color=steady&&center?'#a1ffcd':'#ffdf69'
+      const bottom=target?target.y-r*1.03:floor
+      c.save();c.setLineDash([6,9]);line(c,tip(),y+2*r,tip(),bottom,color,4);c.restore()
+      if(target){
+        const x=target.x
+        poly(c,[x-11,bottom-23,x+11,bottom-23,x,bottom-8],color,ink,3)
+        circle(c,x,target.y,r*1.05,null,color,5)
+      }
+      const advice=!steady?'Swinging…':!target?'Empty':!center?'Off center':species[target.kind]
+      rect(c,29,105,portrait?138:164,36,ink,null,0,14)
+      label(c,advice,portrait?98:111,124,portrait?18:21,color)
     }
     for(const p of toys)if(p!==held){
       plush(c,p,Math.cos(age*2+p.kind)>.997)
@@ -277,7 +298,7 @@ mount(api=>{
     for(const p of confetti)rect(c,p.x,p.y,7,12,p.color)
     if(mode==='album')showAlbum(c)
   }
-  return {reset,step,draw,down:aim,move:aim,action,staticFrame:()=>mode==='album'?'album':null,pause(){dir=0},key(k,pressed){
+  return {reset,step,draw,accepts:k=>k==='ArrowLeft'||k==='ArrowRight',down:aim,move:aim,action,staticFrame:()=>mode==='album'?'album':null,pause(){dir=0},key(k,pressed){
     if(mode==='aim'&&(k==='ArrowLeft'||k==='ArrowRight'))dir=pressed?(k==='ArrowLeft'?-1:1):0
   }}
 })

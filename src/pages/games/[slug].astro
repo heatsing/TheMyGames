@@ -36,7 +36,23 @@ const gameTitle = subtitle ? name + " – " + subtitle : name
 <button type="button" data-feedback-open aria-haspopup="dialog" aria-controls="feedback-dialog" aria-label="Send feedback" title="Send feedback"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4v-4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8M8 13h5"/></svg></button>
 <a id="next" data-name={byId.get(nextId).name} href={byId.get(nextId).url} title="Next game" aria-label="Next game"><svg viewBox="0 0 24 24"><path d="m6 5 10 7-10 7Z M19 5v14"/></svg></a>
 <button id="expand" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
-</div><p>{help}</p><div id="status" role="status"></div><div class="viewport"><div id="play"><img src={'/'+i+'.webp'} style="width:min(100%,400px);border-radius:15px;" alt=""/></div></div><div class="actions"><span role="status">Loading…</span></div></section>
+</div><p>{help}</p><div id="status" role="status"></div><div class="viewport"><div id="play"><div id="game-loading" role="status">
+  <img src={'/'+i+'.webp'} width="720" height="390" alt="" fetchpriority="low" />
+  <strong>{name}</strong>
+  <div class="loading-track"></div>
+  <a href="">Taking a while? Reload</a>
+</div></div></div><div class="actions"><span role="status">Loading…</span></div></section>
+<style is:global>
+  #game-loading{position:fixed;z-index:2;inset:50px 0 0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:15px;pointer-events:none}
+  #game-loading img{width:min(74vw,68dvh,380px);height:auto;border-radius:20px;box-shadow:0 6px 0 #16162b35}
+  #game-loading strong{font-size:clamp(18px,4vw,25px);letter-spacing:-.03em}
+  #game-loading a{animation:game-loading-offer 0s 9s both;pointer-events:auto;color:inherit;padding:10px}
+  #game-loading .loading-track{height:7px;width:130px;overflow:hidden;border-radius:20px;background:#9794b75c}
+  #game-loading .loading-track:after{content:'';display:block;height:100%;width:45%;border-radius:20px;background:#ff6687;animation:game-loading-slide .75s ease-in-out alternate infinite}
+  @keyframes game-loading-slide{to{transform:translateX(124%)}}
+  @keyframes game-loading-offer{from{visibility:hidden}to{visibility:visible}}
+  @media(prefers-reduced-motion:reduce){#game-loading .loading-track:after{animation:none;width:100%}}
+</style>
 <Fragment slot="scripts">
 <script is:inline src="/player.js?v=plays2"></script>
 <script>
@@ -49,6 +65,7 @@ async function launch() {
 }
 launch().catch(error=>{
  console.error(error)
- stage.querySelector('.viewport')!.innerHTML='<a href="">Game could not start. Tap to reload.</a>'
+ stage.querySelector('.actions')?.replaceChildren()
+ stage.querySelector('.viewport')!.innerHTML='<div role="alert" style="position:absolute;inset:0;display:grid;place-content:center;gap:16px;background:#16213d;color:white;text-align:center">Couldn’t load this game.<a href="" style="background:#ffda58;color:#16213d;padding:12px 18px;border-radius:14px">Try again</a></div>'
 })
 </script></Fragment></Layout>

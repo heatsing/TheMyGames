@@ -22,3 +22,18 @@ body.arcade .stage[data-i="2"] .viewport button#duel-mode {
  font:900 calc(20 * var(--duel-unit)) N,sans-serif;cursor:pointer;white-space:nowrap;
 }
 body.arcade .stage[data-i="2"] .viewport button#duel-mode[hidden] {display:none}
+#duel-moves:not([hidden]) {
+ position:absolute;bottom:calc(9 * var(--duel-unit));left:50%;transform:translateX(-50%);
+ width:min(94%,max(320px,475 * var(--duel-unit)));display:grid;
+ grid-template-columns:repeat(3,1fr);gap:clamp(4px,1.5vw,10px);
+}
+body.arcade .stage[data-i="2"] #duel-moves button {
+ display:flex;flex-direction:column;justify-content:center;gap:1px;
+ margin:0;padding:0;height:calc(55 * var(--duel-unit));min-height:0;
+ background:#fffcdf;color:#142338;font:900 clamp(12px,20 * var(--duel-unit),24px)/1 N,sans-serif;
+ border-radius:calc(16 * var(--duel-unit));border:0;box-shadow:0 3px #142338;
+ touch-action:manipulation;
+}
+#duel-moves small{font-size:.74em;color:#394964;white-space:nowrap}
+body.arcade .stage[data-i="2"] #duel-moves button:is(.chosen,:enabled:active,:focus-visible){background:#ffe04a;transform:translateY(2px);box-shadow:0 1px #142338;opacity:1}
+@media (max-height:460px){#duel-moves small{display:none}}

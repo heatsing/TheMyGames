@@ -67,9 +67,13 @@ export function advance(m,dt){
   }
 }
 export const kept=m=>m.items.filter(o=>!o.tipped&&!o.fell)
+export function dishPoints(m,o){
+  if(m.cloth<length||o.tipped||o.fell)return 0
+  return Math.max(5,20-Math.floor(Math.abs(o.x-o.home)/3))
+}
 export function grade(m){
   const saved=kept(m)
-  const score=m.cloth<length?0:saved.reduce((n,o)=>n+Math.max(5,20-Math.floor(Math.abs(o.x-o.home)/3)),0)
+  const score=saved.reduce((n,o)=>n+dishPoints(m,o),0)
   return {saved:saved.length,score}
 }
 // Hold the result until moving dishes land. A stalled tug can be retried

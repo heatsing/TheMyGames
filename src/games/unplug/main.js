@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import {Shift,rounds} from './logic.js'
 import {room,device,rect} from './art.js'
 import {layout,strip,cables} from './cords.js'
@@ -22,7 +23,7 @@ const desk=$('#unplug-desk'),board=$('#unplug-board'),c=board.getContext('2d')
 const end=$('#unplug-end'),again=$('#unplug-again'),speaker=$('#unplug-audio')
 const progress=$('#unplug-progress')
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-let muted=read('unplug-muted')===true,audio
+let muted=!soundEnabled(read('unplug-muted')!==true),audio
 let shift=new Shift(),L,drag,slot=-1,focus=-1,lift=0,elapsed=0,time=0,prev=0,fan=0,tip=0
 
 function soundIcon(){
@@ -44,7 +45,7 @@ function tone(from,to,duration,delay=0){
   }catch{}
 }
 speaker.onclick=()=>{
-  muted=!muted;save('unplug-muted',muted);soundIcon();speaker.blur()
+  muted=!muted;save('unplug-muted',muted);saveSound(!muted);soundIcon();speaker.blur()
   if(muted)audio?.suspend().catch(()=>{})
   else tone(360,780,.18)
 }
@@ -89,14 +90,15 @@ function start(){
   shift.board.items.forEach((_,i)=>{
     const b=document.createElement('button')
     b.className='unplug-plug';b.type='button'
-    b.setAttribute('aria-label','Plug '+(i+1))
+    b.disabled=shift.ruledOut.has(i)
+    b.setAttribute('aria-label','Plug '+(i+1)+(b.disabled?', already tried':''))
     b.setAttribute('aria-keyshortcuts',String(i+1))
     b.onfocus=()=>{focus=i}
     b.onblur=()=>{if(focus===i)focus=-1}
-    b.onpointerenter=e=>{if(!drag&&e.pointerType==='mouse')focus=i}
+    b.onpointerenter=e=>{if(!b.disabled&&!drag&&e.pointerType==='mouse')focus=i}
     b.onpointerleave=()=>{if(!drag)focus=-1}
     b.onpointerdown=e=>{
-      if(e.button!==0||drag||shift.state!=='playing'||paused())return
+      if(e.button!==0||b.disabled||drag||shift.state!=='playing'||paused())return
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
       drag={id:e.pointerId,start:e.clientY}
@@ -159,13 +161,11 @@ document.addEventListener('keydown',e=>{
   if(paused()||e.altKey||e.ctrlKey||e.metaKey||shift.state!=='playing'||(e.target.closest('.gamebar')&&['Enter',' '].includes(e.key)))return
   if(e.key==='Escape')cancel()
   if(drag||e.repeat)return
-  const n=grips.children.length
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-    const right=e.key==='ArrowRight'
-    const i=focus<0?(right?0:n-1):(focus+(right?1:n-1))%n
+    const i=shift.nextPlug(focus,e.key==='ArrowRight'?1:-1)
     grips.children[i].focus({preventScroll:true})
   }else if(['Enter',' ','ArrowUp'].includes(e.key)){
-    if(focus<0)grips.children[0].focus({preventScroll:true})
+    if(focus<0)grips.children[shift.nextPlug(-1,1)].focus({preventScroll:true})
     else pull(focus)
   }else if(/^[1-5]$/.test(e.key))pull(Number(e.key)-1)
   else return
@@ -181,7 +181,7 @@ function paint(){
   const wrong=state==='wrong',correct=state==='correct',off=state==='tripped'
   const unplugged=state!=='playing'
   const color=unplugged?(wrong||off?'#ff704b':'#68f8bb'):null
-  cables(c,L,board,slot,lift,focus,color,misses)
+  cables(c,L,board,slot,lift,focus,color,misses,shift.ruledOut)
   board.items.forEach((name,i)=>{
     const disabled=off||(unplugged&&selected===i)
     const shake=disabled&&!reduce.matches?.16*Math.sin(elapsed*35)*Math.exp(-elapsed*6):0

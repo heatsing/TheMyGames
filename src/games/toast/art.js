@@ -1,4 +1,4 @@
-import {focusWindow} from './toss.js'
+import {focusWindow,catchRadius,centerRadius,landing} from './toss.js'
 // The kitchen is baked once per size. Moving objects share one world-space layout.
 const {sin,cos,PI,min,max,abs}=Math,tau=2*PI
 const range=x=>min(1,max(0,x))
@@ -212,11 +212,34 @@ function bubbles(c,x,y,size,text,bg='#163736',fg='#fff9ea'){
  x=max(w*.5+5,min(x,c.canvas.width-w*.5-5))
  box(c,x-w/2,y-size,w,size*2,size,bg);c.fillStyle=fg;c.fillText(text,x,y+size*.35)
 }
+// The stack hides the landing shadow. Keep a second mark on the near
+// edge for the *first* slice due, especially on double pops.
+function catchGuide(c,g,w,h,x,y,size){
+ const next=g.slices.find(s=>!s.result&&s.launch<=g.t)
+ if(!next)return
+ const {success,center}=landing(g.plate,next)
+ const r=size*.30,half=w*catchRadius,sweet=w*centerRadius
+ const color=success?center?'#ffcb40':'#7cf7bc':'#ff8a69'
+ const ink='#332a2c'
+ c.save()
+ y=Math.min(h-r*1.9,y+size*1.26)
+ c.globalAlpha=range((g.t-next.launch)*7)
+ box(c,x-half,y-r*.7,half*2,1.4*r,r,ink)
+ box(c,x-half+r*.35,y-r*.35,half*2-r*.7,.7*r,r,next.burnt?'#df402d':'#247f70')
+ if(!next.burnt)box(c,x-sweet,y-r*.35,sweet*2,.7*r,r,'#ffcb40')
+ const u=w*next.x
+ ellipse(c,u,y,r*1.45,r*1.45,ink)
+ ellipse(c,u,y,r*1.12,r*1.12,color)
+ if(next.burnt){
+  for(const dir of [-1,1])line(c,u-r*.57,y+dir*r*.57,u+r*.57,y-dir*r*.57,r*.4,ink)
+ }else if(center)ellipse(c,u,y,r*.48,r*.48,ink)
+ c.restore()
+}
 // Keep landing positions consistent across screen aspect and orientation changes.
 export function renderer(canvas){
  const c=canvas.getContext('2d',{alpha:false}),w=canvas.width,h=canvas.height
  const s=min(h/674,w/610),cy=h*.51,py=h*.851
- const plateSize=w*.112/112,bread=min(w*.138,h*.2),pk=min(plateSize,h/292)
+ const plateSize=w*catchRadius/112,bread=min(w*.138,h*.2),pk=min(plateSize,h/292)
  const skins=[toastSkin(0),toastSkin(1),toastSkin(2)]
  const back=layer(w,h)
  kitchen(back,w,h,s,cy)
@@ -319,6 +342,7 @@ export function renderer(canvas){
    bubbles(c,a.x*w,py-h*(.175+.08*u),size*.85,msg,success?'#134c3f':'#8c3628')
    c.restore()
   }
+  if(!ready)catchGuide(c,g,w,h,plateX,plateY,size)
   if(ready){
    const arrow=22*pk
    for(const dir of [-1,1]){

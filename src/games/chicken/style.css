@@ -12,6 +12,7 @@ body.arcade main.wrap .stage[data-entry="chicken"] .gamebar .actions button:hove
 #hen-game[data-state="landed"] #hen-scene{cursor:pointer}
 #hen-game button{margin:0;font:inherit;cursor:pointer;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;background:linear-gradient(#ffe96f,#ffb323);border:3px solid #2e253c;color:#2e253c;box-shadow:inset 0 3px #fff5b9,0 4px #c16517,0 7px #2e253c;padding:0 24px;border-radius:18px}
 #hen-game button:hover{filter:brightness(1.08)}
+#hen-game #hen-record-pull{position:absolute;right:4%;bottom:6%;height:42px;max-width:92%;background:#fffdf1;padding:0 13px;border-radius:16px;font-size:clamp(13px,2.3vmin,16px);box-shadow:0 3px #94a4cc,0 6px #2e253c}
 #hen-game button:active{transform:translateY(3px);box-shadow:inset 0 2px #fff5b9,0 4px #2e253c}
 #hen-game button:focus-visible{outline:3px solid white;outline-offset:6px}
 #hen-game button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round}

@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import './style.css'
 import {render,warm,courtScale} from './scene.js'
 import {advance,gesture,names,rivals,start,throwHand,mystery} from './duel.mjs'
@@ -11,12 +12,34 @@ alternate.hidden=true
 viewport.append(alternate)
 const canvas=viewport.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false})
 const feedback=viewport.querySelector('#duel-feedback')
+const moves=document.createElement('div')
+moves.id='duel-moves'
+moves.setAttribute('role','group')
+moves.setAttribute('aria-label','Choose your throw')
+const throws=names.map((name,i)=>{
+ const button=document.createElement('button')
+ button.type='button'
+ button.textContent=name
+ button.setAttribute('aria-keyshortcuts',['ArrowLeft 1','Space 2','ArrowRight 3'][i])
+ const hint=document.createElement('small')
+ hint.textContent=['← Swipe left','Tap court','Swipe right →'][i]
+ hint.setAttribute('aria-hidden','true')
+ button.append(hint)
+ button.onclick=()=>{
+  if(pressed||!ready()||mode!=='idle')return
+  canvas.focus({preventScroll:true})
+  play(i)
+ }
+ moves.append(button)
+ return button
+})
+viewport.append(moves)
 const actions=document.querySelector('.gamebar .actions')
 actions.innerHTML='<button type="button" id="duel-mute"></button><button type="button" id="duel-reset">Restart</button>'
 const mute=actions.querySelector('#duel-mute')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const saved=Number(read('hands.rival'))
-let sound=read('hands.muted')!==true,audio,game=start(rivals[saved]?saved:0),best=Number(read('hands.streak'))||0
+let sound=soundEnabled(read('hands.muted')!==true),audio,game=start(rivals[saved]?saved:0),best=Number(read('hands.streak'))||0
 let campaign
 let mode='idle',since=0,phase=0,pressed=null,preview=null,selected=null
 let w=0,h=0,scale=1,tick=0
@@ -48,6 +71,11 @@ function announce(text){feedback.textContent=text}
 function enter(next){
  mode=next
  alternate.hidden=mode!=='over'
+ moves.hidden=mode==='over'
+ throws.forEach((button,i)=>{
+  button.classList.toggle('chosen',mode!=='idle'&&selected===i)
+  button.disabled=mode!=='idle'
+ })
  since=performance.now()
  phase=0
 }
@@ -112,6 +140,8 @@ function paint(now){
    announce(outcome+(game.mystery?' '+rivals[game.level].hint:'')+' Tap or press Enter to continue. Press M to '+alternate.textContent.toLowerCase()+'.')
    if(game.you===3)[392,494,587,784,988].forEach((hz,i)=>tone(hz,.22,i*.1))
   }else enter('idle')
+ }else if(mode==='reveal'&&!game.over&&phase>.32&&throws[0].disabled){
+  throws.forEach(button=>button.disabled=false)
  }
  ctx.setTransform(scale,0,0,scale,0,0)
  render(ctx,w,h,game,{mode,phase,preview,best,time:reduced.matches?0:now/1000,still:reduced.matches})
@@ -119,6 +149,7 @@ function paint(now){
 function resize(){
  w=viewport.clientWidth;h=viewport.clientHeight
  alternate.style.setProperty('--duel-unit',courtScale(w,h)+'px')
+ moves.style.setProperty('--duel-unit',courtScale(w,h)+'px')
  scale=Math.min(2,window.devicePixelRatio||1,2450/Math.max(w,h))
  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
 }
@@ -152,7 +183,7 @@ window.addEventListener('keydown',e=>{
  const move={ArrowLeft:0,Space:1,ArrowRight:2,Digit1:0,Digit2:1,Digit3:2,Enter:1}[e.code]
  if(move!==undefined){e.preventDefault();if(ready())play(move)}
 })
-mute.onclick=()=>{sound=!sound;save('hands.muted',!sound);unlock();tone(620);updateSound();mute.blur()}
+mute.onclick=()=>{sound=!sound;saveSound(sound);save('hands.muted',!sound);unlock();tone(620);updateSound();mute.blur()}
 actions.querySelector('#duel-reset').onclick=e=>{openMatch(start());e.currentTarget.blur()}
 updateSound()
 resize()

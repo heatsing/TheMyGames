@@ -20,6 +20,29 @@ export function crossed(points){
  return bad
 }
 export const reach=241
+// A keyboard player grabs the same part that a pointer would. Pick the
+// current obstacle first, then the cable. Space releases or cycles a loop.
+export function keyboardGrip(g,loop=0){
+ if(g.n===2&&!g.reachable)return {x:g.phone.x,y:g.phone.y-72}
+ if(g.n===3&&!g.solved)return {...g.nodes[loop]}
+ if(g.n===4&&!g.power&&g.block)return {...g.adapter}
+ if(g.blocked)return {x:0,y:410}
+ if(g.n===5&&g.lock)return {x:g.phone.x+100*Math.tan(g.angle),y:g.phone.y+100}
+ if(!g.lock)return {x:g.plug.x,y:g.plug.y+38}
+}
+export function nudge(g,dx,dy){
+ const d=g.drag
+ if(!d)return
+ const {kind,start}=d
+ if(kind==='angle'){
+  const angle=clamp(g.angle+dx/124,-1,1)
+  return g.move({x:g.phone.x+100*Math.tan(angle),y:g.phone.y+100})
+ }
+ if(kind==='message')return g.move({x:start.x+d.delta+dx,y:start.y})
+ // Base each movement on the clamped position so reversing at a stop is immediate.
+ const p=kind==='node'?g.nodes[d.index]:kind==='phone'?g.phone:kind==='block'?g.adapter:g.plug
+ g.move({x:start.x+p.x-d.x+dx,y:start.y+p.y-d.y+dy})
+}
 export class Round{
  constructor(n,random=Math.random){
   this.n=n;this.limit=this.left=levels[n][1];this.phase='ready';this.t=0;this.fill=0;this.errors=0
@@ -133,7 +156,10 @@ export class Round{
   }
   if(d.kind==='adapter'){
     if(!cancel&&dist(this.plug,this.socket)<48){this.power=true;this.plug={x:-99,y:540};this.anchor={x:112,y:571}}
-    else this.plug={x:72,y:549}
+    else{
+     this.plug={x:72,y:549}
+     if(!cancel)this.note('Release the adapter when the ring turns green.')
+    }
   }
   if(d.kind==='node'&&!cancel){
     const pts=this.path
@@ -141,12 +167,16 @@ export class Round{
     this.solved=clear&&pts.every((a,i)=>pts.every((b,j)=>i===j||dist(a,b)>35))
     if(clear&&!this.solved)this.note('Spread the overlapping loops apart.')
   }
-  if(d.kind==='message'&&!cancel&&Math.abs(d.delta)>70)this.messages.splice(d.index,1)
+  if(d.kind==='message'&&!cancel){
+   if(Math.abs(d.delta)>70)this.messages.splice(d.index,1)
+   else this.note('Swipe farther left or right until the alert turns green.')
+  }
   if(d.kind==='plug'&&!this.lock){
    if(!cancel){
     this.errors++
     if(this.n===7&&this.fill>0)this.note('Keep holding as the phone moves.')
-    else if(this.n===0)this.note('Aim the metal tip at the gold slot.')
+    else if(this.n===2&&!this.reachable)this.note('Move the phone inside the dotted arc first.')
+    else if(!this.blocked&&this.n!==1)this.note('Aim the metal tip at the gold slot.')
    }
    if(this.plug.y<this.phone.y+12&&Math.abs(this.plug.x-this.phone.x)<115)this.plug.y=this.phone.y+34
   }

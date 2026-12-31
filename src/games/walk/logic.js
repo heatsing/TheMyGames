@@ -1,8 +1,9 @@
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
+export const healAt=3
 export class Walk {
   constructor(random=Math.random){
     this.random=random
-    this.distance=0;this.hearts=3;this.bones=0
+    this.distance=0;this.hearts=3;this.bones=0;this.streak=0
     this.x=0;this.owner=-.21;this.velocity=0;this.strain=0;this.stress=0
     this.invulnerable=0;this.squirreltime=0;this.side=1;this.squirrelIn=3.6
     this.offset=0;this.time=0;this.target=null;this.tapTime=0;this.left=this.right=false
@@ -26,7 +27,7 @@ export class Walk {
   }
   hit(why){
     if(this.invulnerable>0)return
-    this.hearts--
+    this.hearts--;this.streak=0
     this.invulnerable=1.45;this.stress=0
     return why
   }
@@ -84,9 +85,14 @@ export class Walk {
       if(item.type==='cone'&&dx<.235){
         event=this.hit('cone')||event
         item.kicked=true
-      }else if(item.type==='bone'&&dx<.29){
+      }else if(item.type==='bone'){
+        if(dx>=.29){this.streak=0;continue}
         this.bones++;item.taken=true
         event=event||'bone'
+        if(this.hearts>0&&this.hearts<3&&++this.streak===healAt){
+          this.streak=0;this.hearts++
+          event='heal'
+        }
       }
     }
     this.objects=this.objects.filter(item=>item.y>-.15&&!item.taken)

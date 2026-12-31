@@ -1,4 +1,13 @@
 export const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
+export const skidSpeed=1.48
+// A grip near the bottom still needs room to brake. In the last few
+// pixels begin at a tiptoe instead of requiring a swipe off the screen.
+export function paceAt(start,current,height){
+  const distance=Math.min(130,height*.25),down=Math.max(0,height-start)
+  const offset=down<24?distance:0
+  const delta=start-current-offset
+  return 1.85+clamp(delta/(delta>0?distance:Math.min(distance,Math.max(24,down*.76))),-1,1)*(delta>0?1.25:.9)
+}
 const routes=[
   [['guest',-1,.63],['waiter',1,.81],['cat',-1,1.04]],
   [['waiter',1,.74],['guest',-1,.94],['cat',1,1.18],['guest',1,.71]],
@@ -31,6 +40,14 @@ export class Delivery {
   get wetAhead(){
     return this.puddles.some(p=>!p.skated&&p.y-this.y<3.7&&p.y-this.y>0&&Math.abs(this.x-p.x)<p.rx+.12)
   }
+  get speed(){return Math.hypot(this.vx,this.vy)}
+  get pace(){
+    if(this.stun)return 'Bumped'
+    if(this.sliding)return 'Skidding'
+    if(this.speed<.12)return 'Still'
+    if(this.speed<skidSpeed)return 'Tiptoe'
+    return this.speed>2.15?'Rush':'Walk'
+  }
   get over(){return this.soup<.15||this.y>=this.length}
   get lookDown(){
     let dip=0
@@ -57,7 +74,7 @@ export class Delivery {
       this.stun=Math.max(0,this.stun-dt)
       this.sliding=Math.max(0,this.sliding-dt*(speed>1.25?1:1.8))
       for(const patch of this.puddles){
-        if(patch.skated||this.sliding||this.stun||Math.hypot(this.vx,this.vy)<1.48)continue
+        if(patch.skated||this.sliding||this.stun||this.speed<skidSpeed)continue
         if(((this.x-patch.x)/patch.rx)**2+((this.y-patch.y)/patch.ry)**2>1)continue
         patch.skated=slipped=true
         this.slips++

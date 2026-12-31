@@ -1,7 +1,7 @@
 import {mount} from '../mini/shell.js'
 import {rect,circle,label,line,poly,oval,path} from '../mini/art.js'
 import {ink,gold,cream,ground,suitcase,item,packed,lid} from './art.js'
-import {gear,bin,covers,fits,worth,pressure,maxDepth,settle,zipperLimit,scatter,bounce} from './logic.js'
+import {gear,bin,covers,fits,worth,pressure,risks,maxDepth,settle,zipperLimit,scatter,bounce} from './logic.js'
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 mount(api=>{
@@ -14,9 +14,10 @@ mount(api=>{
   const room={left:local(0,0).x,right:local(w,0).x,top:local(0,0).y,bottom:local(0,h).y}
   const hint='Drag to pack. Tap to rotate.'
   let stock,items,mode,drag,progress,pulling,force,elapsed,flying,peak,toast,timer,click,history,landing
-  let pressing,jam,shards
+  let pressing,jam,shards,packedRisks
   function refresh(){
     peak=pressure(items,force).peak
+    if(mode==='pack')packedRisks=risks(items)
     api.score('$'+worth(items))
   }
   function arrange(){
@@ -54,7 +55,7 @@ mount(api=>{
       drag={o:{...source},x,y,source,dx:source.x-p.x,dy:source.y-p.y}
     }
     drag.snapshot=snapshot
-    landing=jam=null;timer=0
+    landing=jam=null;timer=0;api.hint(hint)
     api.tone(240,.06,'triangle',.08,340)
     refresh()
   }
@@ -99,7 +100,7 @@ mount(api=>{
     if(Math.abs(p.x)<bin.w/2+11&&Math.abs(p.y)<bin.h/2+11){
       settle(drag.o,items)
     }
-    drag.load=fits(drag.o)?pressure([...items,drag.o],0):null
+    drag.load=fits(drag.o)?risks([...items,drag.o]):null
   }
   function up(x,y){
     move(x,y);pulling=pressing=false
@@ -138,7 +139,7 @@ mount(api=>{
     if(mode==='pack'){
       if(i===1){
         const last=history.pop()
-        if(last){items=last.items;stock=last.stock;landing=jam=null}
+        if(last){items=last.items;stock=last.stock;landing=jam=null;api.hint(hint)}
         else note('Nothing to unpack.')
         refresh();timer=last?0:timer;return
       }
@@ -205,11 +206,6 @@ mount(api=>{
         const bounce=Math.sin(t*Math.PI)*(1-t)*.16
         c.scale(1+bounce,1-bounce);c.translate(-o.x,-o.y)
         packed(c,o);c.restore()
-      }
-      if(jam){
-        circle(c,jam.x,jam.y,23+3*Math.cos(9*elapsed),'#ffb14266',cream,3)
-        circle(c,jam.x,jam.y,16,'#b52335',ink,2)
-        label(c,'!',jam.x,jam.y,25,cream)
       }
     }else if(!burst){
       const f=Math.max(0,peak-58)/66
@@ -283,13 +279,22 @@ mount(api=>{
     if(drag){
       c.save();c.translate(bag.x,bag.y);c.scale(bag.k,bag.k)
       packed(c,drag.o,true)
-      if(drag.load?.peak>maxDepth){
-        const {x,y}=drag.load.spot
-        const hard=pressure([...items,drag.o],1).peak>maxDepth
-        circle(c,x,y,14,hard?'#eb364e':gold,ink,3)
-        label(c,'!',x,y,20,hard?cream:ink)
+      c.restore()
+    }
+    if(arranging&&(items.length||drag?.load)){
+      const {hard,zones}=drag?.load||packedRisks
+      c.save();c.translate(bag.x,bag.y);c.scale(bag.k,bag.k)
+      for(const z of zones)rect(c,z.x,z.y,z.w,z.h,z.rigid?'#ff1837af':'#ffcc279e')
+      if(jam){
+        circle(c,jam.x,jam.y,23+3*Math.cos(9*elapsed),'#ffb14266',cream,3)
+        circle(c,jam.x,jam.y,16,'#b52335',ink,2)
+        label(c,'!',jam.x,jam.y,25,cream)
       }
       c.restore()
+      const x=small?328:421,y=small?38:81
+      const text=hard?'Spread red stacks':zones.length?'Sit to compress':'Ready to zip'
+      rect(c,x-104,y-17,208,34,hard?'#ab243b':zones.length?gold:'#116556',ink,2,18)
+      label(c,text,x,y,19,!hard&&zones.length?ink:cream)
     }
     if(timer>0&&!burst&&mode!=='closed'){
       const y=small?397:539

@@ -1,3 +1,4 @@
+import {soundEnabled,saveSound} from '../sound.js'
 import './wok.css'
 import {effect,startAudio,mix} from './sound.js'
 import {plateResult,thumbnail} from './plate.js'
@@ -46,7 +47,7 @@ let g, last=0, paused=false, drag=null, left=false, right=false
 const burner=$('.wkBurner')
 const atlas=new Image()
 atlas.src='/wok-menu.webp'
-let screen='', audible=read('wokSound')!=='off'
+let screen='', audible=soundEnabled(read('wokSound')!=='off')
 function sound(){
   if(audible)startAudio()
   volume()
@@ -171,6 +172,7 @@ function pause(){
 }
 function speaker(){
   audible=!audible
+  saveSound(audible)
   save('wokSound',audible?'on':'off')
   sound()
   return 'Sound '+(audible?'on':'off')
@@ -232,6 +234,7 @@ function text(id,value){
 }
 function hud(){
   let count='',hint=''
+  const landing=g.catchGuide
   if(g.stage==='prep'||g.stage==='sliced'){
     count=g.cuts.length+' / '+g.guides.length
     hint='Tap or slice down the dotted lines on the '+g.dish.prep+'.'
@@ -241,7 +244,7 @@ function hud(){
     hint=off>g.tolerance?'Too much! Release now.':off>=-g.tolerance?'In the sweet spot. Release now!':'Hold the bottle or wok. Release in gold.'
   }else if(g.active){
     count=g.turn+' / '+g.dish.turns
-    hint=g.air?(g.level?'Slide the wok under the gold ring.':'Slide the wok to catch the rice.'):g.gold?'Toss now! Flick up or tap the wok.':'Flick up or tap the wok when the heat hits gold.'
+    hint=landing?(landing.aligned?'Lined up. Keep the wok here.':'Slide the wok under the gold ring.'):g.gold?'Toss now! Flick up or tap the wok.':'Flick up or tap the wok when the heat hits gold.'
   }else if(g.stage==='plate')hint='Drag the wok down onto the plate.'
   text('Task',names[g.stage])
   text('Count',count)
@@ -251,13 +254,14 @@ function hud(){
   meter.hidden=!(g.active||g.pouringStage)
   if(!meter.hidden){
     meter.classList.toggle('wkHeat',g.active&&!g.air)
-    const [a,b]=g.zone
+    meter.classList.toggle('wkAligned',!!landing?.aligned)
+    const [a,b]=landing?.zone??g.zone
     zone.style.left=a*100+'%'
     zone.style.width=(b-a)*100+'%'
     zone.style.setProperty('--wk-hot',(1-b)/(b-a)*100+'%')
-    cursor.style.left=(g.pouringStage?g.dose/24:g.heat)*100+'%'
+    cursor.style.left=(landing?.cursor??(g.pouringStage?g.dose/24:g.heat))*100+'%'
     text('Value',g.pouringStage?g.dose.toFixed(1)+' ml':Math.round(g.kept*100)+'% kept')
-    text('Goal',g.pouringStage?g.goal+' ml':g.burns+'/3 burns')
+    text('Goal',landing?.cue??(g.pouringStage?g.goal+' ml':g.burns+'/3 burns'))
   }
   toast.hidden=g.time>=g.until
   if(!toast.hidden&&toast.textContent!==g.notice)toast.textContent=g.notice

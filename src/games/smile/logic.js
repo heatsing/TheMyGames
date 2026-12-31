@@ -80,6 +80,17 @@ export function grade(faces){
   return {total:faces.length,smiles:faces.length-misses.length,misses,perfect:!misses.length}
 }
 
+// Only count a previous opening if it was actually shown. For the next one
+// sample the same pose logic as the shutter, including partial pet occlusion.
+export function shutterTiming(plan,elapsed,sincePerfect=Infinity){
+  for(let tick=0;tick<=Math.ceil((plan.period-elapsed)*36);tick++){
+    const ahead=tick/36
+    if(ahead>sincePerfect)return -sincePerfect
+    if(!frameAt(plan,elapsed+ahead).some(face=>face?.miss))return ahead
+  }
+  return null
+}
+
 export function caption(result){
   if(result.perfect)return result.total===30?'All 30! Frame this one.':'Picture perfect!'
   const reasons={

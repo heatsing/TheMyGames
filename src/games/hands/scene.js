@@ -173,12 +173,6 @@ export function render(c,w,h,g,{time=0,mode='idle',phase=0,preview=null,best=0,c
  const H=T-(portrait?92:90)
  pill(0,H,portrait?382:small?592:502,38,ink)
  type(text,0,H+1,portrait?16:18,cream,portrait?352:small?552:473)
- if(mode!=='over'){
-  const M=T-(portrait?47:44)
-  if(portrait)pill(0,M+11,384,54,cream)
-  type(portrait?'Left: Rock     Tap: Paper     Right: Scissors':'Swipe left · Rock        Tap · Paper        Swipe right · Scissors',0,M,portrait?16:19,ink,portrait?357:2*L-36)
-  type(portrait?'Swipe or tap anywhere on the court':'Or use Left, Space and Right',0,M+23,portrait?14:15,ink)
- }
  if(mode==='over'){
   c.fillStyle='#10223770';c.fillRect(-L,-T,L*2,T*2)
   if(g.you===3){

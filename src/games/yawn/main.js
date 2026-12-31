@@ -1,5 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {makeRoom,cascade,maxYawns,roomCount,shifts,layout,seatAt,navigate} from './logic.js'
+import {rect,label} from '../mini/art.js'
 import {background,banner,route,occupant} from './scene.js'
 
 const waveTime=.39
@@ -11,19 +12,20 @@ mount(api=>{
   const backdrop=document.createElement('canvas')
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let room,previous,chain,result,selected,time,clock,sounded
-  let variant=0,finished=false
+  let variant=0,finished=false,tries,high
   function enter(index){
+    if(!room||room.level!==index){tries=new Map();high=0}
     finished=false
     room=makeRoom(index,variant)
     time=clock=0;chain=result=null;selected=sounded=-1
     backdrop.width=0
-    api.hint(room.hint)
+    api.hint(tries.size?'Best '+high+'/'+room.total+' saved. Numbers show past starts.':room.hint)
     api.score((index+1)+'/'+roomCount)
     api.buttons()
   }
   function reset(){
     if(finished)variant=(variant+1)%shifts
-    previous=0
+    previous=0;room=null
     enter(0)
   }
   function start(id){
@@ -43,9 +45,9 @@ mount(api=>{
     if(!result)return
     if(i===1){enter(room.level);return}
     if(room.level<roomCount-1){
-      previous+=chain.count;enter(room.level+1);return
+      previous+=high;enter(room.level+1);return
     }
-    const score=previous+chain.count
+    const score=previous+high
     finished=true
     api.end(score===maxYawns?'Lights out!':'End of shift',
       score+' of '+maxYawns+' caught a yawn in '+roomCount+' rooms. '+(score===maxYawns?'Even the boss is snoring.':'Can one tap per room put everyone to sleep?'),
@@ -76,9 +78,11 @@ mount(api=>{
     }
     if(clock>=(chain.waves.length-1)*waveTime+1.72){
       result=chain
+      tries.set(chain.waves[0][0],chain.count)
+      high=Math.max(chain.count,high)
       const line=chain.perfect
         ?['Meeting adjourned!','Everyone missed their stop.','Nobody saw the ending.','Class dismissed!','Even the boss is snoring!'][room.level]
-        :chain.count+' of '+room.total+' caught it. Try a new seat.'
+        :chain.count+' of '+room.total+' caught it. '+(high>chain.count?'Best '+high+' kept.':'Try a new seat.')
       api.hint(line)
       api.buttons(room.level===roomCount-1?'Results':'Next room','Retry')
       api.tone(chain.perfect?510:250,.24,'triangle',.08,chain.perfect?1150:118)
@@ -122,8 +126,13 @@ mount(api=>{
       }
       route(c,positions[seat.id],positions[to],small,phase,time,reduced)
     }
+    if(!chain)for(const [id,n] of tries){
+      const {x,y}=positions[id]
+      rect(c,x+10,y-61,45,32,n===high?'#ffdf65':'#fff8e4','#231d45',3,14)
+      label(c,n,x+32,y-44,21,'#241d45')
+    }
   }
-  return {reset,draw,step,key,action,
+  return {reset,draw,step,key,action,accepts:k=>/^(Arrow|Enter|Digit[1-9])/.test(k),
     down(x,y){start(seatAt(positions,x,y))},
     staticFrame(){return [room.level,selected,chain?1:0,result?1:0,Math.floor(time*(chain&&!result?40:18))].join('/')}
   }

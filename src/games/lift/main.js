@@ -22,9 +22,9 @@ function raspberry(api,floor){
 
 mount(api=>{
  const board=layout(api.w,api.h)
- let rounds,s
+ let rounds,s,misses,review
  function reset(){
-  rounds=ride()
+  rounds=ride();misses=[];review=null
   s={index:0,round:rounds[0],time:0,clock:0,phase:'ready',slow:false,guess:-1,focus:-1,solved:0}
   api.buttons('Ride up')
   api.hint('Who dealt it? Watch their faces!')
@@ -33,7 +33,7 @@ mount(api=>{
   s.phase='watch';s.round=rounds[s.index]
   s.clock=0;s.slow=slow;s.guess=s.focus=-1
   api.buttons()
-  api.hint(s.index>=3?'Watch closely. Some noses are copycats!':s.round.wind?'Fan on! Watch which way the air blows.':'Watch who pinches their nose first.')
+  api.hint(review?'Practice · Follow the first reaction in slow motion.':s.index>=3?'Watch closely. Some noses are copycats!':s.round.wind?'Fan on! Watch which way the air blows.':'Watch who pinches their nose first.')
   api.tone(710,.18,'sine',.065,920)
  }
  function choose(){
@@ -45,7 +45,10 @@ mount(api=>{
  function accuse(i){
   if(i<0||i>7||s.phase!=='choose')return
   s.guess=i;s.phase='truth';s.clock=0
-  if(i===s.round.source)s.solved++
+  if(!review){
+   if(i===s.round.source)s.solved++
+   else misses.push(s.index)
+  }
   api.hint('Rewinding the evidence…')
   api.buttons()
   api.tone(920,.45,'triangle',.07,160)
@@ -54,10 +57,22 @@ mount(api=>{
   if(s.phase==='ready')watch(false)
   else if(s.phase==='choose')watch(true)
   else if(s.phase==='truth'&&s.clock>=1.65){
-   if(s.index===floors-1){
+   if(review){
+    if(review.remaining.length){s.index=review.remaining.shift();watch(true)}
+    else{
+     const {done,last}=review
+     s=last;review=null;api.hint('');api.buttons();done()
+    }
+   }else if(s.index===floors-1){
     const title=s.solved===floors?'Super sniffer!':s.solved>=3?'On the scent!':'Fresh air at last!'
     api.hint('')
-    api.end(title,'You solved '+s.solved+' of '+floors+' elevator mysteries.',s.solved*100)
+    api.end(title,'You solved '+s.solved+' of '+floors+' elevator mysteries.',s.solved*100,misses.length?{
+     label:'Practice missed floors ('+misses.length+')',
+     start(done){
+      review={remaining:misses.slice(1),last:s,done}
+      s={...s,index:misses[0]};watch(true)
+     }
+    }:null)
    }else{s.index++;watch(false)}
   }
  }
@@ -91,8 +106,8 @@ mount(api=>{
     if(s.guess===s.round.source)api.tone(560,.26,'sine',.11,1130)
     else api.tone(300,.31,'triangle',.09,100)
    }
-   if(crossed(1.65))api.buttons(s.index===floors-1?'Results':'Next floor')
+   if(crossed(1.65))api.buttons(review?(review.remaining.length?'Next miss':'Back to results'):s.index===floors-1?'Results':'Next floor')
   }
  }
- return {reset,key,action,down,step,draw:c=>scene(c,board,s)}
+ return {reset,key,action,down,step,accepts:k=>/^(Arrow|Enter|Digit[1-8])/.test(k),draw:c=>scene(c,board,s)}
 })

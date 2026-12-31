@@ -12,6 +12,15 @@ export function pack(state,side,weight){
 export function leave(state){
   if(state.phase==='load'&&kg(state.left)+kg(state.right)>0)state.phase='walk'
 }
+// Keep the order of purchase so undo and a second trip still know the
+// newest bag, even when the two arms are both completely full.
+export function swapBags(s,left,right){
+  if(s.phase!=='load'||!s.left[left]||!s.right[right])return false
+  const bag=s.left[left]
+  s.left[left]=s.right[right];s.right[right]=bag
+  for(const arm of [s.left,s.right])arm.sort((a,b)=>a.id-b.id)
+  return true
+}
 export function balance(s,lean,dt){
   if(s.phase!=='walk')return
   const L=kg(s.left),R=kg(s.right),total=L+R

@@ -5,6 +5,10 @@ export const recipes=[[0,4],[0,0,0],[5,7]]
 export const clues=['A duck needs a bath.','Three birds make a flock.','Make the melon go boom.']
 export const capacity=6
 
+export function restoreMix(ids){
+  return Array.isArray(ids)&&ids.length<=capacity&&ids.every(i=>Number.isInteger(i)&&i>=0&&i<names.length)?ids.slice():[]
+}
+
 export function cleanupProgress(phase,dx,dy){
   const amount=phase==='flood'?Math.abs(dx)/90:phase==='jam'?dy/62:0
   return Math.max(0,Math.min(1,amount))
