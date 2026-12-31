@@ -27,6 +27,7 @@ export function mount(factory){
       <div id="mini-modal" hidden><section role="dialog" aria-labelledby="mini-heading">
         <h2 id="mini-heading"></h2><p id="mini-detail"></p><span id="mini-best"></span>
         <div class="mini-row"><button id="mini-go">Resume</button><button id="mini-share">Share</button></div>
+        <button id="mini-extra" hidden></button>
         <button id="mini-next" hidden></button><span role="status" id="mini-msg"></span>
       </section></div>
     </div>`
@@ -34,6 +35,7 @@ export function mount(factory){
   const modal=$('#mini-modal'),controls=$('#mini-controls'),hint=$('#mini-hint'),score=$('#mini-score')
   const go=$('#mini-go'),share=$('#mini-share'),mute=$('#mini-mute'),pauseBtn=$('#mini-pause')
   const next=$('#next'),jump=$('#mini-next')
+  const extra=$('#mini-extra')
   if(next){
     jump.textContent='Next game  ·  '+(next.dataset.name||'Play')+'  →'
     jump.onclick=()=>next.click()
@@ -83,20 +85,34 @@ export function mount(factory){
       return b
     }))
   }
-  function status(title,detail,best=''){
+  function status(title,detail,best='',option){
     modal.hidden=false
     $('#mini-heading').textContent=title
     $('#mini-detail').textContent=detail
     $('#mini-best').textContent=best
     $('#mini-msg').textContent=''
     share.hidden=state!=='over'
+    extra.hidden=!option
+    extra.textContent=option?.label||''
+    extra.onclick=option?()=>{
+      if(state!=='over')return
+      unlock();run(false)
+      option.start(()=>{
+        if(state!=='live')return
+        cancelAnimationFrame(raf)
+        cancel()
+        state=app.dataset.state='over'
+        status(title,detail,best,option)
+        draw()
+      })
+    }:null
     jump.hidden=!next||state!=='over'
     go.textContent=state==='paused'?'Resume':'Try again'
     controls.inert=canvas.inert=true
     pauseBtn.hidden=true
     if(!$('dialog[open]')&&!document.hidden)go.focus({preventScroll:true})
   }
-  function end(heading,detail,points){
+  function end(heading,detail,points,option){
     if(state!=='live')return
     state=app.dataset.state='over'
     pointer=null;keys.clear()
@@ -105,7 +121,7 @@ export function mount(factory){
     if(Number.isFinite(points))store('best',best)
     message=title+' — '+heading+' '+detail+' '+location.origin+location.pathname
     const badge=points>previous?'New best!':'Best '+best
-    status(heading,detail,Number.isFinite(points)?'Score '+points+'   ·   '+badge:'')
+    status(heading,detail,Number.isFinite(points)?'Score '+points+'   ·   '+badge:'',option)
     draw()
   }
   const api={w,h,portrait,tone,buttons,end,get muted(){return muted},audio:()=>muted?null:audio,

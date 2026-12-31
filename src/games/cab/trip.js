@@ -1,4 +1,4 @@
-import {place,route,length,dist,clamp,snap,rider,signal,angle,vertical,traffic,moveTraffic} from '../ride/city.js'
+import {place,route,length,dist,clamp,snap,rider,signal,angle,recenter,traffic,moveTraffic} from '../ride/city.js'
 const {abs,min,max,sign,round,sin,cos,PI}=Math
 export const stops=[
  place(120,210,1,'Hotel Nova'),place(90,240,-1,'Arts Center'),place(210,180,1,'Central Station'),place(60,90,1,'City Clinic'),
@@ -92,10 +92,11 @@ export function simulate(p,input,dt,t,wet,cars,warn,stop=null){
  if(curb||collision){
   if(!p.cool){
    if(abs(v)>3.5)p.bumps++
-   p.cool=1.6;warn(curb?'Curb · Reverse or use Recenter':'Car ahead · Brake or change lanes')
+   p.cool=1.6;warn(curb?'Curb · Reverse or recenter':'Car ahead · Brake or change lanes')
   }
-  p.speed=0;return
+  p.blocked=true;p.speed=0;return
  }
+ if(abs(p.speed)>1)p.blocked=false
  const ns=abs(p.z-iz)>8&&dz<=8&&dx<6
  const ew=abs(p.x-ix)>8&&dx<=8&&dz<6
  if((ns||ew)&&signal(ix,iz,t)!==ns){p.reds++;warn('Red light · $1.50 fine')}
@@ -110,6 +111,16 @@ export class Cab {
  get light(){return nextLight(this.p,this.t)}
  get approach(){return approach(this.p,this.target)}
  get near(){return this.target&&parkable(this.p,this.target)}
+ get precise(){
+  const p=this.p,q=this.target
+  return this.near&&this.phase!=='via'&&!this.ride?.assisted&&abs(q.vert?p.z-q.z:p.x-q.x)<=2.5
+ }
+ get keptPromise(){
+  const promise=this.ride?.promise
+  if(!promise)return false
+  const rules=[['harsh','bumps'],['harsh','bumps','reds'],[],['reds']][this.log.length]
+  return rules.every(key=>promise[key]===this.p[key])
+ }
  get total(){return this.log.reduce((a,b)=>a+b.net,0)}
  get left(){return this.ride?this.ride.due-this.t:0}
  get aboard(){return ['trip','via','request','waiting','exit'].includes(this.phase)}
@@ -129,15 +140,13 @@ export class Cab {
   this.rain=o.weather;this.phase='pickup';this.target=o.from;this.p.speed=0
  }
  reset(){
-  const p=this.p,v=vertical(p)
-  if(v)p.x=snap(p.x);else p.z=snap(p.z)
-  const q=this.target&&route(p,this.target).find(pt=>dist(pt,p)>8)
-  p.yaw=q?Math.atan2(q.x-p.x,p.z-q.z):angle(p.yaw+PI)
+  const p=this.p
+  recenter(p,this.target)
   if(this.target&&dist(p,this.target)<14){
    const a=this.target
    if(a.vert)p.x=a.x+3*a.side;else p.z=a.z+3*a.side
+   if(this.ride)this.ride.assisted=true
   }
-  p.speed=p.steer=0
  }
  verify(id){
   const r=this.ride
@@ -187,12 +196,15 @@ export class Cab {
   if(p.parking&&approach&&9+sign(p.speed)*approach.ahead<=abs(p.speed)*dt+.01)p.speed=0
   simulate(p,input,dt,this.t,this.rain,this.cars,warn,approach)
   if(this.phase==='free')return
+  if(r.assisted&&dist(p,this.target)>=14)r.assisted=false
   if(this.near){
    if(!input.gas&&!input.brake){
     const decel=p.parking?10:6
     p.speed=sign(p.speed)*max(0,abs(p.speed)-dt*decel)
    }
    if(abs(p.speed)<.45&&!input.gas){
+    if(this.precise)r.curbTip=(r.curbTip||0)+.5
+    r.assisted=false
     p.parking=false
     p.speed=p.steer=0;this.anim=0
     this.phase=this.phase==='pickup'?'verify':this.phase==='via'?'waiting':'exit'
@@ -207,14 +219,12 @@ export class Cab {
   const r=this.ride,p=this.p
   const late=Math.ceil((r.pickLate||0)+max(0,-this.left)),bumps=p.bumps-r.start.bumps,reds=p.reds-r.start.reds,harsh=p.harsh-r.start.harsh
   const stars=cancel?0:max(1,5-bumps-reds-min(1,r.miss)-Math.floor(harsh/2)-Math.ceil(late/25))
-  if(r.promise){
-   const clean=[['harsh','bumps'],['harsh','bumps','reds'],[],['reds']][this.log.length]
-   r.bonus=clean.every(key=>r.promise[key]===p[key])?1:0
-  }
-  const fare=cancel?0:r.price+r.bonus,tip=stars===5?3:stars===4?1:0
+  if(r.promise)r.bonus=this.keptPromise?1:0
+  const curbTip=cancel?0:r.curbTip||0
+  const fare=cancel?0:r.price+r.bonus,tip=(stars===5?3:stars===4?1:0)+curbTip
   const cost=round((p.km-r.start.km)*85)/100+reds*1.5+bumps
   const bonus=cancel?0:r.bonus,distance=Math.round((p.km-r.start.km)*1000)
-  this.log.push({name:r.name,stars,fare,bonus,tip,cost,distance,net:fare+tip-cost,late,bumps,reds,harsh,cancel})
+  this.log.push({name:r.name,stars,fare,bonus,tip,curbTip,cost,distance,net:fare+tip-cost,late,bumps,reds,harsh,cancel})
   this.p.speed=0;this.ride=this.target=null;this.phase='receipt';this.rain=false;this.batch=0
  }
 }

@@ -35,3 +35,16 @@ export function balance(s,lean,dt){
   if(!s.left.length&&!s.right.length||s.distance>=100)s.phase='done'
   return dropped
 }
+export function copyLoad({left,right}){
+  return {...shopper(),left:left.map(b=>({...b})),right:right.map(b=>({...b}))}
+}
+export function catchBag(s,drop){
+  if(!drop||!s.lost)return false
+  const arm=drop.side<0?s.left:s.right
+  if(arm.length>=LIMIT||[...s.left,...s.right].some(b=>b.id===drop.bag.id))return false
+  arm.push(drop.bag)
+  s.lost--
+  s.phase=s.distance>=100?'done':'walk'
+  s.angle=s.speed=s.risk=0
+  return true
+}

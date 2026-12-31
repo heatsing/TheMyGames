@@ -1,6 +1,7 @@
 import {swim,spawnFish,flee,clamp} from './motion.js'
 import {water} from './water.js'
 import './tank.css'
+import {journal} from './journal.js'
 let W=1100
 const H=570,TAU=2*Math.PI,{sin,cos,abs,min,max,atan2,hypot}=Math
 let seed=722
@@ -64,14 +65,25 @@ function offline(){
 offline()
 function spawn(i){actors.push(spawnFish(i,W,state.fish[i].mark))}
 state.fish.forEach((f,i)=>spawn(i));resize()
-const hints=['Tap water to feed · Hold still to attract fish · Double tap to knock','Drag across the green patches to scrub the glass.','Drag the tube over leftover food on the gravel.','Tap a fish to see its appetite and growth.','Tap the gravel to plant. Drag to move decorations.']
+const hints=['Tap water to feed · Hold still to attract fish · Double tap to knock','Drag across the green patches to scrub the glass.','Drag the tube over leftover food on the gravel.','Tap a fish to open its journal and give it a name.','Tap the gravel to plant. Drag to move decorations.']
 function say(msg){note.textContent=msg;muteUntil=performance.now()+3300}
+let autoTool=false,hover=null,knock=null,pressed=null,waiting=null
+let tagged=null,tagUntil=0
+const book=journal(state.fish,breeds,i=>{
+ tagged=actors[i];tagUntil=performance.now()+4300
+ persist()
+},i=>{select(0);feed(actors[i].x,1)})
 function refresh(){
+ book.update()
  $('#fishinfo').textContent=state.fish.length+' fish  ·  '+state.fish.filter(f=>f.full<.82).length+' hungry  ·  '+state.food.filter(p=>p.y>=p.base).length+' leftovers · Water '+quality()+'% · '+state.money+' pearls'
 }
 function action(title,fn){let b=document.createElement('button');b.textContent=title;b.onclick=fn;bar.append(b);return b}
 let tools=['Feed','Sponge','Siphon','Inspect'].map((title,i)=>action(title,()=>select(i)))
-function select(i){menu();mode=i;tools.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));cursor=null;muteUntil=0;note.textContent=hints[i]}
+function select(i){
+ clearTimeout(waiting);waiting=knock=null
+ menu();mode=i;tools.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));cursor=null;muteUntil=0;note.textContent=hints[i]
+ if(i===3){window.markPlayed?.();book.open(0)}
+}
 const drawer=document.createElement('div');drawer.className='drawer';stage.append(drawer)
 let chosen=null,item='Plant'
 function menu(){drawer.replaceChildren()}
@@ -102,9 +114,9 @@ action('Fish shop',()=>{
  state.money-=6;addFish(i,true);menu()}))
  choice('Breed · '+(3-state.broods%3)+' to guaranteed rare',nursery)
  choice('Rehome',()=>{
- menu();state.fish.forEach((f,i)=>choice((i+1)+'. '+breeds[f.i][0],()=>{
+ menu();state.fish.forEach((f,i)=>choice((i+1)+'. '+(f.name||breeds[f.i][0]),()=>{
  if(state.fish.length<2)return say('Keep at least one fish.')
- menu();choice('Confirm rehome '+breeds[f.i][0],()=>{
+ menu();choice('Confirm rehome '+(f.name||breeds[f.i][0]),()=>{
  window.markPlayed?.()
  state.fish.splice(i,1);actors.splice(i,1);actors.forEach((a,j)=>a.i=j)
  menu();persist();refresh();say('Fish rehomed.')});choice('Cancel',menu)
@@ -170,15 +182,14 @@ function clean(p){
  let n=state.food.length;state.food=state.food.filter(a=>hypot(p.x-a.x,p.y-a.y)>68)
  if(n>state.food.length){spark.push({...p,life:1});say('Removed '+(n-state.food.length)+' flakes.');refresh()}
  }}
-let autoTool=false,hover=null,knock=null,pressed=null,waiting=null
 function closestFish(p){
  return [...actors].sort((a,b)=>b.z-a.z).find(b=>hypot((p.x-b.x)/(b.size*(29+abs(cos(b.yaw))*39)),(p.y-b.y)/(b.size*39))<1)
 }
 function tapFish(p){
  const f=p.pick===undefined?closestFish(p):p.pick
  if(!f||!actors.includes(f))return false
- let a=state.fish[f.i]
- say(breeds[a.i][0]+' · '+(a.full>=.82?'Full':'Hungry')+' · '+(a.age>=1?'Adult':Math.round(a.age*100)+'% grown')+' · '+a.meals+' flakes eaten')
+ hover=null
+ book.open(f.i)
  return true
 }
 function feed(x,n=3){
@@ -206,7 +217,7 @@ function resetTool(){
 }
 canvas.onpointerdown=e=>{
  if(!e.isPrimary)return
- if(stage.classList.contains('watching'))hideExit()
+ if(stage.classList.contains('watching')){hideExit();return}
  pressed={...pointer(e),pick:closestFish(pointer(e)),time:performance.now(),moved:false}
  hover={...pressed}
  canvas.setPointerCapture(e.pointerId);drag=pointer(e);cursor=drag
@@ -226,7 +237,7 @@ canvas.onpointerdown=e=>{
  else if(!chosen)say('Room for ten decorations. Remove one first.')
  }else if(mode===0){lastDrop=x
  }else if(mode===3){
- if(!tapFish(drag))say('Tap closer to a fish.')
+ if(!pressed.pick)say('Tap closer to a fish.')
  }else clean(drag)
  persist()
 }
@@ -245,7 +256,10 @@ canvas.onpointermove=e=>{if(!e.isPrimary)return;let p=pointer(e);cursor=p
  drag=p}
 canvas.onpointerup=e=>{
  if(!e.isPrimary)return
- if(mode===0&&pressed&&!pressed.moved&&performance.now()-pressed.time<405)tap(pressed)
+ if(pressed&&!pressed.moved){
+  if(mode===3)tapFish(pressed)
+  else if(mode===0&&performance.now()-pressed.time<405)tap(pressed)
+ }
  pressed=null;resetTool();if(e.pointerType!=='mouse')hover=null
 }
 canvas.onpointercancel=e=>{if(e.isPrimary){pressed=hover=null;resetTool()}}
@@ -257,7 +271,7 @@ function advance(f,i,t,dt,interest){
  swim(f,actors,a,state.food,interest,W,t,dt,state.night,target=>{
   state.food.splice(state.food.indexOf(target),1);a.meals++;state.money++;state.water=max(35,state.water-.7)
   a.age=min(1,a.age+(quality()>=70?.085:.025));a.full=min(1,a.full+.34)
-  spark.push({...target,life:.65});persist();refresh()
+  spark.push({...target,life:.85,pearl:true});persist();refresh()
  })
 }
 let stamp=0,saveTime=0
@@ -275,6 +289,14 @@ function loop(now){
  for(let r of rings){r.life-=dt;c.strokeStyle='rgba(245,255,255,'+max(0,r.life)+')';c.beginPath();c.ellipse(r.x,r.y,1+110*(1-r.life),r.glass?1+110*(1-r.life):5,0,0,TAU);c.stroke()}
  rings=rings.filter(r=>r.life>0)
  for(let r of spark){r.life-=dt;for(let i=0;i<5;i++)oval(c,r.x+sin(i*61)*(1-r.life)*18,r.y-(1-r.life)*(10+i*7),1.7,1.7,'#ddffff99')}
+ c.save();c.font='bold 17px N,sans-serif';c.textAlign='center';c.textBaseline='middle'
+ for(const r of spark)if(r.pearl){
+  c.save();c.globalAlpha=min(1,r.life*3)
+  const y=max(17,r.y-75*(1-r.life))
+  oval(c,r.x-12,y,8,8,'#f8efd4');oval(c,r.x-14,y-2,4,4,'#fff')
+  c.fillStyle='#fff';c.shadowColor='#001d23';c.shadowBlur=4;c.fillText('+1',r.x+10,y);c.restore()
+ }
+ c.restore()
  spark=spark.filter(r=>r.life>0)
  for(let m of state.moss){for(let j=0;j<105;j++)oval(c,m.x+cos(j*36)*m.r*j/105,m.y+sin(j*36)*m.r*j/105,m.r*.23,m.r*.21,'#83952d13')}
  if(night>0){
@@ -282,6 +304,17 @@ function loop(now){
  const halo=c.createRadialGradient(W*.45,0,10,W*.48,0,530)
  halo.addColorStop(0,'rgba(98,182,255,'+(.24*night)+')');halo.addColorStop(1,'#2040aa00')
  c.fillStyle=halo;c.fillRect(0,0,W,H)
+ }
+ if(!stage.classList.contains('watching')&&(mode===3||now<tagUntil)){
+  c.save();c.font='bold 17px N,sans-serif';c.textAlign='center';c.textBaseline='middle'
+  for(const a of actors){
+   if(mode!==3&&a!==tagged)continue
+   const f=state.fish[a.i],name=f.name||breeds[f.i][0],w=min(W-10,c.measureText(name).width+24)
+   const x=clamp(a.x,w/2+4,W-w/2-4),y=a.y<64?a.y+52:a.y-52
+   c.fillStyle='#03222bda';c.beginPath();c.roundRect(x-w/2,y-14,w,28,14);c.fill()
+   c.fillStyle='#c2ffee';c.fillText(name,x,y+1,w-16)
+  }
+  c.restore()
  }
  if(cursor&&mode===1){c.fillStyle='#ffc95a';c.fillRect(cursor.x-43,cursor.y-25,86,50);c.fillStyle='#44804e';c.fillRect(cursor.x-43,cursor.y+16,86,10)}
  if(cursor&&mode===2){stroke(c,'#d5faf8aa',26,cursor.x+50,0,cursor.x,cursor.y);stroke(c,'#0c464f99',16,cursor.x+50,0,cursor.x,cursor.y)}

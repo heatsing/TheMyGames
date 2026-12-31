@@ -192,6 +192,7 @@ function engrave(src, dst, k, h, grain, material) {
 }
 
 export class BurnField {
+  static cellCount = COUNT
   constructor(sourceImageData, material, seed = 1, etch = false) {
     const random = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -280,6 +281,21 @@ export class BurnField {
     // Sweep a soft nib between samples so fast swipes on phones leave
     // uninterrupted lines. Etched marks stay below the ignition threshold.
     const ax = this.penDown ? this.penX : x, ay = this.penDown ? this.penY : y
+    this.drawLine(ax,ay,x,y,dt,power)
+    // Reflect the endpoints together. Neither pen ever connects across the
+    // center, and the two lines form a single undoable gesture.
+    if (this.mirror) this.drawLine(SIZE-ax,ay,SIZE-x,y,dt,power)
+    this.penDown = true
+    this.penX = x
+    this.penY = y
+    this.heat = this.level[cellAt(x, y)]
+    this.emitters.push({x, y, power:this.heat * .21})
+    if (this.mirror && this.weight[cellAt(SIZE-x,y)]) {
+      this.emitters.push({x:SIZE-x,y,power:this.heat * .21})
+    }
+  }
+
+  drawLine(ax,ay,x,y,dt,power) {
     const dx = x - ax, dy = y - ay, length2 = dx * dx + dy * dy
     const {level, dirty, weight} = this
     const radius = 7.2
@@ -300,11 +316,6 @@ export class BurnField {
         dirty[i] = dirty[i-1] = dirty[i-STRIDE] = dirty[i-STRIDE-1] = 1
       }
     }
-    this.penDown = true
-    this.penX = x
-    this.penY = y
-    this.heat = level[cellAt(x, y)]
-    this.emitters.push({x, y, power:this.heat * .21})
   }
 
   tick(x, y, power) {

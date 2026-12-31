@@ -73,7 +73,31 @@ async function check(browser,mobile){
     await press('#mini-go')
     await page.waitForSelector('#mini-app[data-state="live"] canvas')
     await page.evaluate(()=>document.fonts.ready)
-    if(id===21){
+    if(id===19){
+      await swipe(.1,.59,.86,.69)
+      await page.waitForSelector('#mini-app[data-state="over"] #mini-extra')
+      const best=await page.textContent('#mini-best')
+      assert.match(best,/Score [0-9]+/)
+      await press('#mini-extra')
+      assert.equal(await page.textContent('#mini-controls'),'Skip replay')
+      await page.waitForSelector('#mini-app[data-state="over"] #mini-extra')
+      assert.equal(await page.textContent('#mini-best'),best)
+      await press('#mini-go')
+      assert.equal(await page.textContent('#mini-score'),'5/5')
+    }else if(id===23){
+      await swipe(.78,.45,.78,.45)
+      assert.equal(await page.textContent('#mini-score'),'4 kg')
+      await press('#mini-controls button:first-child')
+      await page.keyboard.down('ArrowRight')
+      await page.waitForFunction(()=>document.querySelector('#mini-hint').textContent.includes('to catch'))
+      await page.waitForSelector('#mini-app[data-state="over"] #mini-extra')
+      await page.keyboard.up('ArrowRight')
+      await press('#mini-extra')
+      assert.equal(await page.textContent('#mini-score'),'4 kg')
+      assert.match(await page.textContent('#mini-hint'),/2 kg heavier on the right/)
+      await press('#mini-controls button:nth-child(2)')
+      assert.equal(await page.textContent('#mini-score'),'2 kg')
+    }else if(id===21){
       await swipe(.02,.515,.98,.515)
       await page.waitForSelector('#mini-controls button')
       assert.match(await page.textContent('#mini-score'),/^\d+\.\d+%$/)
@@ -176,7 +200,7 @@ async function check(browser,mobile){
     assert.deepEqual(errors,[])
   }
   await page.close()
-  console.log('Thirteen games passed in '+(mobile?'mobile touch':'desktop mouse')+' mode, including scoring, scanned PNG download, file sharing, flush secrets, pause, restart and launch counts')
+  console.log('Thirteen games passed in '+(mobile?'mobile touch':'desktop mouse')+' mode, including slow-motion replay, grocery retry, scoring, scanned PNG download, file sharing, flush secrets, pause, restart and launch counts')
 }
 
 async function run(){

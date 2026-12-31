@@ -38,6 +38,11 @@
 .ps-label.earned span {color:#206344}
 .ps-label.drawing {min-width:0;min-height:48px;display:flex}
 .ps-label.drawing :is(span,div) {display:none}
+.ps .ps-label .ps-mirror {font-size:13px;gap:4px;padding:0 9px;min-height:38px;margin:-7px -10px -7px 0;border-radius:13px;background:#ecddc0;color:#55321f}
+.ps .ps-label .ps-mirror[aria-pressed=true] {color:#fff;background:#335f57}
+@media(max-width:880px){
+  .ps .ps-label .ps-mirror {font-size:0;gap:0;padding:0 8px;margin-inline-end:-7px}
+}
 .ps-mode {display:flex;align-items:center;padding:4px;gap:2px}
 .ps-mode button {padding:9px 12px;font-size:15px;line-height:20px;border-radius:14px}
 .ps-mode button[aria-pressed=true] {color:white;background:#be440e;box-shadow:inset 0 1px #ffffff65,0 1px 3px #89200032}
@@ -103,6 +108,7 @@
   .ps .ps-grid button {font-size:clamp(10px,2.8vw,14px);padding:7px 1px}
 }
 @media(max-height:470px) and (orientation:landscape){
+  .ps .ps-prev,.ps .ps-next {top:calc(50% - 21px);bottom:auto}
   .ps-grid {grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
   .ps-picker {width:min(97vw,860px)}
   .ps .ps-grid button {font-size:11px}

@@ -1,4 +1,4 @@
-import {sizes,burst,frameAt} from './logic.js'
+import {sizes,burst,frameAt,grade,restoreFrame} from './logic.js'
 import {background,scene} from './scene.js'
 import {snapshot,releasePhoto} from './snapshot.js'
 import {readChallenge} from './challenge.js'
@@ -25,6 +25,7 @@ $('.viewport').innerHTML=`
     </button>
     <button id="sp-shutter" aria-label="Take photo" aria-keyshortcuts="Space" title="Take photo (Space)">${camera}</button>
     <div id="sp-hint"><span>Press <kbd>Space</kbd></span><span>Tap to snap</span></div>
+    <button id="sp-best" hidden></button>
   </div>
   <div id="sp-review" hidden></div>
   <div id="sp-panel" hidden>
@@ -43,6 +44,9 @@ const plate=document.createElement('canvas'),back=plate.getContext('2d',{alpha:f
 const portraits=new Map()
 const panel=$('#sp-panel'),review=$('#sp-review')
 const showPhoto=mountReview(review,icon),advance=$('#sp-advance')
+const best=$('#sp-best'),compare=$('#sp-compare'),badge=$('#sp-badge')
+const album=sizes.map((_,i)=>restoreFrame(read('smile-best-'+i),i))
+let browsing=false,next=false
 let challenge=readChallenge(location.search)
 const normalLevel=()=>Math.min(sizes.length-1,cleared)
 const shutter=$('#sp-shutter'),pause=$('#sp-pause'),mute=$('#sp-sound')
@@ -123,6 +127,13 @@ function start(index){
   guide.append(target,challenge?' smiles!':' smiling!')
   $('#sp-level span').innerHTML='Level '+(level+1)+' <small>/ '+sizes.length+'</small> '+icon('M6 9l6 6 6-6')
   $('#sp-film').innerHTML=sizes.map((_,i)=>'<i class="'+(i===level?'current':i<cleared?'done':'')+'"></i>').join('')
+  best.hidden=!!challenge||!album[level]
+  $('#sp-hint').hidden=!best.hidden
+  if(!best.hidden){
+    const {smiles,total}=grade(album[level].faces)
+    best.innerHTML=icon('M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.1')+'Best '+smiles+'/'+total
+    best.setAttribute('aria-label','View your best photo, '+smiles+' of '+total+' smiling')
+  }
   resume()
   refreshSize()
 }
@@ -153,32 +164,68 @@ function pauseGame(){
 }
 pause.onclick=$('#sp-level').onclick=pauseGame
 $('#sp-resume').onclick=resume
-function snap(){
-  if(!displayed||app.dataset.mode!=='live'||document.hidden||$('dialog[open]'))return
+function openReview(archive){
+  browsing=archive
   app.dataset.mode='review'
   cancelAnimationFrame(raf)
-  window.markPlayed?.()
-  if(!muted)audio.click()
   pause.disabled=true
   $('#sp-deck').inert=true
   view.inert=true
-  const photo=shot=snapshot(displayed,backdrop)
-  const {perfect,total,smiles}=photo.score
+  $('#sp-exit').hidden=!challenge
+  review.hidden=false
+  review.scrollTop=0
+}
+function present(frame,verdict,label){
+  releasePhoto(shot)
+  const photo=shot=snapshot({...frame,place:locations[Math.floor(level/3)][1]},backdrop)
+  badge.hidden=!label
+  badge.textContent=label||''
+  showPhoto(photo,()=>shot===photo,verdict)
+}
+best.onclick=()=>{
+  if(challenge||!album[level]||app.dataset.mode!=='live')return
+  openReview(true)
+  compare.hidden=true
+  present(album[level],null,'★ Best shot')
+  advance.innerHTML=camera+'Camera'
+}
+function snap(){
+  if(!displayed||app.dataset.mode!=='live'||document.hidden||$('dialog[open]'))return
+  openReview(false)
+  window.markPlayed?.()
+  if(!muted)audio.click()
+  const {perfect,total,smiles}=grade(displayed.faces)
   if(!challenge&&perfect&&level>=cleared){
     cleared=level+1
     save('smile-completed',cleared)
   }
-  let verdict
+  let verdict,label
+  compare.hidden=true
   if(challenge){
     verdict=smiles>challenge.smiles?'You beat '+challenge.smiles+'/'+total+'!':
       smiles===challenge.smiles?'You tied at '+smiles+'/'+total+'!':'Target: '+challenge.smiles+'/'+total+' smiles'
+  }else{
+    const previous=album[level]
+    const high=previous?grade(previous.faces).smiles:-1
+    if(smiles>high){
+      album[level]=displayed
+      save('smile-best-'+level,displayed)
+      label=previous?'★ New best':'★ Best shot'
+    }else{
+      let viewingBest=false
+      compare.hidden=false
+      compare.textContent='★ Best '+high+'/'+total
+      compare.onclick=()=>{
+        viewingBest=!viewingBest
+        compare.textContent=(viewingBest?'Latest '+smiles:'★ Best '+high)+'/'+total
+        present(viewingBest?previous:displayed)
+      }
+    }
   }
-  showPhoto(photo,()=>shot===photo,verdict)
-  const next=perfect&&!challenge
+  present(displayed,verdict,label)
+  // Viewing an earlier perfect shot must never turn a miss into a win.
+  next=perfect&&!challenge
   advance.innerHTML=next?(level+1===sizes.length?'Play again':'Next group')+icon('M4 12h15M13 5l7 7-7 7'):icon('M4 11a8 8 0 1 1 1 6M4 5v6h6')+'Retake'
-  $('#sp-exit').hidden=!challenge
-  review.hidden=false
-  review.scrollTop=0
   $('#sp-flash').hidden=false
 }
 function leaveChallenge(index){
@@ -191,7 +238,15 @@ function leaveChallenge(index){
   start(index)
 }
 $('#sp-exit').onclick=()=>leaveChallenge(normalLevel())
-advance.onclick=()=>start(!challenge&&shot.score.perfect?(level+1)%sizes.length:level)
+advance.onclick=()=>{
+  if(!browsing)return start(next?(level+1)%sizes.length:level)
+  releasePhoto(shot)
+  shot=null
+  $('#sp-print').replaceChildren()
+  review.hidden=true
+  resume()
+  draw()
+}
 // Freeze on contact. A long press or the following synthetic click can never
 // take a second photo or accidentally advance to the next group.
 for(const el of [view,shutter]){

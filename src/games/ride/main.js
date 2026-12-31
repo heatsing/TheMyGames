@@ -2,34 +2,28 @@ import './style.css'
 import {counter} from './counter.js'
 import {exchange,over} from './exchange.js'
 import {startAudio,hum,ding} from './sound.js'
-import {Shift,drive,traffic,moveTraffic,route,clamp,vertical,snap,length,homes} from './city.js'
+import {Shift,drive,traffic,moveTraffic,route,clamp,recenter,length} from './city.js'
 import {View} from './render.js'
 import {buildCity} from './scene.js'
-import {gps,guide,rideArt,interior} from './art.js'
+import {gps,guide,rideArt,interior,routeControl} from './art.js'
 document.body.classList.add('courier')
 const $=q=>document.querySelector(q),root=$('.viewport')
 $('.actions').innerHTML='<span id="day"></span><button id="pause" aria-label="Pause">Ⅱ</button>'
 root.innerHTML='<canvas id="road" tabindex="0" aria-label="Delivery scooter. Hold to ride and drag to steer." aria-describedby="info"></canvas><div id="info" role="status" aria-live="off"></div><canvas id="gps" width="360" height="360" tabindex="0" role="button" aria-label="City map"></canvas><div id="sheet"></div><div id="toast" role="status"></div>'
 const canvas=$('#road'),map=$('#gps'),info=$('#info'),sheet=$('#sheet'),view=new View(canvas),scene=[]
+const recover=routeControl(root)
 const money=n=>(n<0?'−':'')+'$'+Math.abs(n).toFixed(2)
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const touch=matchMedia('(pointer:coarse)').matches
 const controls=touch?'Hold to ride · Slide left or right to steer · Pull down to brake':'WASD or arrows to ride · S brakes then reverses · Release to stop · Or hold and drag'
 const saved=read('cityShift2')
-let g=saved.p?Object.assign(new Shift(),saved):new Shift(),pause=false,big=false,hold=null,keys={},t=g.time,choices,render,dirty=true,pin='',timer,hint=0,age=0,drag=null,transfer=null
+let g=saved.p?Object.assign(new Shift(),saved):new Shift(),pause=!!(saved.p&&(g.onRoad||g.o)),big=false,hold=null,keys={},t=g.time,choices,render,dirty=true,pin='',timer,hint=0,age=0,drag=null,transfer=null
 let cars=traffic(t)
 const saveGame=()=>save('cityShift2',g)
 function notice(message){
  $('#toast').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2450)
 }
 function release(){keys={};hold=null;drag=null;transfer=null}
-function reset(){
- const p=g.p
- if(vertical(p))p.x=snap(p.x);else p.z=snap(p.z)
- p.speed=p.steer=p.lean=0
- let q=g.target&&route(p,g.target).find(a=>Math.hypot(a.x-p.x,a.z-p.z)>8)
- p.yaw=q?Math.atan2(q.x-p.x,p.z-q.z):p.yaw+Math.PI
-}
 const btn=(id,label,style='')=>'<button data-act="'+id+'" class="'+style+'">'+label+'</button>'
 let lastStage
 window.addEventListener('pointerdown',startAudio,true)
@@ -52,20 +46,22 @@ function show(){
  info.hidden=pause||big
  $('#pause').hidden=['offers','receipt','end'].includes(s)
  $('#pause').textContent=pause||big?'▶':'Ⅱ'
+ $('#pause').setAttribute('aria-label',pause||big?'Resume':'Pause')
  let body='',eyebrow='',title=''
  if(pause){
    eyebrow='OFF THE CLOCK';title='Paused'
-   body='<p>'+(help[s]||controls+'. Stop inside the gold marker. Tap the map for the full route.')+'</p>'+btn('resume','Resume','mint')+(g.onRoad?btn('reset','Face the route'):'')+(s==='payment'?'':o?btn('cancel','Cancel order') :btn('offers','Check orders'))
+   body='<p>'+(help[s]||controls+'. Stop inside the gold marker. Tap the map or press M for the route and R to recenter.')+'</p>'+btn('resume','Resume','mint')+(g.onRoad?btn('reset','Recenter on road'):'')+(s==='payment'?'':o?btn('cancel','Cancel order') :btn('offers','Check orders'))
  }else if(s==='offers'){
   choices=g.offers()
   eyebrow='DISPATCH  /  '+(g.log.length+1)+' OF 3   ·   '+(g.log.length===1?'RAIN':'CLEAR')
   title='Choose an order'
-  body=choices.map((a,i)=>btn('take'+i,'<strong>'+money(a.pay)+'</strong><b>'+a.shop.name+'</b><small>'+a.shop.meal+' → '+a.home.name+'</small><small>'+Math.round(a.travel)+' m · '+clock(a.limit)+' allowed'+(a.urgent?' · Priority':'')+'</small>','order')).join('')+
+  body=(g.streak?'<p>On time, no bumps, fines or mix-ups · +'+money(g.extraTip)+'</p>':'')+
+   choices.map((a,i)=>btn('take'+i,'<strong>'+money(a.pay)+'</strong><b>'+a.shop.name+'</b><small>'+a.shop.meal+' → '+a.home.name+'</small><small>'+Math.round(a.travel)+' m · '+clock(a.limit)+' allowed'+(a.urgent?' · Priority':'')+'</small>','order')).join('')+
    '<div class="pair">'+btn('refresh','New offers')+btn('free','Free ride','mint')+'</div><p>'+controls+'</p>'+(g.log.length?btn('end','End shift'):'')
  }else if(s==='call'){
-  const next=homes[(homes.findIndex(h=>h.name===o.home.name)+3)%homes.length]
+  const change=g.relocation,next=change?.next
   eyebrow='CUSTOMER CALL  /  '+o.client;title=o.wrong?'Address changed':'On the way?'
-  body='<p>'+(o.wrong?'“Sorry, I used my old address. Can you bring it to '+next.name+' on '+next.road+'?”':'“I’m waiting upstairs. Please bring it to apartment '+g.room+'. The entry code is '+o.gate+'.”')+'</p>'+btn('answer',o.wrong?'Update GPS · +30 sec':'I’m on my way','mint')
+  body='<p>'+(change?'“Sorry, I used my old address. Can you bring it to '+next.name+' on '+next.road+'?”':'“I’m waiting upstairs. Please bring it to apartment '+g.room+'. The entry code is '+o.gate+'.”')+'</p>'+btn('answer',change?'Update GPS · +'+change.seconds+' sec':'I’m on my way','mint')
  }else if(s==='gate'){
   eyebrow=o.home.name+'  /  INTERCOM';title='Enter '+o.gate
   body='<output id="pin">'+pin.padEnd(4,'·')+'</output><div class="pad">'+[1,2,3,4,5,6,7,8,9,'⌫',0,'✓'].map(n=>btn('key'+n,n,n==='✓'?'mint':'')).join('')+'</div>'
@@ -75,6 +71,7 @@ function show(){
  }else if(s==='receipt'){
   eyebrow=r.shop+'  /  '+r.client;title=r.cancel?'Order canceled':money(r.net)+' earned'
   body=(r.cancel?'':'<div class="stars">'+'★'.repeat(r.stars)+'☆'.repeat(5-r.stars)+'</div><p>'+(r.late?r.late+'s late': 'On time')+' · '+r.bumps+' bumps · '+g.mistakes+' mix-ups</p>')+
+  (r.streakTip?'<p>'+r.streak+' clean deliveries in a row · '+money(r.streakTip)+' included in tip</p>':r.streak&&g.log.length<3?'<p>Clean delivery! Keep it up for +'+money(g.extraTip)+' next time.</p>':'')+
   (r.cancel?'':'<p>Cash collected <b>'+money(r.cash??(r.pay+r.tip))+'</b></p>')+'<p>Delivery '+money(r.pay)+' · Tip '+money(r.tip)+' · Fines '+money(r.reds)+'</p><p>Shift balance <b>'+money(g.earn)+'</b></p>'+btn(g.log.length<3?'offers':'end',g.log.length<3?'Next orders':'Shift report','mint')
  }else if(s==='end'){
   eyebrow='SHIFT REPORT  /  '+g.p.km.toFixed(2)+' KM';title=money(g.earn)+' total'
@@ -94,9 +91,9 @@ function act(a){
    hint=t+6
  }else if(a==='refresh')g.turn++
  else if(a==='resume')pause=big=false
- else if(a==='reset'){reset();pause=false}
+ else if(a==='reset'&&g.onRoad){recenter(g.p,g.target);pause=big=false;notice(g.target?'Back on course':'Recentered')}
  else if(a==='cancel'){pause=false;g.cancel()}
- else if(a==='answer')g.answer()
+ else if(a==='answer'){g.answer();if(g.o.wrong)notice('New route · '+g.target.name)}
  else if(a==='park'){if(g.near){g.p.speed=0;g.clock(0)}}
  else if(a==='new'){g=new Shift();t=0;cars=traffic(0)}
  else if(a==='share'){
@@ -130,7 +127,7 @@ function toggle(){
 }
 $('#pause').onclick=toggle
 map.onclick=()=>{big=!big;show()}
-map.onkeydown=e=>{if(e.key==='Enter')map.click()}
+map.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)map.click()}}
 // Direct manipulation, with a tap-to-transfer alternative for small screens.
 const targets={counter:'box',handoff:'hands',payment:'wallet'}
 function point(e){
@@ -204,8 +201,9 @@ canvas.onpointermove=e=>{
   return
  }
  if(hold?.id!==e.pointerId)return
- hold.turn=clamp((e.clientX-hold.sx)/Math.min(87,innerWidth*.18),-1,1)
- hold.brake=e.clientY-hold.sy>36
+ const dx=e.clientX-hold.sx
+ hold.turn=clamp((dx-clamp(dx,-6,6))/Math.min(81,innerWidth*.17),-1,1)
+ hold.brake=e.clientY-hold.sy>(hold.brake?23:36)
 }
 canvas.onpointerup=e=>{
  if(hold?.id===e.pointerId)hold=null
@@ -221,9 +219,11 @@ canvas.onlostpointercapture=canvas.onpointercancel=e=>{
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 window.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||$('dialog[open]')||e.target.closest('textarea,input,select'))return
  const k=e.key.toLowerCase()
  if(k==='escape'||k==='p'){if(!e.repeat)toggle();return}
  if(pause)return
+ if(k==='r'&&g.onRoad&&!e.repeat)return act('reset')
  if(k==='m'&&g.onRoad&&!e.repeat)map.click()
  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(g.stage==='gate'&&/^[0-9]$/.test(k))return act('key'+k)
@@ -238,7 +238,7 @@ window.addEventListener('keydown',e=>{
    return grab(scene[0],null)
   }
  }
- if(!g.onRoad)return
+ if(!g.onRoad||big)return
  if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d',' '].includes(k)){
    if(!big&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('button,a,input,select,textarea'))window.markPlayed?.()
    e.preventDefault();keys[k]=true
@@ -246,18 +246,30 @@ window.addEventListener('keydown',e=>{
  }
 })
 window.addEventListener('keyup',e=>delete keys[e.key.toLowerCase()])
-window.addEventListener('blur',()=>{release();if(!pause&&!big&&(g.onRoad||g.o)){pause=true;show()}})
+function autoPause(){
+ release()
+ if(render&&!pause&&!big&&(g.onRoad||g.o)){pause=true;show()}
+}
+window.addEventListener('blur',autoPause)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
+$('[data-feedback-open]')?.addEventListener('click',autoPause)
 window.addEventListener('pagehide',saveGame)
 new ResizeObserver(()=>{release();scene.length=0;view.resize();dirty=true}).observe(canvas)
 function hud(path){
  const s=g.stage,o=g.o
+ recover(g.onRoad&&!pause,big,g.p,path)
  let text=clock(600+g.shiftTime)+'  ·  '+money(g.earn)+(o&&s!=='payment'?'  /  '+(g.left<0?'+':'')+clock(Math.ceil(Math.abs(g.left))):'')
  if($('#day').textContent!==text)$('#day').textContent=text
  $('#day').classList.toggle('late',g.left<0)
  let msg=''
  if(g.onRoad){
-  msg=o?(g.near?btn('park','Park here','mint'):'<b>'+guide(g.p,path)+'</b>')+'<small>'+(s==='pickup'?'Pick up':'Bag #'+o.code+' · Deliver')+' · '+g.target.name+' · '+Math.round(length(path))+' m</small>':btn('offers','View orders')
-  if(t<hint)msg+='<small>'+controls+'</small>'
+  if(o){
+   const meters=Math.round(length(path)),cue=guide(g.p,path)
+   msg=(g.near?btn('park','Park here','mint'):'<b>'+(meters<24&&cue.startsWith('↑')?'Slow down':cue)+'</b>')+
+    '<small>'+(s==='pickup'?'Pick up':'Bag #'+o.code+' · Deliver')+' · '+g.target.name+(g.near?' · Release to stop':' · '+meters+' m')+'</small>'
+   if(g.streak)msg+=g.clean?'<small class="perk">Clean run · +'+money(g.extraTip)+'</small>':'<small>Streak ended</small>'
+  }else msg=btn('offers','View orders')
+  if(t<hint&&!g.near)msg+='<small>'+controls+'</small>'
  }else if(s==='counter')msg='<b>'+o.shop.name+' · #'+o.code+'</b><small>'+(g.time<g.readyAt?'Cooking · '+Math.ceil(g.readyAt-g.time)+'s':'Drag your bag into the box or tap it')+'</small>'
  else if(s==='hall')msg='Knock on door '+g.room+' · '+o.client
  else if(s==='rising')msg='Floor '+Math.min(o.floor,1+Math.floor((g.liftTime||0)*3))

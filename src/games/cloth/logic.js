@@ -78,3 +78,8 @@ export function settled(m){
   if(m.cloth<length&&m.speed>0)return false
   return m.age>.48&&m.items.every(o=>o.fell?o.y>230:o.y===0&&Math.abs(o.v)<1&&Math.abs(o.spin)<1)
 }
+// Save only rendered poses. Playback never advances physics or rolls new debris.
+export function capture(frames,m,parts,elapsed,grabbing){
+  frames.push({m:{...m,items:m.items.map(o=>({...o}))},parts:parts.map(p=>({...p})),elapsed,grabbing})
+  if(frames.length>180)frames.shift()
+}

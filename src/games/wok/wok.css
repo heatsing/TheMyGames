@@ -111,6 +111,7 @@ body .stage[data-i="3"] .wkCards button.wkCard:hover,body .stage[data-i="3"] .wk
 }
 .wkTicket{width:100%;max-width:445px;margin:auto}
 .wkTicket small{color:var(--gold);font-weight:900}
+.wkBreakdown{font-size:.82em;font-weight:800;color:#ffdfad;margin:.35em 0}
 .wkTicket h2{font:900 clamp(26px,5.2vmin,54px)/1.05 N,sans-serif;letter-spacing:-.046em;margin:.25em 0;color:#fff8e8}
 .wkTaste{font-size:clamp(14px,2vmin,19px);line-height:1.36;color:#f2decb;margin:.55em auto 1em}
 .wkFacts{display:flex;border-block:1px solid #ffdcaa44;padding:.8em 0;gap:14px;justify-content:space-between;margin:0 auto 1em;font-size:.85em}

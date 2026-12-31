@@ -37,6 +37,23 @@ export function gps(c,g,path,full=false){
  c.strokeStyle='#082123';c.lineWidth=3;c.stroke();c.fillStyle='#fff';c.fill()
  c.restore()
 }
+// Keep the recovery action outside the moving HUD so a tap survives a GPS update.
+export function routeControl(root){
+ const button=document.createElement('button')
+ button.id='reroute'
+ button.className='mint'
+ button.dataset.act='reset'
+ button.title='Recenter (R)'
+ button.hidden=true
+ root.append(button)
+ return (active,big,p,path)=>{
+  const q=path.find(pt=>dist(p,pt)>10)
+  const backwards=q&&abs(angle(atan2(q.x-p.x,p.z-q.z)-p.yaw))>2.35
+  button.hidden=!active||!(big||p.blocked||backwards)
+  const label=path.length?'↶ Face route':'↶ Recenter'
+  if(!button.hidden&&button.textContent!==label)button.textContent=label
+ }
+}
 export function guide(p,path){
  let turn=path.findIndex(pt=>dist(p,pt)>10)
  if(turn<0)return 'Slow down'

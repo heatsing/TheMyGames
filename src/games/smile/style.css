@@ -38,6 +38,8 @@ body.arcade main.wrap .stage[data-entry="smile"] .gamebar .actions button:hover{
 #sp-hint{font-size:clamp(14px,3.3vw,18px);white-space:nowrap;letter-spacing:-.02em;color:#dae3f6}
 #sp-hint kbd{color:var(--paper);display:inline-block;vertical-align:middle;font:inherit;font-size:.93em;border:1px solid #8591ad;border-radius:7px;background:#344562;box-shadow:0 2px #8f9fbc;padding:4px 9px;margin:-3px 0 0 3px}
 #sp-hint span:last-child{display:none}
+#sp-game #sp-best{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:10px;color:var(--yellow);font-size:clamp(14px,3.5vw,17px);white-space:nowrap;min-height:44px;min-width:78px}
+#sp-game #sp-best:hover{background:#ffffff10}
 #sp-panel,#sp-review{position:absolute;inset:0;z-index:2;background:#081732bf;backdrop-filter:blur(9px)}
 #sp-panel{display:flex;overflow:auto;overscroll-behavior:contain;padding:16px}
 #sp-panel section{border-radius:24px;margin:auto;padding:24px 26px 30px;background:var(--paper);color:var(--night);width:min(390px,100%);box-shadow:0 6px 0 #97a1bc,0 14px 30px #0309225c}
@@ -93,6 +95,9 @@ body.arcade main.wrap .stage[data-entry="smile"] .gamebar .actions button:hover{
 #sp-details{min-width:0;position:relative;display:flex;flex-direction:column;align-items:stretch}
 #sp-score{display:flex;align-items:center;gap:10px;color:var(--yellow);font-size:clamp(21px,2vw,28px);letter-spacing:-.025em}
 #sp-score b{font-weight:900}
+#sp-game #sp-compare,#sp-badge{white-space:nowrap;border-radius:9px;font-size:clamp(12px,2.9vw,15px);padding:6px 9px;color:#162945;background:#7ce3bd}
+#sp-game #sp-compare{position:relative;color:var(--paper);background:#344f72;box-shadow:inset 0 0 0 1px #ffffff45,0 2px #101a2e}
+#sp-game #sp-compare:after{content:"";position:absolute;height:44px;top:50%;transform:translateY(-50%);inset-inline:0}
 #sp-score svg{width:1.12em;height:1.12em;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;fill:none}
 #sp-verdict{color:#fffdf2;margin:10px 0 24px;letter-spacing:-.045em;line-height:1.02;font-size:clamp(36px,4.1vw,58px);text-wrap:balance;text-shadow:0 4px #0a152c}
 #sp-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:4px}

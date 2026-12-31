@@ -19,13 +19,16 @@ export function round(index=0,points=0,random=Math.random){
   next+=level.pairs&&!second?.73:level.flight+level.delay
  }
  return {index,level,points,initial:points,t:0,done:false,slices,hits:0,misses:0,streak:0,longest:0,caught:0,
-  perfect:0,plate:.5,target:.5,v:0,impulse:0,last:null,stack:[]}
+  perfect:0,plate:.5,target:.5,v:0,impulse:0,last:null,stack:[],focus:null}
 }
+export const focusWindow=.58
 export function advance(g,dt,dir=0){
  if(g.done)return
  while(dt>0){
   const step=Math.min(dt,1/120);dt-=step
-  g.t+=step
+  // Only slow the last part of the descent. Keep the plate on real time.
+  const slow=g.focus && g.focus.land-g.t<=focusWindow
+  g.t+=step*(slow ? .55 : 1)
   if(dir)g.target=clamp(g.target+dir*step*1.02,.09,.91)
   // Critically damped plate movement, capped so it cannot jump across the kitchen.
   g.v=clamp(g.v+((g.target-g.plate)*1600-80*g.v)*step,-2.25,2.25)
@@ -38,6 +41,7 @@ export function advance(g,dt,dir=0){
    const center=caught&&success&&Math.abs(offset)<.036
    if(success)g.streak++
    else g.streak=0
+   g.focus=success && g.streak%3===0 ? g.slices[slice.id+1]??null : null
    const earned=success?(slice.burnt?70:(100+(center?25:0))*(slice.gold?2:1))+Math.min(5,g.streak-1)*10:0
    g.points+=earned
    if(center)g.perfect++

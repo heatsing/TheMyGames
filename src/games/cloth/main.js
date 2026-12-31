@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {length,state,clamp,tug,advance,kept,grade,settled} from './logic.js'
+import {length,state,clamp,tug,advance,kept,grade,settled,capture} from './logic.js'
 
 const ink='#241b39',cream='#fff4d0',gold='#ffbe40',red='#d92948',glass='#d2f7ffdd'
 function plate(c,w){
@@ -162,14 +162,20 @@ mount(api=>{
   const board={x:small?28:112,y:small?407:297,k:small?424/length:1}
   board.leg=(h-board.y-34)/board.k
   let m,drag,elapsed,started,snap,parts,result
+  let frames,replay,angle,firstLoss,nextFrame
   function reset(){
+    frames=[];replay=null;angle=nextFrame=0;firstLoss=''
     m=state();drag=null;elapsed=0;started=false;snap=false;parts=[];result=null
     api.score('5/5')
     api.hint('Flick the cloth right in one quick, level swipe.')
     api.buttons()
   }
   function down(x,y){
-    if(started||y<board.y-44||y>board.y+186*board.k+58)return
+    if(started)return
+    if(y<board.y-44||y>board.y+186*board.k+58){
+      api.hint('Start on the red cloth and flick right.')
+      return
+    }
     drag={x,y,d:0,dy:0}
   }
   function move(x,y){
@@ -177,12 +183,16 @@ mount(api=>{
     drag.d=Math.max(0,(x-drag.x)/board.k*1.8)
     drag.dy=(y-drag.y)/board.k
     // A player can grab the hem, steady a finger and then flick.
-    if(drag.d>=8&&drag.t===undefined)drag.t=elapsed
+    if(drag.d>=8&&drag.t===undefined){
+      drag.t=elapsed
+      capture(frames,m,parts,elapsed,true)
+    }
   }
   function up(x,y){
     if(!drag)return
     move(x,y)
     if(drag.d<28&&m.cloth<28){cancel();return}
+    angle=Math.round(Math.atan2(drag.dy,drag.d/1.8)*180/Math.PI)
     tug(m,drag.d,drag.dy,elapsed-drag.t)
     api.tone(180+m.speed*.09,.23,'triangle',.11,60)
     drag=null;started=true
@@ -193,6 +203,12 @@ mount(api=>{
     reset()
   }
   function step(dt){
+    if(replay){
+      replay.t+=dt
+      if(replay.t>=replay.duration)return finishReplay()
+      show(frames[Math.floor(frames.length*replay.t/replay.duration)])
+      return
+    }
     elapsed+=dt
     if(!drag&&!started)return
     if(drag){
@@ -204,6 +220,7 @@ mount(api=>{
     for(const o of m.items){
       if((o.tipped||o.fell)&&!o.chimed){
         api.tone(940,.16,'triangle',.11,222)
+        if(!firstLoss)firstLoss=o.kind
         o.chimed=true
         const color={soup:'#ffa032',vase:'#2fdfdc',goblet:'#ff567b',bird:'#d97b28',cake:'#ffd4de'}[o.kind]
         for(let i=0;i<13;i++)parts.push({x:o.x,y:o.y-o.h*.5,vx:Math.random()*420-140,vy:-Math.random()*420,color})
@@ -213,18 +230,43 @@ mount(api=>{
     parts=parts.filter(p=>p.y<470)
     if(!snap&&m.cloth>=length){snap=true;api.tone(500,.17,'sine',.07,95)}
     api.score(kept(m).length+'/5')
+    if((started||drag?.t!==undefined)&&elapsed>=nextFrame){
+      capture(frames,m,parts,elapsed,!!drag)
+      nextFrame=elapsed+1/60-1e-6
+    }
     if(started&&!result&&(settled(m)||m.age>=1.85)){
       result={...grade(m),time:m.age}
       if(m.cloth>=length&&result.saved===5)api.tone(520,.23,'triangle',.09,980)
     }
     if(result&&m.age-result.time>.47){
-      const {score,saved}=result
-      if(m.cloth<length)api.end('Stuck halfway!','Start farther left and flick faster to pull the whole cloth free.',0)
+      api.hint('')
+      const {score,saved}=grade(m)
+      capture(frames,m,parts,elapsed,false)
+      const option={label:'Slow-motion replay',start(done){
+        replay={done,t:0,duration:Math.min(5,frames.length/23)}
+        show(frames[0])
+        api.buttons('Skip replay')
+        api.hint(firstLoss?'Watch the '+firstLoss+'.':'Watch how far the dishes slide.')
+      }}
+      const pull=angle===0?'Level pull. ':Math.abs(angle)+'° '+(angle<0?'up':'down')+'. '
+      const loss=firstLoss?'First to go: '+firstLoss+'. ':''
+      if(m.cloth<length)api.end('Stuck halfway!',pull+loss+'Start farther left and flick faster.',0,option)
       else{
         const tip=score===100?'Not a crumb out of place!':Math.abs(m.wind)>.08?'Keep your hand level.':score>=95?'Barely moved a crumb!':'Flick a little faster.'
-        api.end(score>=95?'Standing ovation!':saved===5?'Dinner is served!':'Table for fewer!',saved+' of 5 standing. '+tip,score)
+        api.end(score>=95?'Standing ovation!':saved===5?'Dinner is served!':'Table for fewer!',saved+' of 5 standing. '+pull+loss+tip,score,option)
       }
     }
+  }
+  function show(frame){
+    m=frame.m;parts=frame.parts;elapsed=frame.elapsed
+    replay.grabbing=frame.grabbing
+    api.score(kept(m).length+'/5')
+  }
+  function finishReplay(){
+    if(!replay)return
+    const {done}=replay
+    show(frames.at(-1));replay=null
+    api.buttons();api.hint('');done()
   }
   function draw(c){
     c.save();c.lineJoin=c.lineCap='round'
@@ -235,10 +277,25 @@ mount(api=>{
     rect(c,w/2-sw/2,signY-34,sw,72,'#872540',ink,5,20)
     rect(c,w/2-sw/2+6,signY-28,sw-12,60,null,gold,4,15)
     for(const side of [-1,1])for(const j of [-1,0,1])circle(c,w/2+side*(sw/2-20),signY+2+16*j,4,'#fff4aa')
-    const sign=result?(m.cloth<length?'SNAGGED!':result.score===100?'PERFECT!':result.score+' / 100'):started||drag?'STEADY…':'MAGIC DINNER'
+    const sign=replay?'SLOW MOTION':result?(m.cloth<length?'SNAGGED!':result.score===100?'PERFECT!':result.score+' / 100'):started||drag?'STEADY…':'MAGIC DINNER'
     label(c,sign,w/2,signY+4,small?32:38,result?gold:cream)
     oval(c,w/2,h-28,w*.47,23,'#401d355c')
-    rig(c,m,board,drag?m.wind:started?Math.sin(m.age*38):Math.sin(elapsed*4),!!drag)
+    const held=!!drag||!!replay?.grabbing
+    rig(c,m,board,held?m.wind:started?Math.sin(m.age*38):Math.sin(elapsed*4),held)
+    if(replay){
+      const y=signY+49
+      line(c,w/2-120,y,w/2+120,y,ink,8)
+      line(c,w/2-120,y,w/2-120+240*replay.t/replay.duration,y,gold,5)
+      for(const o of m.items){
+        const from=board.x+o.home*board.k,to=board.x+o.x*board.k
+        line(c,from,board.y+10,to,board.y+10,cream,4)
+        circle(c,from,board.y+10,5,gold,ink,2)
+        if(o.tipped||o.fell){
+          const y=board.y-(o.h+28)*board.k
+          poly(c,[to-11,y-12,to+11,y-12,to,y+3],red,cream,3)
+        }
+      }
+    }
     for(const o of m.items){
       const x=board.x+o.x*board.k,y=board.y+o.y*board.k
       if(!o.fell)oval(c,x,board.y-5,board.k*o.r*1.33,6,'#400f3344')
@@ -250,5 +307,5 @@ mount(api=>{
     for(const p of parts)circle(c,board.x+p.x*board.k,board.y+p.y*board.k,5,p.color,ink,1)
     c.restore()
   }
-  return {draw,reset,step,down,move,up,cancel}
+  return {draw,reset,step,down,move,up,cancel,action:finishReplay}
 })

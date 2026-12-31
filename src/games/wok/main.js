@@ -125,15 +125,17 @@ function result(){
       <div class="wkTicket">
         <small>${won?finish.title:g.reason}</small>
         <h2>${g.dish.name}</h2>
-        ${won?`<strong class="wkStars">${stars} · ${p.total}/100</strong>`:''}
+        ${won?`<strong class="wkStars">${stars} · ${p.total}/100</strong>
+         <div class="wkBreakdown">Knife ${p.knife}/20 · Flavor ${p.flavor}/30 · Wok ${p.wok}/50</div>`:''}
         <div class="wkTaste">${detail}</div>
         <div class="wkFacts">
          <div><span>Oil</span><b>${Math.round(g.oil)} ml</b></div>
          <div><span>${g.dish.sauce}</span><b>${Math.round(g.sauce)} ml</b></div>
          <div><span>Kept</span><b>${Math.round(100*g.kept)}%</b></div>
         </div>
-        <button data-do="primary">${won?'Choose another dish':'Try again'}</button>
+        <button data-do="primary">${won?'Choose another dish':g.canRescue?'Retry from last pour (1 left)':'Try again'}</button>
         <div class="wkPair">
+          ${g.canRescue?'<button data-do="retry">Start over</button>':''}
           <button data-do="${won?'retry':'list'}">${won?'Cook again':'All dishes'}</button>
           ${won?'<button data-do="copy">Copy result</button>':''}
         </div>
@@ -192,6 +194,7 @@ sheet.onclick=e=>{
     case 'primary':
       if(screen==='pause')resume()
       else if(g.stage==='served')choose()
+      else if(g.rescue()){setFire(g.flame,true);resume()}
       else start(g.level)
   }
 }
@@ -234,7 +237,8 @@ function hud(){
     hint='Tap or slice down the dotted lines on the '+g.dish.prep+'.'
   }else if(g.pouringStage){
     count=g.stage==='oil'?'Cooking oil':g.dish.sauce
-    hint='Hold the bottle or wok. Release in gold.'
+    const off=g.dose-g.goal
+    hint=off>g.tolerance?'Too much! Release now.':off>=-g.tolerance?'In the sweet spot. Release now!':'Hold the bottle or wok. Release in gold.'
   }else if(g.active){
     count=g.turn+' / '+g.dish.turns
     hint=g.air?(g.level?'Slide the wok under the gold ring.':'Slide the wok to catch the rice.'):g.gold?'Toss now! Flick up or tap the wok.':'Flick up or tap the wok when the heat hits gold.'

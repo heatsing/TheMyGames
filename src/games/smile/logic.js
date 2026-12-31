@@ -41,17 +41,37 @@ export function burst(level,random=Math.random){
   return {n,events,duration,period:duration+clear}
 }
 
+function expression(pose,phase){
+  const pet=pose==='cat'||pose==='dog'
+  // The pet only spoils the photo while it's actually in front of someone.
+  const lift=Math.min(1,phase*5,(1-phase)*5)
+  return {pose,phase,lift,miss:!pet||lift>.52}
+}
+
 export function frameAt(plan,time){
   const faces=Array(plan.n).fill(null)
   for(const {id,pose,start,end} of plan.events){
     if(time<start||time>=end)continue
     const phase=(time-start)/(end-start)
-    const pet=pose==='cat'||pose==='dog'
-    // The pet only spoils the photo while it's actually in front of someone.
-    const lift=Math.min(1,phase*5,(1-phase)*5)
-    faces[id]={pose,phase,lift,miss:!pet||lift>.52}
+    faces[id]=expression(pose,phase)
   }
   return faces
+}
+
+// Store the pose data, not a PNG or its score. Reconstruct the score exactly
+// as for a live shutter press, including pets partly inside the frame.
+export function restoreFrame(data,level){
+  if(!data||data.level!==level||!Array.isArray(data.faces)||data.faces.length!==sizes[level])return null
+  const {w,h,time,reduced}=data
+  if(![w,h].every(n=>Number.isInteger(n)&&n>0&&n<=16384)||!Number.isFinite(time)||time<0)return null
+  const faces=[]
+  for(const face of data.faces){
+    if(face===null){faces.push(null);continue}
+    if(!face||![...poses,'cat','dog','run'].includes(face.pose)||
+       !Number.isFinite(face.phase)||face.phase<0||face.phase>1)return null
+    faces.push(expression(face.pose,face.phase))
+  }
+  return {w,h,time,reduced:!!reduced,level,faces}
 }
 
 export function grade(faces){

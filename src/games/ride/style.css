@@ -4,7 +4,9 @@ body.courier main.wrap .stage:is([data-i="1"],[data-i="6"]) .viewport{position:r
 body.courier main .stage[data-i] .gamebar .actions{display:flex;align-items:center;gap:12px;margin-left:auto;font-variant-numeric:tabular-nums;white-space:pre}
 .courier #day{color:#95ffde;font-size:14px}
 .courier #day.late{color:#ff9279}
-body.courier main .stage[data-i] .gamebar .actions #pause{width:36px;height:34px;padding:0;background:#ffffff19;color:white;border:none;border-radius:9px;box-shadow:none}
+body.courier main .stage[data-i] .gamebar .actions #pause{width:36px;height:34px;padding:0;background:#ffffff19;color:white;border:none;border-radius:9px;box-shadow:none;font-size:0;display:flex;align-items:center;justify-content:center}
+.courier #pause:before{content:'';width:6px;height:14px;border-inline:3px solid}
+.courier #pause[aria-label="Resume"]:before{width:0;height:0;margin-left:3px;border:8px solid transparent;border-left:12px solid currentColor;border-right:0}
 .courier #road{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab;max-height:none;border-radius:0}
 .courier #road:active{cursor:grabbing}
 .courier #gps{position:absolute;top:14px;right:14px;width:clamp(90px,17vmin,175px);height:auto;cursor:zoom-in;border:3px solid #fff;border-radius:20%;box-shadow:0 6px 22px #10202755}
@@ -27,16 +29,18 @@ body.courier main .stage[data-i] .gamebar .actions #pause{width:36px;height:34px
 .courier #pin{text-align:center;letter-spacing:8px;font-size:26px}
 body.courier .stage[data-i] .viewport button{font:800 15px/1.3 N,Arial,sans-serif;color:white;border:1px solid #ffffff22;box-shadow:none;border-radius:13px;background:#28444b;padding:11px 12px;cursor:pointer;margin:0;width:100%;transition:background .14s;touch-action:manipulation}
 body.courier .stage[data-i] .viewport button.mint{background:#7bf1ca;color:#0d2a2c}
-body.courier .stage[data-i] .viewport button.order{text-align:left;background:#fdfbf3;color:#132b31;padding:14px}
+body.courier .stage[data-i] .viewport #reroute{position:absolute;right:14px;bottom:14px;width:auto;box-shadow:0 3px 12px #05171c66}
+.courier #info small.perk{color:#95ffde}
+body.courier .stage[data-i] .viewport button.order{display:block;text-align:left;background:#fdfbf3;color:#132b31;padding:14px}
 .courier .order b{font-size:18px}
-.courier .order strong{float:right;font-size:20px;color:#08755c}
+.courier .order strong{float:right;margin-left:6px;font-size:20px;color:#08755c}
 .courier .order small{display:block;font-size:13px;color:#415458;margin-top:4px;font-weight:600}
 body.courier .stage[data-i] .viewport button:hover{background:#b9ffe9;color:#0a2826}
 @media(max-width:640px){
  .courier #next,.courier .gamebar h1{display:none!important}
  .courier #info{padding:9px 11px}.courier #info b{font-size:16px}.courier #info small{font-size:12px}
- .courier #sheet.dispatch{justify-content:center;align-items:flex-end;padding:10px}
- .courier .dispatch .paper{margin:0 auto;gap:9px;padding:15px}
+ .courier #sheet.dispatch{justify-content:center;align-items:flex-start;padding:10px}
+ .courier .dispatch .paper{margin:auto auto 0;gap:9px;padding:15px}
 }
 @media(max-height:530px){
  .courier .paper{padding:12px;gap:6px}.courier .paper h2{font-size:21px}

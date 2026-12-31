@@ -1,6 +1,6 @@
 import {mount} from '../mini/shell.js'
 import {rect,oval,circle,line,poly,label,path,gradient} from '../mini/art.js'
-import {shopper,kg,pack,leave,balance,LIMIT} from './rules.js'
+import {shopper,kg,pack,leave,balance,LIMIT,copyLoad,catchBag} from './rules.js'
 
 const ink='#34253b',ivory='#fff8df',red='#f34b50',green='#04766d'
 const bags=['#ffc744','#fa6b55','#72d5a1','#f79aba','#69c8e8','#edb97c']
@@ -151,15 +151,26 @@ mount(api=>{
   const {w,h}=api,small=api.portrait
   const ground=h*.72,foot=h*.84,scale=small?1.11:1.25
   let s,t,lean,kick,drops,finish,weights
-  const stats=()=>api.score(sum(s)+' kg')
+  let startLoad,rescue,used,saved
+  const windowTime=1.25
+  function stats(){
+    api.score(sum(s)+' kg')
+    if(s.phase!=='load')return
+    const diff=kg(s.left)-kg(s.right)
+    const load=diff?Math.abs(diff)+' kg heavier on the '+(diff>0?'left':'right'):'Even load'
+    api.hint(load+' · '+(s.left.length+s.right.length===2*LIMIT?'Ready to walk':'Tap either side to pack'))
+  }
   const next=()=>weights[s.left.length+s.right.length]
   const steer=x=>Math.abs(x-w/2)<w*.06?0:x<w/2?-1:1
-  function reset(){
-    s=shopper();t=lean=kick=finish=0;drops=[]
-    // A bag put back on the shelf should weigh the same on the next arm.
-    weights=[1,1,2,...Array.from({length:2*LIMIT-3},()=>1+Math.floor(Math.random()*4))]
-    pack(s,-1,1);pack(s,1,1)
-    stats();api.hint('Tap to pack. Earn 100 pts/kg at home.')
+  function reset(same=false){
+    t=lean=kick=finish=0;drops=[];rescue=null;used=saved=false
+    if(same)s=copyLoad(startLoad)
+    else{
+      s=shopper()
+      weights=[1,1,2,...Array.from({length:2*LIMIT-3},()=>1+Math.floor(Math.random()*4))]
+      pack(s,-1,1);pack(s,1,1)
+    }
+    stats()
     api.buttons('Walk home','Undo')
   }
   function take(side){
@@ -175,24 +186,47 @@ mount(api=>{
       if(s.left.length+s.right.length>1){arm.pop();stats()}
       return
     }
+    startLoad=copyLoad(s)
     leave(s);lean=0;api.buttons()
     api.hint('Hold left or right to stay balanced.')
     api.tone(490,.14,'triangle',.09,800)
   }
+  function attempt(side){
+    if(rescue.side!==side||!catchBag(s,rescue))return
+    saved=true;kick=1;lean=0;rescue=null
+    stats();api.tone(540,.24,'triangle',.12,1120)
+    api.hint('Caught it! Keep your balance.')
+  }
   return {reset,action,
-    down(x){if(s.phase==='load')take(x<w/2?-1:1);else lean=steer(x)},
-    move(x){if(s.phase==='walk')lean=steer(x)},
+    down(x){if(rescue)return attempt(x<w/2?-1:1);if(s.phase==='load')take(x<w/2?-1:1);else lean=steer(x)},
+    move(x){if(!rescue&&s.phase==='walk')lean=steer(x)},
     up(){lean=0},cancel(){lean=0},
     key(code,pressed){
       const d=code==='ArrowLeft'?-1:code==='ArrowRight'?1:0
       if(!d)return
+      if(rescue){if(pressed)attempt(d);return}
       if(s.phase==='load'&&pressed)take(d)
       else lean=pressed?d:0
     },
     step(dt){
       t+=dt;kick=Math.max(0,kick-dt*4)
-      const dir=Math.sign(s.angle),dropped=balance(s,lean,dt)
+      if(rescue){
+        rescue.time-=dt
+        if(rescue.time>0)return
+        drops.push({item:rescue.bag,t:0,dir:rescue.side})
+        api.hint('Missed it! Lean against the tilt.')
+        rescue=null;stats()
+      }
+      const left=s.left.length,dropped=balance(s,lean,dt)
       if(dropped){
+        const dir=s.left.length<left?-1:1
+        if(!used){
+          used=true;lean=0
+          rescue={side:dir,bag:dropped,time:windowTime}
+          api.hint('Tap '+(dir<0?'left':'right')+' to catch the bag!')
+          api.tone(820,.36,'sine',.12,420)
+          return
+        }
         api.tone(210,.3,'triangle',.12,48)
         drops.push({item:dropped,t:0,dir});stats()
       }
@@ -200,7 +234,8 @@ mount(api=>{
       if(s.phase==='done'&&(finish+=dt)>.82){
         const ok=sum(s)>0
         const points=sum(s)*100
-        api.end(ok?'Made it home!':'Groceries down!',ok?sum(s)+' kg delivered. '+s.lost+' bags dropped.':Math.floor(s.distance)+' m walked. Try a more even load.',points)
+        const recap=ok?sum(s)+' kg delivered. '+s.lost+' dropped.'+(saved?' One caught!':''):Math.floor(s.distance)+' m walked. Try a more even load.'
+        api.end(ok?'Made it home!':'Groceries down!',recap,points,{label:'Same groceries',start:()=>reset(true)})
       }
     },
     draw(c){
@@ -248,6 +283,15 @@ mount(api=>{
           circle(c,tx,y,22,d===lean?'#fdcf33':recover?'#61d99b':ivory,ink,3)
           poly(c,[tx+9*d,y,tx-6*d,y-10,tx-6*d,y+10],ink)
         }
+      }
+      if(rescue){
+        const k=rescue.time/windowTime,x=w/2+rescue.side*(small?135:210),y=h*.32
+        rect(c,0,0,w,h,'#22152d60')
+        circle(c,x,y,64,'#ffdf67',ink,5)
+        c.save();c.beginPath();c.arc(x,y,59,-Math.PI/2,Math.PI*(k*2-.5));c.lineWidth=8;c.strokeStyle=red;c.stroke();c.restore()
+        tote(c,rescue.bag,x,y-48+18*(1-k),Math.sin(t*12)*.12,1.08)
+        rect(c,x-76,y+56,152,43,ink,ivory,3,20)
+        label(c,'Catch!',x,y+78,26,ivory)
       }
     }
   }

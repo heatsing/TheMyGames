@@ -256,6 +256,52 @@ function ashes(c,g){
   c.restore()
  }
 }
+// A small translucent layer fogs up again independently of display density.
+// Coordinates use the same window sill and world units as pointer input.
+export function windowPane(w,h){
+ const {ox,oy,scale}=layout(w,h)
+ const edge=oy-170*scale,ratio=min(1,800/w,480/edge)
+ return {edge,width:Math.ceil(w*ratio),height:Math.ceil(edge*ratio),
+  point:(x,y)=>[(ox+x*scale)*ratio,(oy+y*scale)*ratio],
+  radius:clamp(scale*ratio*14,7,15)}
+}
+function glass(w,h){
+ const {edge,width,height,point,radius}=windowPane(w,h)
+ const mist=layer(width,height),m=mist.getContext('2d'),r=random(70)
+ const drops=Array.from({length:Math.ceil(width/10)},()=>({x:r()*width,y:r()*height,k:1+r()*2,speed:r()**4*28}))
+ let last=-1
+ function restore(amount){
+  m.fillStyle='#c3e3ee';m.globalAlpha=amount;m.fillRect(0,0,width,height);m.globalAlpha=1
+ }
+ function clear(){last=-1;restore(1)}
+ clear()
+ function wipe(x0,y0,x,y){
+  const [a,b]=point(x0,y0),[u,v]=point(x,y)
+  if(min(b,v)>height+radius)return false
+  m.save();m.globalCompositeOperation='destination-out';m.lineCap='round'
+  line(m,a,b,u,v,radius*2.4,'#0004')
+  line(m,a,b,u,v,radius*1.85,'#000')
+  oval(m,u,v,radius*.92,radius*.92,'#000')
+  m.restore()
+  return true
+ }
+ function draw(c,t){
+  if(last<0||t<last)last=t
+  if(t-last>.07){restore(1-Math.exp(-(t-last)/5));last=t}
+  c.save()
+  c.globalAlpha=.34;c.drawImage(mist,0,0,w,edge);c.globalAlpha=1
+  c.scale(w/width,edge/height)
+  for(const d of drops){
+   const {x,k}=d,y=(d.y+t*d.speed)%height
+   const trail=min(y,d.speed*.89)
+   if(trail>2)line(c,x,y,x,y-trail,k,'#e4faff31')
+   oval(c,x,y,k,k*1.32,'#0b283e55')
+   oval(c,x+k*.2,y+k*.4,k*.46,k*.58,'#e5faffbc')
+  }
+  c.restore()
+ }
+ return {clear,wipe,draw}
+}
 export function scene(canvas){
  const w=canvas.width,h=canvas.height,c=canvas.getContext('2d')
  const {scale:k,ox,oy}=layout(w,h)
@@ -263,13 +309,18 @@ export function scene(canvas){
  background(b,w,h,oy,k)
  b.save();b.translate(ox,oy);b.scale(k,k);tray(b);b.restore()
  const texture=paper(),textures=cloudTextures()
- return g=>{
+ let pane
+ function paint(g,rain){
   c.drawImage(room,0,0)
   const t=g.time
-  for(let i=0;i<68;i++){
+  if(rain)for(let i=0;i<68;i++){
    const x=(i*2971)%w
    const y=(i*171+t*(10+i%9*8)*k)%(oy-172*k)
    line(c,x,y,x+1,y-(6+i%17)*k,k*.64,'#bbe2ff2c')
+  }
+  if(rain){
+   pane??=glass(w,h)
+   pane.draw(c,t)
   }
   c.save();c.translate(ox,oy);c.scale(k,k)
   const s=g.stick
@@ -291,4 +342,10 @@ export function scene(canvas){
   }
   c.restore()
  }
+ paint.wipe=(...points)=>{
+  pane??=glass(w,h)
+  return pane.wipe(...points)
+ }
+ paint.clear=()=>pane?.clear()
+ return paint
 }

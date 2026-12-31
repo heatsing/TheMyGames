@@ -1,9 +1,14 @@
 import './style.css'
-import {render,warm} from './scene.js'
-import {advance,gesture,names,rivals,start,throwHand} from './duel.mjs'
+import {render,warm,courtScale} from './scene.js'
+import {advance,gesture,names,rivals,start,throwHand,mystery} from './duel.mjs'
 
 const viewport=document.querySelector('.stage[data-i="2"] .viewport')
 viewport.innerHTML='<canvas id="duel" tabindex="0" aria-label="Rock paper scissors. Swipe left for rock, tap for paper or swipe right for scissors. Keyboard: left, space or right."></canvas><span id="duel-feedback" aria-live="polite"></span>'
+const alternate=document.createElement('button')
+alternate.id='duel-mode'
+alternate.type='button'
+alternate.hidden=true
+viewport.append(alternate)
 const canvas=viewport.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false})
 const feedback=viewport.querySelector('#duel-feedback')
 const actions=document.querySelector('.gamebar .actions')
@@ -11,7 +16,8 @@ actions.innerHTML='<button type="button" id="duel-mute"></button><button type="b
 const mute=actions.querySelector('#duel-mute')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const saved=Number(read('hands.rival'))
-let sound=true,audio,game=start(rivals[saved]?saved:0),best=Number(read('hands.streak'))||0
+let sound=read('hands.muted')!==true,audio,game=start(rivals[saved]?saved:0),best=Number(read('hands.streak'))||0
+let campaign
 let mode='idle',since=0,phase=0,pressed=null,preview=null,selected=null
 let w=0,h=0,scale=1,tick=0
 
@@ -41,6 +47,7 @@ function tone(hz,duration=.105,delay=0){
 function announce(text){feedback.textContent=text}
 function enter(next){
  mode=next
+ alternate.hidden=mode!=='over'
  since=performance.now()
  phase=0
 }
@@ -48,9 +55,19 @@ function openMatch(next){
  game=next
  pressed=selected=preview=null
  enter('idle')
- save('hands.rival',game.level)
- announce(rivals[game.level].hint)
- warm(game.level)
+ if(!game.mystery)save('hands.rival',game.level)
+ announce(game.mystery?'Mystery match. Spot the pattern in the last three throws.':rivals[game.level].hint)
+ warm(game.mystery?2:game.level)
+}
+alternate.onclick=()=>{
+ if(mode!=='over')return
+ if(game.mystery)openMatch(campaign)
+ else{
+  campaign=advance(game)
+  save('hands.rival',campaign.level)
+  openMatch(mystery())
+ }
+ canvas.focus({preventScroll:true})
 }
 function play(move){
  unlock()
@@ -69,7 +86,7 @@ function showResult(){
  if(game.streak>best){best=game.streak;save('hands.streak',best)}
  if(game.champion)save('hands.rival',0)
  const result=game.result===1?'You win':game.result?'You lose':'Tie'
- announce('You played '+names[game.last]+'. '+rivals[game.level].name+' played '+names[game.rival]+'. '+result+'. Score '+game.you+' to '+game.them+'.')
+ announce('You played '+names[game.last]+'. '+(game.mystery?'Your rival':rivals[game.level].name)+' played '+names[game.rival]+'. '+result+'. Score '+game.you+' to '+game.them+'.')
  const notes=game.result===1?[494,659,880]:game.result?[280,196,147]:[360,360]
  notes.forEach((hz,i)=>tone(hz,.17,i*.082))
 }
@@ -89,8 +106,10 @@ function paint(now){
   }
  }else if(mode==='reveal'&&phase>(game.over?1.14:.86)){
   if(game.over){
+   alternate.textContent=game.mystery?'Return to rivals':'Try a mystery match'
    enter('over')
-   announce(game.them===3?'You lost the match. Tap or press Enter to retry.':game.champion?'Champion! Tap or press Enter to play again.':'You won! Tap or press Enter for the next rival.')
+   const outcome=game.champion?'Champion!':game.you===3?'You won!':'You lost the match.'
+   announce(outcome+(game.mystery?' '+rivals[game.level].hint:'')+' Tap or press Enter to continue. Press M to '+alternate.textContent.toLowerCase()+'.')
    if(game.you===3)[392,494,587,784,988].forEach((hz,i)=>tone(hz,.22,i*.1))
   }else enter('idle')
  }
@@ -99,6 +118,7 @@ function paint(now){
 }
 function resize(){
  w=viewport.clientWidth;h=viewport.clientHeight
+ alternate.style.setProperty('--duel-unit',courtScale(w,h)+'px')
  scale=Math.min(2,window.devicePixelRatio||1,2450/Math.max(w,h))
  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
 }
@@ -128,10 +148,11 @@ canvas.onlostpointercapture=canvas.onpointercancel=e=>{
 }
 window.addEventListener('keydown',e=>{
  if(e.repeat||pressed||e.altKey||e.metaKey||e.ctrlKey||e.target.closest('a,button,input,summary'))return
+ if(mode==='over'&&e.code==='KeyM'){alternate.click();return}
  const move={ArrowLeft:0,Space:1,ArrowRight:2,Digit1:0,Digit2:1,Digit3:2,Enter:1}[e.code]
  if(move!==undefined){e.preventDefault();if(ready())play(move)}
 })
-mute.onclick=()=>{sound=!sound;unlock();tone(620);updateSound();mute.blur()}
+mute.onclick=()=>{sound=!sound;save('hands.muted',!sound);unlock();tone(620);updateSound();mute.blur()}
 actions.querySelector('#duel-reset').onclick=e=>{openMatch(start());e.currentTarget.blur()}
 updateSound()
 resize()

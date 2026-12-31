@@ -1,3 +1,4 @@
+import {focusWindow} from './toss.js'
 // The kitchen is baked once per size. Moving objects share one world-space layout.
 const {sin,cos,PI,min,max,abs}=Math,tau=2*PI
 const range=x=>min(1,max(0,x))
@@ -264,6 +265,17 @@ export function renderer(canvas){
    ellipse(c,a.x*w,py-4,pk*43,pk*9.5,'#fff2c0')
    ellipse(c,a.x*w,py-4,pk*12,pk*4,a.burnt?'#ed332d':'#14826e')
    c.restore()
+   if(a===g.focus && a.land-t<=focusWindow){
+    const left=(a.land-t)/focusWindow
+    c.save()
+    c.lineCap='round'
+    c.beginPath();c.arc(x,y,sz*.81,0,tau)
+    c.fillStyle='#acf7f243';c.fill()
+    c.lineWidth=sz*.074;c.strokeStyle='#16504d';c.stroke()
+    c.beginPath();c.arc(x,y,sz*.81,-PI/2,tau*left-PI/2)
+    c.lineWidth=sz*.046;c.strokeStyle='#abfff3';c.stroke()
+    c.restore()
+   }
    if(a.burnt){
     for(let i=0;i<6;i++){
      const t=(f*6+i/6)%1

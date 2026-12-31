@@ -8,6 +8,7 @@ import {createPanel} from './panel.js'
 import {PrintGuide} from './prints.js'
 import {Ash} from './ash.js'
 import {StrokeHistory} from './history.js'
+import {packDraft,readDraft} from './drafts.js'
 import {Treasure,charmIds} from './treasure.js'
 
 async function loadImage(url) {
@@ -34,6 +35,9 @@ async function start() {
   const best = read('sun-traces')
   const scores = items.map((_,i)=>Number.isInteger(best[i]) && best[i]>=0 && best[i]<=100 ? best[i] : 0)
   const work = new Map()
+  const drafts = items.map((_,i)=>readDraft(read('sun-draft-'+i),BurnField.cellCount))
+  let mirror=read('sun-mirror')===true
+  ui.mirror.setAttribute('aria-pressed',mirror)
   const keys = new Set()
   const fingers = new Map()
   const lens = {x:280,y:160,focus:0,heat:0,tilt:0}
@@ -45,7 +49,7 @@ async function start() {
   const repaint = () => scene.draw(board,lens,t)
 
   function refresh() {
-    ui.update(index,mode,earned,scores,board.guide)
+    ui.update(index,mode,earned,scores,board.guide,drafts)
     ui.progress(board.field,board.guide)
     ui.history(board.history)
     ui.zoom(scene.zoom)
@@ -60,7 +64,7 @@ async function start() {
       if (guide.coverage>.97) return ui.hint('Undo to tidy the line')
       return ui.hint(marked ? 'Fill in the dotted line' : 'Trace the dotted line')
     }
-    if (mode==='draw') return ui.hint(marked?'':'Drag to draw with light',marked)
+    if (mode==='draw') return ui.hint(marked?'':mirror?'Draw on both sides':'Drag to draw with light',marked)
     if (treasure && !treasure.found && field.ignited) {
       const ready=ash.canBrush(field,treasure.x,treasure.y)
       if(!field.complete) return ui.hint(ready?'Swipe the sparkle':'Hold on the sparkle')
@@ -77,6 +81,14 @@ async function start() {
     if (!force && !board.ash.changed && !board.field.dirty.includes(1)) return
     board.field.paint(scene.surface)
     scene.finishSurface(board,force)
+  }
+
+  function saveDrawing() {
+    if (mode!=='draw') return
+    const draft=packDraft(board)
+    save('sun-draft-'+index,draft)
+    drafts[index]=draft && {seed:board.seed,level:board.field.level.slice()}
+    save('sun-open-drawing',draft ? index+1 : 0)
   }
 
   // Rebuild surface textures from the seed and a small lattice. Even after
@@ -100,17 +112,24 @@ async function start() {
     const original = scene.select(index,atlas,maple)
     const memo = !reset && work.get(key)
     work.delete(key)
-    const seed = memo?.seed ?? Math.floor(Math.random()*0xffffffff)
+    const draft = mode==='draw' && !memo && !reset ? drafts[index] : null
+    const seed = memo?.seed ?? draft?.seed ?? Math.floor(Math.random()*0xffffffff)
     const material = items[index].material
     const field = new BurnField(original,material,seed,mode!=='burn')
+    field.mirror=mode==='draw' && mirror
     if (memo) field.restore(memo.state)
+    else if (draft) {
+      field.level.set(draft.level)
+      field.dirty.fill(1)
+    }
     const guide = mode==='trace' ? memo?.guide || new PrintGuide(index,original) : null
     if (guide) guide.source=original.data
     board={key,field,guide,seed,embers:new Embers(seed,material),ash:memo?.ash || new Ash(material),
       history:field.etch ? memo?.history || new StrokeHistory() : null,
       treasure:mode==='burn' && charmIds.includes(index) ? memo?.treasure || new Treasure(index) : null,
       chimed:!!guide?.complete,
-      cool:memo?.cool || 0,marked:!!memo?.marked}
+      cool:memo?.cool || 0,marked:!!memo?.marked || !!draft}
+    save('sun-open-drawing',mode==='draw' && board.marked ? index+1 : 0)
     paint(true)
     sound.material(material)
     if (previous) {
@@ -130,9 +149,32 @@ async function start() {
   for (const [button,key] of [[ui.burn,'burn'],[ui.etch,'draw'],[ui.trace,'trace']]) {
     button.onclick=()=>{ if (mode!==key) choose(index,key) }
   }
-  function resetBoard() { choose(index,mode,true) }
+  ui.mirror.onclick=()=>{
+    if (mode!=='draw' || holding() || pinch) return
+    board.field.mirror=mirror=!mirror
+    ui.mirror.setAttribute('aria-pressed',mirror)
+    save('sun-mirror',mirror)
+    hint()
+    repaint()
+  }
+  function resetBoard() {
+    if (mode!=='draw') return choose(index,mode,true)
+    interrupt()
+    // Treat clearing the drawing as a stroke, so an accidental Reset is safe.
+    board.history.begin(board)
+    board.field.level.fill(0)
+    board.field.dirty.fill(1)
+    board.marked=false
+    board.history.commit(board)
+    scene.camera(1)
+    redrawEdit()
+  }
   function edit(action) {
     if (holding() || pinch || blocked() || !board.history?.[action](board)) return
+    redrawEdit()
+  }
+  function redrawEdit() {
+    saveDrawing()
     board.embers=new Embers(board.seed,items[index].material)
     board.cool=0
     board.chimed=!!board.guide?.complete
@@ -159,7 +201,7 @@ async function start() {
   ui.reset.onclick=resetBoard
   // A swipe can suppress the next compatibility click. Activate on touch
   // release, including over the nested SVG, then suppress the duplicate.
-  for (const button of [ui.undo,ui.redo,ui.reset,ui.burn,ui.trace,ui.etch,ui.prev,ui.next,ui.objects,ui.download,ui.fit,ui.audio]) {
+  for (const button of [ui.undo,ui.redo,ui.reset,ui.burn,ui.trace,ui.etch,ui.mirror,ui.prev,ui.next,ui.objects,ui.download,ui.fit,ui.audio]) {
     button.addEventListener('touchend',e=>{
       if (!e.cancelable || e.touches.length || e.changedTouches.length!==1 || button.disabled) return
       const {clientX,clientY}=e.changedTouches[0]
@@ -172,6 +214,7 @@ async function start() {
   ui.next.onclick = () => choose(index+1)
   ui.objects.onclick = () => {
     interrupt()
+    if (mode==='draw') refresh()
     ui.clearPrize()
     sound.unlock()
     sound.pick()
@@ -227,7 +270,10 @@ async function start() {
       paint()
     }
     guide?.lift()
-    if (board.history?.commit(board)) ui.history(board.history)
+    if (board.history?.commit(board)) {
+      ui.history(board.history)
+      saveDrawing()
+    }
     if (guide) {
       if (guide.score>scores[index]) {
         scores[index]=guide.score
@@ -489,7 +535,9 @@ async function start() {
 
   showSound()
   scene.resize()
-  choose(0)
+  const recent=Number(read('sun-open-drawing'))-1
+  if (Number.isInteger(recent) && drafts[recent]) choose(recent,'draw')
+  else choose(0)
   new ResizeObserver(()=>{scene.resize();ui.zoom(1);repaint()}).observe(canvas)
   function frame() {
     requestAnimationFrame(frame)

@@ -14,7 +14,7 @@ export function mountReview(review,icon){
     </div>
     <div id="sp-details">
       <div id="sp-caption" role="status">
-        <div id="sp-score">${smile}<b></b></div>
+        <div id="sp-score">${smile}<b></b><span id="sp-badge" hidden></span><button id="sp-compare" hidden></button></div>
         <div id="sp-verdict"></div>
       </div>
       <div id="sp-buttons">

@@ -22,7 +22,7 @@ const [title, progress, score, best] = view.querySelectorAll('.brunch-hud b, .br
 const shade = view.querySelector('.brunch-shade')
 const [caption, heading, message, stat, primary, secondary] = shade.firstElementChild.children
 let g = round(), mode = 'ready', record = Number(window.read?.('toast-best')) || 0
-let sound = true, audio, draw, lastFrame = 0, lastPaint = 0
+let sound = window.read?.('toast-muted') !== true, audio, draw, lastFrame = 0, lastPaint = 0
 const held = new Set()
 
 function resize() {
@@ -40,9 +40,14 @@ resize()
 function hud() {
  const level = g.level
  title.textContent = 'Round ' + (g.index + 1) + '/' + levels.length + ' · ' + level.name
- progress.textContent = g.hits + '/' + level.goal + ' right · ' + (level.total - g.hits - g.misses) + ' left'
+ const tally = g.hits >= level.goal ? '✓ ' + g.hits : g.hits + '/' + level.goal
+ progress.textContent = tally + ' right · ' + (level.total - g.hits - g.misses) + ' left'
  score.textContent = g.points.toLocaleString() + ' pts'
- best.textContent = 'Best ' + record.toLocaleString()
+ best.textContent = mode === 'play' && g.streak >= 2 ?
+  g.streak + ' in a row' + (g.focus ? ' · Slow-mo!' : '') : 'Best ' + record.toLocaleString()
+ best.parentElement.classList.toggle('brunch-focus', mode === 'play' && !!g.focus)
+ soundButton.textContent = sound ? 'Sound on' : 'Sound off'
+ soundButton.setAttribute('aria-pressed', String(sound))
  pauseButton.disabled = mode === 'result'
  pauseButton.textContent = mode === 'paused' ? 'Resume' : 'Pause'
 }
@@ -70,8 +75,8 @@ function note(freq, end, time, wait=0) {
 }
 soundButton.onclick = () => {
  sound = !sound
- soundButton.textContent = sound ? 'Sound on' : 'Sound off'
- soundButton.setAttribute('aria-pressed', String(sound))
+ window.save?.('toast-muted', !sound)
+ hud()
  unlock()
  note(750, 980, .12)
  canvas.focus()
@@ -106,7 +111,7 @@ function dialog(label, name, body, detail, text, action, allowRetry) {
 function pause() {
  if (mode !== 'play' && mode !== 'ready') return
  mode = 'paused'
- dialog('Round ' + (g.index+1), 'Paused', g.level.hint, 'Drag anywhere or use ← → to move.', 'Resume', start, true)
+ dialog('Round ' + (g.index+1), 'Paused', g.level.hint, 'Drag or use ← →. Get three right in a row to slow the next slice.', 'Resume', start, true)
 }
 function finish() {
  mode = 'result'
@@ -171,6 +176,7 @@ function tick(now) {
    if (g.last.success) {
     note(480, 675, .17)
     if (g.last.center || g.last.gold) note(990,1060,.22,.08)
+    if (g.focus) note(1320, 1550, .28, .18)
     if (g.points > record) {
      record = g.points
      window.save?.('toast-best', record)

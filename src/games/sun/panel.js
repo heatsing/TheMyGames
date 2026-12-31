@@ -18,7 +18,9 @@ export function createPanel(root, atlas, maple) {
     <canvas class="ps-prize" width="300" height="300" aria-hidden="true" hidden></canvas>
     <div class="ps-reward" role="status" hidden></div>
     <div class="ps-hud">
-      <div class="ps-label"><b></b><span></span><div><i></i></div><small hidden></small></div>
+      <div class="ps-label"><b></b><span></span><div><i></i></div><small hidden></small>
+        <button class="ps-mirror" aria-label="Mirror drawing" title="Draw on both sides" aria-pressed="false" hidden>${icon('M12 2v20M8 5v14H2ZM16 5v14h6Z')}Mirror</button>
+      </div>
       <div class="ps-mode" role="group" aria-label="Game mode">
         <button class="ps-burn">${fire}Burn</button><button class="ps-trace">${trace}Trace</button><button class="ps-etch">${pen}Draw</button>
       </div>
@@ -103,7 +105,7 @@ export function createPanel(root, atlas, maple) {
     canvas:$('.ps-board'), trace:$('.ps-trace'), fit:$('.ps-fit'), picker, choices, download, objects:$('.ps-objects'),
     prev:$('.ps-prev'), next:$('.ps-next'), burn:$('.ps-burn'), etch:$('.ps-etch'),
     audio:bar.querySelector('.ps-audio'), reset:bar.querySelector('.ps-reset'),
-    undo,redo,pins,clearPrize,
+    undo,redo,pins,clearPrize,mirror:$('.ps-mirror'),
     history(history) {
       undo.hidden=redo.hidden=!history
       undo.disabled=!history?.canUndo
@@ -147,7 +149,7 @@ export function createPanel(root, atlas, maple) {
         }
       })
     },
-    update(index,mode,earned,scores,guide) {
+    update(index,mode,earned,scores,guide,drafts) {
       const tracing = mode==='trace'
       $('.ps-album').hidden=mode!=='burn'
       $('.ps-grid').classList.toggle('patterns',tracing)
@@ -157,6 +159,7 @@ export function createPanel(root, atlas, maple) {
       $('.ps-trace').setAttribute('aria-pressed',tracing)
       $('.ps-label b').textContent = guide?.name || items[index].name
       label.classList.toggle('drawing',mode==='draw')
+      $('.ps-mirror').hidden=mode!=='draw'
       label.classList.toggle('tracing',tracing)
       const record = $('.ps-label small')
       record.hidden = !tracing
@@ -172,8 +175,8 @@ export function createPanel(root, atlas, maple) {
         choice.querySelector('span').textContent=tracing?designs[i]:items[i].name
         choice.setAttribute('aria-label',(tracing?designs[i]+' on ':'')+items[i].name+(mode!=='draw' && won(i)?', complete':''))
         const best = choice.querySelector('small')
-        best.hidden = !tracing || !scores[i]
-        best.textContent = (scores[i] || 0)+'%'
+        best.hidden = mode==='draw' ? !drafts[i] : !tracing || !scores[i]
+        best.textContent = mode==='draw' ? 'Draft' : (scores[i] || 0)+'%'
       })
       lastProgress = -1
     },

@@ -24,9 +24,13 @@ export function warm(level){
  prepare=setTimeout(next,75)
 }
 const colors=[['#49d5c0','#118a91'],['#ff7f60','#ca394f'],['#bb82fc','#7240ae'],['#609fff','#2f46ab']]
+export function courtScale(w,h){
+ return w<h*1.06 ? min(w/412,h/740) : min(w/970,h/524)
+}
 export function render(c,w,h,g,{time=0,mode='idle',phase=0,preview=null,best=0,cover=false,still=false}={}){
- const portrait=w<h*1.06,u=min(w/(portrait?412:970),h/(portrait?740:524))
- const x=w/2,y=h/2,rival=rivals[g.level],enemy=g.level+1
+ const portrait=w<h*1.06,u=courtScale(w,h)
+ const x=w/2,y=h/2,enemy=g.mystery?3:g.level+1
+ const rival=g.mystery?{name:'???',hint:'Spot the pattern. Who are you playing?'}:rivals[g.level]
  const small=!portrait&&u<.72
  const revealed=mode==='reveal'||mode==='over'
  const countdown=mode==='count'
@@ -138,8 +142,21 @@ export function render(c,w,h,g,{time=0,mode='idle',phase=0,preview=null,best=0,c
    for(let i=0;i<3;i++)circle(X+J*(.035+i*.16),top,J*.052,i<(side?g.them:g.you)?gold:'#485770')
   }
   pill(0,top,portrait?108:153,portrait?46:55,cream)
-  type('RIVAL '+enemy+' / 3',0,top-(small?11:9),portrait?15:20,ink,portrait?101:143)
+  type(g.mystery?'MYSTERY':'RIVAL '+enemy+' / 3',0,top-(small?11:9),portrait?15:20,ink,portrait?101:143)
   type('First to 3',0,top+(small?12:11),portrait?14:17,ink)
+  if(g.history?.length && mode==='idle'){
+   const Y=top+(portrait?62:72),spacing=portrait?92:111
+   const start=-spacing*g.history.length/2
+   pill(0,Y,spacing*(g.history.length+1)+12,56,ink)
+   type('You',start,Y-10,16,gold)
+   type(rival.name,start,Y+11,16,cream)
+   g.history.forEach(({move,rival,result},i)=>{
+    const X=start+spacing*(i+1)
+    pill(X,Y,spacing-5,48,result>0?'#14745f':result<0?'#a8364d':'#485770')
+    type(names[move],X,Y-10,16,gold,spacing-16)
+    type(names[rival],X,Y+11,16,cream,spacing-16)
+   })
+  }
  }
  const medallion=countdown?['3','2','1'][min(2,Math.floor(phase*3))]:revealed&&!cover?g.result===1?'+1':g.result?'−1':'Tie':'VS'
  const r=cover?54:portrait?35:44
@@ -149,8 +166,10 @@ export function render(c,w,h,g,{time=0,mode='idle',phase=0,preview=null,best=0,c
  let text=preview!==null?'Release for '+names[preview]:rival.hint
  if(countdown)text='Rock…   Paper…   Scissors!'
  if(revealed)text='You: '+names[g.last]+'     '+(g.result>0?'WIN':g.result<0?'LOSS':'TIE')+'     '+rival.name+': '+names[g.rival]
- if(mode==='idle'&&preview===null&&g.round&&g.level>0)text=g.level===1?'Echo will copy your '+names[g.last].toLowerCase()+'.':'Nova will counter your '+names[g.last].toLowerCase()+'.'
- if(mode==='idle'&&preview===null&&g.round&&g.level===0)text='Juno cycles rock, paper, scissors. Last: '+names[g.rival]
+ if(mode==='idle'&&preview===null&&g.round&&!g.mystery){
+  if(g.level===0)text='Juno cycles rock, paper, scissors. Last: '+names[g.rival]
+  else text=g.level===1?'Echo will copy your '+names[g.last].toLowerCase()+'.':'Nova will counter your '+names[g.last].toLowerCase()+'.'
+ }
  const H=T-(portrait?92:90)
  pill(0,H,portrait?382:small?592:502,38,ink)
  type(text,0,H+1,portrait?16:18,cream,portrait?352:small?552:473)
@@ -172,12 +191,13 @@ export function render(c,w,h,g,{time=0,mode='idle',phase=0,preview=null,best=0,c
     c.restore()
    }
   }
-  c.fillStyle=cream;c.beginPath();c.roundRect(-176,-122,352,244,26);c.fill()
-  type(g.champion?'Champion!':g.result===1?'You beat '+rival.name:rival.name+' wins',0,-77,35,ink)
-  type(g.you+'   –   '+g.them,0,-31,38,ink)
-  type('Best streak   '+best,0,10,19,ink)
-  pill(0,69,295,54,ink)
-  type(g.champion?'Tap to play again':g.result===1?'Tap to face '+rivals[enemy].name:'Tap for a rematch',0,70,21,gold)
+  const actual=rivals[g.level]
+  c.fillStyle=cream;c.beginPath();c.roundRect(-176,-150,352,300,26);c.fill()
+  type(g.champion?'Champion!':g.result===1?'You beat '+actual.name:actual.name+' wins',0,-106,35,ink,328)
+  type(g.you+'   –   '+g.them,0,-60,38,ink)
+  type(g.mystery?actual.hint:'Best streak   '+best,0,-16,g.mystery?16:19,ink,323)
+  pill(0,42,295,54,ink)
+  type(g.mystery?'New mystery match':g.champion?'Tap to play again':g.result===1?'Tap to face '+rivals[enemy].name:'Tap for a rematch',0,43,21,gold)
  }
  c.restore()
 }

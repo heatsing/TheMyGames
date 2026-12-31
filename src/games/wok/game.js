@@ -64,6 +64,8 @@ export class Kitchen {
     this.dose = this.oil = this.sauce = this.slide = 0
     this.pouring = false
     this.food = []
+    this.checkpoint = null
+    this.rescued = false
     this.flame = 'medium'
     this.energy = this.sear = 0
     this.notice = ''
@@ -75,7 +77,26 @@ export class Kitchen {
     this.age = 0
     this.pan = this.target = this.lift = this.slide = 0
     this.pouring = false
+    // Each pour locks in the seasoning. A rescue replays only the tosses after it.
+    if (this.active && !this.rescued) {
+      const {turn, tryCount, burns, spills, energy, sear} = this
+      this.checkpoint = {stage, turn, tryCount, burns, spills, energy, sear,
+        food: this.food.map(piece => ({...piece}))}
+    }
     this.event(stage)
+  }
+  get canRescue() { return this.stage === 'failed' && !!this.checkpoint }
+  rescue() {
+    if (!this.canRescue) return false
+    Object.assign(this, this.checkpoint)
+    this.rescued = true
+    this.checkpoint = null
+    this.heat = this.air = 0
+    this.reason = ''
+    this.setFlame('low')
+    this.tip('Back on low heat')
+    this.advance(this.stage)
+    return true
   }
   tip(text, duration = 1.1) {
     this.notice = text

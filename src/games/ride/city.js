@@ -38,6 +38,14 @@ export function route(p,to){
  return path
 }
 export const length=path=>path.reduce((v,b,j)=>j?v+dist(path[j-1],b):0,0)
+// Move sideways onto the current street, keeping distance travelled and fines.
+export function recenter(p,target){
+ if(vertical(p))p.x=snap(p.x);else p.z=snap(p.z)
+ const next=target&&route(p,target).find(q=>q===target||dist(q,p)>8)
+ p.yaw=next&&dist(next,p)>.01?atan2(next.x-p.x,p.z-next.z):angle(p.yaw+PI)
+ p.speed=p.steer=p.lean=p.shiftDelay=0
+ p.braking=p.parking=p.hard=p.blocked=false
+}
 export const signal=(x,z,t)=>((t+.13*x+.08*z)%16)<8
 export function traffic(t){
  const cars=[]
@@ -72,9 +80,15 @@ export function drive(p,controls,dt,t,rain,cars,notice){
  p.steer+=(steering-p.steer)*(1-Math.exp(-dt*9))
  const wet=rain?.69:1
  const speed=p.speed
- if(brake)p.speed=max(-3.8,speed-(speed>0?12*wet:3.4)*dt)
- else if(gas)p.speed=min(rain?12:15,speed+(speed<0?9:5.6)*dt)
- else p.speed=Math.sign(speed)*max(0,abs(speed)-dt*(3.7+abs(speed)*.27)*wet)
+ if(brake){
+  if(speed>0){p.speed=max(0,speed-12*wet*dt);p.shiftDelay=.28}
+  else if(p.shiftDelay>0)p.shiftDelay=max(0,p.shiftDelay-dt)
+  else p.speed=max(-3.8,speed-3.4*dt)
+ }else{
+  p.shiftDelay=0
+  if(gas)p.speed=min(rain?12:15,speed+(speed<0?9:5.6)*dt)
+  else p.speed=Math.sign(speed)*max(0,abs(speed)-dt*(3.7+abs(speed)*.27)*wet)
+ }
  const rate=p.steer*(speed<-.3?-1:1)*(2.06-.065*abs(speed))
  p.yaw=angle(p.yaw+dt*rate)
  if(!steering&&abs(p.steer)<.35){
@@ -90,8 +104,9 @@ export function drive(p,controls,dt,t,rain,cars,notice){
  }
  if(!playable(x,z)){
   if(abs(speed)>5&&!p.cool){p.bumps++;p.cool=1.5;notice('Curb hit · Turn away or reverse')}
-  p.speed=0;return
+  p.blocked=true;p.speed=0;return
  }
+ if(abs(p.speed)>1)p.blocked=false
  const ix=snap(x),iz=snap(z),vx=abs(x-ix),vz=abs(z-iz)
  const north=abs(p.z-iz)>7.4&&vz<=7.4&&vx<6.6
  const east=abs(p.x-ix)>7.4&&vx<=7.4&&vz<6.6
@@ -124,6 +139,15 @@ export class Shift{
  get onRoad(){return ['pickup','drop','free'].includes(this.stage)}
  get near(){return this.target&&dist(this.p,this.target)<11.5}
  get receipt(){return this.log.at(-1)}
+ get streak(){return this.receipt?.streak||0}
+ get clean(){return !!this.o&&this.left>=0&&!this.mistakes&&this.p.bumps===this.oldHits&&this.p.reds===this.oldReds}
+ get extraTip(){return .75*this.streak}
+ get relocation(){
+  if(!this.o?.wrong||this.called)return null
+  const next=homes[(homes.findIndex(h=>h.name===this.o.home.name)+3)%homes.length]
+  const extra=length(route(this.p,next))-length(route(this.p,this.o.home))
+  return {next,seconds:max(30,Math.ceil(extra/5.1))}
+ }
  get shiftTime(){return min(480,this.log.length*160+(this.o?min(159,(this.time-this.start)*160/this.o.limit):0))}
  clock(dt){
   if(!this.o||this.stage==='call'||this.stage==='payment')return
@@ -149,8 +173,9 @@ export class Shift{
  }
  answer(){
   if(this.stage!=='call')return false
+  const change=this.relocation
   this.called=true
-  if(this.o.wrong){this.o.home=this.target=homes[(homes.findIndex(h=>h.name===this.o.home.name)+3)%homes.length];this.o.limit+=30}
+  if(change){this.o.home=this.target=change.next;this.o.limit+=change.seconds}
   this.stage='drop'
   return true
  }
@@ -181,10 +206,11 @@ export class Shift{
  }
  quote(cancel){
   const o=this.o,bumps=this.p.bumps-this.oldHits,reds=this.p.reds-this.oldReds
-  const late=round(max(0,-this.left)),stars=cancel?0:max(1,5-min(2,bumps)-min(2,this.mistakes)-Math.ceil(late/24))
-  const tip=stars>=4?cents((stars===5?3.2:1.3)+(o.urgent?.9:0)):0
+  const late=Math.ceil(max(0,-this.left)),stars=cancel?0:max(1,5-min(2,bumps)-min(2,this.mistakes)-Math.ceil(late/24))
+  const streak=!cancel&&this.clean?this.streak+1:0,streakTip=streak?this.extraTip:0
+  const tip=stars>=4?cents((stars===5?3.2:1.3)+(o.urgent?.9:0)+streakTip):0
   const pay=cancel?0:cents(o.pay),cash=cents(pay+tip),net=cents(cash-reds)
-  return {shop:o.shop.name,meal:o.shop.meal,code:o.code,client:o.client,home:o.home.name,room:this.room,stars,late,bumps,reds,pay,tip,cash,net,cancel}
+  return {shop:o.shop.name,meal:o.shop.meal,code:o.code,client:o.client,home:o.home.name,room:this.room,stars,late,bumps,reds,pay,tip,cash,net,cancel,streak,streakTip}
  }
  cancel(){
   if(!this.o||this.stage==='payment')return false

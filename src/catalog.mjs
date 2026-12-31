@@ -31,7 +31,7 @@ export const games = [
     i: 19, slug: 'tablecloth-trick', entry: 'cloth', mode: 'arcade', nextId: 20,
     name: "Tablecloth Trick", cat: 'Quick Play',
     desc: "Swipe the cloth out from under the dishes.",
-    help: "Pull the tablecloth in one quick swipe. Your speed and angle decide which dishes stay upright and which end up on the floor."
+    help: "Flick the tablecloth to the right. Watch the slow-motion replay to see which dish tipped first, then try a faster, flatter swipe."
   },
   {
     i: 20, slug: 'move-the-couch', entry: 'couch', mode: 'arcade', nextId: 21,
@@ -55,7 +55,7 @@ export const games = [
     i: 23, slug: 'one-trip-only', entry: 'bags', mode: 'arcade', nextId: 24,
     name: "One Trip Only", cat: 'Simulation',
     desc: "Grocery bag balancing game · Load up and carry everything home.",
-    help: "How many shopping bags can you carry home in one trip? Balance the bags between both arms, lean to stay upright and try to keep every bag."
+    help: "Balance the bags and lean left or right on the walk home. Tap the side of the first slipping bag to catch it. Each kilogram delivered earns 100 points."
   },
   {
     i: 24, slug: 'save-the-egg', entry: 'egg', mode: 'arcade', nextId: 25,
@@ -85,7 +85,7 @@ export const games = [
     i: 16, slug: 'smile-please', entry: 'smile', mode: 'arcade', nextId: 15,
     name: "Smile, Please!", cat: 'Quick Play',
     desc: "Family photo timing game · Catch everyone smiling before the pets jump in.",
-    help: "Take a family photo with one tap. Catch everyone smiling in eight groups of 3 to 30, dodge photobombing pets and save your funniest shots."
+    help: "Time your shot to catch everyone smiling in eight groups of 3 to 30. Compare each retake with your best photo and save your favorite."
   },
   {
     i: 15, slug: 'angry-chicken', entry: 'chicken', mode: 'arcade', nextId: 14,
@@ -127,43 +127,43 @@ export const games = [
     i: 9, slug: 'pocket-sun', entry: 'sun', mode: 'arcade', nextId: 3,
     name: "Pocket Sun", cat: 'Simulation',
     desc: "Magnifying glass game · Explore 16 objects, sweep away ash to find 9 hidden charms, or trace patterns with light.",
-    help: "Hold to focus and swipe the sparkle to uncover hidden charms. Pick a pattern to trace, draw your own design or save a picture."
+    help: "Focus the light to uncover hidden charms. Trace a pattern, try mirror drawing or return to a sketch saved on this device."
   },
   {
     i: 3, slug: 'wok-star', entry: 'wok', mode: 'arcade', nextId: 2,
     name: "Wok Star", cat: 'Simulation',
     desc: "Stir fry six dishes · Cooking simulator · Fried rice, prawns, lo mein, tomato and egg, beef, kung pao chicken.",
-    help: "Choose one of six dishes, chop the ingredients and control the flame. Toss, season and plate your stir-fry to see how it turned out."
+    help: "Choose one of six dishes, chop the ingredients and control the flame. Toss, season and plate your stir-fry. If it gets too hot, use your one chance to cool it down."
   },
   {
     i: 2, slug: 'rock-paper-scissors', entry: 'hands', mode: 'arcade', nextId: 5,
     name: "Rock Paper Scissors", cat: 'Quick Play',
     desc: "Read three rivals. Break their patterns.",
-    help: "Play three opponents who follow different patterns. Choose your throw and win three rounds first."
+    help: "Read your rival’s last three throws and win three rounds first. Try a mystery opponent once you know the patterns."
   },
   {
     i: 0, slug: 'toast-rescue', entry: 'toast', mode: 'arcade', nextId: 7,
     name: "Toast Rescue", cat: 'Quick Play',
     desc: "Slide, catch and dodge the burnt slices.",
-    help: "Slide the plate under falling toast across four breakfast shifts. Catch buttered slices and avoid burnt ones."
+    help: "Slide the plate under falling toast across four breakfast shifts. Catch good slices and dodge burnt ones. Get three right in a row to slow the next drop."
   },
   {
     i: 7, slug: 'smoke-break', entry: 'smoke', mode: 'arcade', nextId: 8,
     name: "Smoke Break", cat: 'Simulation',
     desc: "Hold to draw, release to exhale and tap to flick the ash.",
-    help: "Hold the cigarette to draw, release to exhale and tap to flick off ash. Swipe through the smoke or drag down to put it out."
+    help: "Hold the cigarette to draw, release to exhale and tap to flick off ash. Drag down to put it out. Turn on Rain to draw on the misted window, even with sound off."
   },
   {
     i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 28,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
-    help: "Choose a fare, meet your passenger and drive them across a 3D city. Use the arrow keys or hold and steer on the road."
+    help: "Choose a fare and drive across a 3D city. Follow your passenger’s requests and stop right on the mark for a bonus."
   },
   {
     i: 1, slug: 'dinner-dash', entry: 'ride', mode: 'drive', nextId: 6,
     name: "Food Delivery Rush", subtitle: "3D Scooter Simulator", cat: 'Simulation',
     desc: "Dinner Dash · Food delivery simulator · Scooter rider · Deliver takeout across town.",
-    help: "Three orders, 25 city blocks. Pick up the right bag, ride through traffic and hand the food to each customer. How much can you earn in one shift?"
+    help: "Three orders, 25 city blocks. Pick up the right bag, ride through traffic and deliver each order without a mistake to build a streak."
   },
   {
     i: 5, slug: 'charge-me', entry: 'battery', mode: 'battery', nextId: 0,
@@ -175,7 +175,7 @@ export const games = [
     i: 8, slug: 'pocket-aquarium', entry: 'tank', mode: 'tank', nextId: 1,
     name: "Pocket Aquarium", cat: 'Simulation',
     desc: "Tend a living freshwater aquarium.",
-    help: "Scatter flakes, clean the glass and watch your fish grow."
+    help: "Feed the fish and clean the tank. Tap a fish to give it a name, check its appetite and follow its growth."
   },
 ].map(game => ({...game, url: '/games/' + game.slug + '/'}))
 

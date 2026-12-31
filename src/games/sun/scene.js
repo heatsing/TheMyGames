@@ -156,6 +156,20 @@ export class Scene {
     c.globalAlpha = 1
     board.treasure?.draw(c,t)
     this.artwork(c)
+    if (board.field.mirror && (!board.marked || board.field.penDown)) {
+      c.save()
+      c.setLineDash([5,6])
+      c.beginPath()
+      c.moveTo(210,20)
+      c.lineTo(210,400)
+      c.lineWidth=3
+      c.strokeStyle='#562e1688'
+      c.stroke()
+      c.lineWidth=1.5
+      c.strokeStyle='#fff6cb'
+      c.stroke()
+      c.restore()
+    }
     board.guide?.draw(c)
     board.embers.draw(c)
     board.ash.draw(c)

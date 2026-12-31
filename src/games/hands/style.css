@@ -15,3 +15,10 @@ body.arcade .stage[data-i="2"] .viewport #duel {
 body.arcade .stage[data-i="2"] #duel:active {cursor:grabbing}
 #duel:focus-visible {outline:3px solid white;outline-offset:-4px}
 #duel-feedback {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.arcade .stage[data-i="2"] .viewport button#duel-mode {
+ position:absolute;left:50%;top:calc(50% + 106 * var(--duel-unit));transform:translate(-50%,-50%);
+ width:calc(295 * var(--duel-unit));height:calc(46 * var(--duel-unit));min-height:0;
+ padding:0;background:#ffe04a;color:#142338;border:none;border-radius:100px;box-shadow:none;
+ font:900 calc(20 * var(--duel-unit)) N,sans-serif;cursor:pointer;white-space:nowrap;
+}
+body.arcade .stage[data-i="2"] .viewport button#duel-mode[hidden] {display:none}

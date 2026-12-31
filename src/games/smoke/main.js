@@ -11,12 +11,12 @@ view.innerHTML=`
  <div class="smoke-tip" role="status"></div>
  <div class="smoke-card" hidden>
    <h2>Embers out</h2>
-   <div id="smoke-guide">Hold the cigarette for one draw. Release to breathe out. Tap it to flick off the ash, or drag down to put it out. Swipe the air to move the smoke.
+   <div id="smoke-guide">Hold the cigarette for one draw. Release to breathe out. Tap it to flick off the ash, or drag down to put it out. Swipe to move the smoke. Turn on Rain and draw on the misted window.
     <span>Hold Space and release for a breath. Press A to tap, the arrows to move smoke or Enter to put it out.</span>
    </div>
    <button type="button">Replay</button>
  </div>`
-tools.innerHTML='<button type="button" title="Toggle all sounds" aria-pressed="true">Sound on</button><button type="button" title="Rain ambience" aria-pressed="false">Rain off</button><button type="button">Pause</button><button type="button" aria-label="How to play">?</button>'
+tools.innerHTML='<button type="button" title="Toggle all sounds" aria-pressed="true">Sound on</button><button type="button" title="Rain and window drawing" aria-pressed="false">Rain off</button><button type="button">Pause</button><button type="button" aria-label="How to play">?</button>'
 const [sound,rainButton,pause,help]=tools.querySelectorAll('button')
 const canvas=view.querySelector('canvas'),card=view.querySelector('.smoke-card')
 const resume=card.querySelector('button'),tip=view.querySelector('.smoke-tip'),guide=card.querySelector('#smoke-guide')
@@ -31,7 +31,7 @@ function suggest(message,seconds=7){
 }
 function intro(){
  showedFlick=false;firstLift=true
- suggest('Hold to draw · Release to exhale · Tap for ash',13)
+ suggest(rain?'Draw on the misted window':'Turn on Rain to draw on the window',10)
 }
 intro()
 function resize(){
@@ -41,7 +41,7 @@ function resize(){
  canvas.width=Math.round(w*k)
  canvas.height=Math.round(h*k)
  paint=scene(canvas)
- paint(game)
+ paint(game,rain)
 }
 new ResizeObserver(resize).observe(view)
 resize()
@@ -58,7 +58,7 @@ function mix(){
 function unlock(){
  if(enabled&&!paused&&!document.hidden){
   if(!audio.unlock()){
-   sound.textContent='No audio';sound.disabled=rainButton.disabled=true
+   sound.textContent='No audio';sound.disabled=true
   }
   audio.update(game)
  }
@@ -71,7 +71,10 @@ sound.onclick=()=>{
 }
 rainButton.onclick=()=>{
  rain=!rain
- if(rain){enabled=true;window.save?.('smoke.audio','on')}
+ paint?.clear()
+ if(rain)suggest('Draw on the misted window',6)
+ else tipUntil=0
+ paint?.(game,rain)
  window.save?.('smoke.rain',rain?'on':'off')
  mix();unlock();rainButton.blur()
 }
@@ -93,13 +96,17 @@ function panel(state){
  else{canvas.focus({preventScroll:true});unlock()}
 }
 function toggle(){
- if(game.finished){game=new Study();intro();panel('')}
+ if(game.finished){game=new Study();paint?.clear();intro();panel('')}
  else panel(paused?'':'pause')
 }
 pause.onclick=resume.onclick=toggle
 help.onclick=()=>panel('guide')
-window.addEventListener('blur',()=>{release();audio.update(game)})
-document.addEventListener('visibilitychange',()=>{last=null;release();mix()})
+function rest(){
+ if(!paused&&!game.finished&&(game.started||drag||keys))panel('pause')
+ else{last=null;release();mix()}
+}
+window.addEventListener('blur',rest)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)rest();else{last=null;mix()}})
 
 function point(e){
  const b=canvas.getBoundingClientRect(),{ox,oy,scale}=layout(b.width,b.height)
@@ -141,7 +148,9 @@ canvas.addEventListener('pointerdown',e=>{
  drag={id:e.pointerId,start:e.timeStamp,stick,origin:y,x,y,last:e.timeStamp,threshold:clamp(68/scale,65,138),down:false}
  unlock()
  if(stick)begin()
- else if(!game.started)suggest('Hold the cigarette to draw · Tap it to flick ash',5)
+ else if(rain&&paint?.wipe(x,y,x,y)){
+  window.markPlayed?.();tipUntil=0
+ }else if(!game.started)suggest('Hold the cigarette to draw · Tap it to flick ash',5)
 })
 canvas.addEventListener('pointermove',e=>{
  if(paused||game.stopped)return
@@ -162,6 +171,7 @@ canvas.addEventListener('pointermove',e=>{
  }else{
   const dt=Math.max(12,e.timeStamp-drag.last)*.001
   window.markPlayed?.()
+  if(rain)paint?.wipe(drag.x,drag.y,x,y)
   game.blow(x,y,(x-drag.x)/dt,(y-drag.y)/dt)
  }
  if(drag){drag.x=x;drag.y=y;drag.last=e.timeStamp}
@@ -186,7 +196,7 @@ for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener
  if(drag?.id===e.pointerId)release()
 })
 window.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return
  if(e.key==='Escape'&&!e.repeat&&!game.finished){toggle();return}
  if(game.stopped||paused||drag||e.target.closest('a,button'))return
  const arrows={ArrowUp:[0,-810],ArrowDown:[0,810],ArrowLeft:[-810,0],ArrowRight:[810,0]}
@@ -211,7 +221,7 @@ function frame(now){
  game.step(dt)
  if(game.inhale)firstLift=false
  if(game.held&&game.spent&&tip.textContent==='Release to exhale')tipUntil=0
- audio.update(game);paint(game)
+ audio.update(game);paint(game,rain)
  tip.classList.toggle('faded',game.time>=tipUntil||game.stopped)
  if(game.finished)panel('end')
 }
