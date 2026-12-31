@@ -55,7 +55,13 @@ async function check(browser,mobile){
   }
   const {byId}=await import('../../src/catalog.mjs')
   const expected=[]
-  for(let id=17;id<=29;id++){
+  const at=async(x,y)=>{
+    const box=await canvas.boundingBox()
+    const position={x:x*box.width,y:y*box.height}
+    if(mobile)await canvas.tap({position})
+    else await canvas.click({position})
+  }
+  for(let id=17;id<=32;id++){
     const {name,url}=byId.get(id)
     await page.goto(origin+url)
     await canvas.waitFor()
@@ -190,6 +196,26 @@ async function check(browser,mobile){
       await press(third)
       assert.equal(await page.textContent(third),'Last mix')
       await press(third);await loaded(2)
+    }else if(id===30){
+      await at(.5,.52)
+      await page.getByRole('button',{name:'Next room',exact:true}).waitFor()
+      assert.match(await page.textContent('#mini-hint'),/Meeting adjourned/)
+      await press('#mini-controls button:first-child')
+      assert.equal(await page.textContent('#mini-score'),'2/5')
+    }else if(id===31){
+      await press('#mini-controls button')
+      await page.getByRole('button',{name:'Slow replay',exact:true}).waitFor()
+      await at(mobile?.20:.26,mobile?.24:.25)
+      await page.getByRole('button',{name:'Next floor',exact:true}).waitFor()
+      assert.match(await page.textContent('#mini-hint'),/^(Got it|Oops)!/)
+    }else if(id===32){
+      await at(mobile?1/6:1/12,.35)
+      await press('#mini-controls button')
+      await page.waitForSelector('#mini-app[data-state="over"] #mini-extra',{timeout:30000})
+      assert.match(await page.textContent('#mini-best'),/Score [1-9]/)
+      assert.equal(await page.textContent('#mini-extra'),'Same shoppers')
+      await press('#mini-extra')
+      assert.equal(await page.textContent('#mini-score'),'')
     }else await press('#mini-canvas')
     expected.push(id)
     await press('#mini-restart')
@@ -200,7 +226,7 @@ async function check(browser,mobile){
     assert.deepEqual(errors,[])
   }
   await page.close()
-  console.log('Thirteen games passed in '+(mobile?'mobile touch':'desktop mouse')+' mode, including slow-motion replay, grocery retry, scoring, scanned PNG download, file sharing, flush secrets, pause, restart and launch counts')
+  console.log('Sixteen games passed in '+(mobile?'mobile touch':'desktop mouse')+' mode, including yawns, elevator clues, checkout, slow-motion replay, grocery retry, scoring, scanned PNG download, file sharing, flush secrets, pause, restart and launch counts')
 }
 
 async function run(){

@@ -4,6 +4,27 @@
 export const playerBase = 1000
 export const games = [
   {
+    i: 30, slug: 'pass-the-yawn', entry: 'yawn', mode: 'arcade', nextId: 31,
+    name: "Pass the Yawn", cat: 'Quick Play',
+    coverAlt: "A huge yawn spreads across a row of sleepy coworkers.",
+    desc: "Contagious yawns · Start a chain reaction in a sleepy meeting.",
+    help: "Pick one person to start a yawn. Watch who sees it spread, then try a different starting point to get the whole room yawning."
+  },
+  {
+    i: 31, slug: 'who-farted', entry: 'lift', mode: 'arcade', nextId: 32,
+    name: "Who Farted?", cat: 'Puzzle',
+    coverAlt: "A dog and two passengers caught in a suspicious green cloud in an elevator.",
+    desc: "Elevator detective game · Replay the reactions and find the culprit.",
+    help: "Eight suspects, one very awkward elevator ride. Watch the reactions, replay the scene and pick the culprit before the big reveal."
+  },
+  {
+    i: 32, slug: 'wrong-line-again', entry: 'queue', mode: 'arcade', nextId: 28,
+    name: "Wrong Line Again", cat: 'Simulation',
+    coverAlt: "A shopper caught between a roll of coupons and a mountain of cans at checkout.",
+    desc: "Supermarket checkout simulator · Which grocery queue will move fastest?",
+    help: "Choose a checkout line and switch once if you dare. See how long you waited and what would have happened if you had stayed put."
+  },
+  {
     i: 28, slug: 'copy-cat', entry: 'copier', mode: 'arcade', nextId: 29,
     name: "Copy Cat", cat: 'Simulation',
     desc: "Cat photocopier · Drag a kitten to make a funny black-and-white scan.",
@@ -154,7 +175,7 @@ export const games = [
     help: "Hold the cigarette to draw, release to exhale and tap to flick off ash. Drag down to put it out. Turn on Rain to draw on the misted window, even with sound off."
   },
   {
-    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 28,
+    i: 6, slug: 'city-driver', entry: 'cab', mode: 'drive', nextId: 30,
     name: "City Driver", cat: 'Simulation',
     desc: "Drive across town and earn five stars.",
     help: "Choose a fare and drive across a 3D city. Follow your passenger’s requests and stop right on the mark for a bonus."

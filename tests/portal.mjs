@@ -70,6 +70,7 @@ assert(!urls.has(origin + '/games/one-more-puff/'))
 assert(!home.includes('/games/one-more-puff/'))
 assert(!urls.has(origin + '/games/the-interview/'))
 assert(!home.includes('/games/the-interview/'))
+const feedbackGames=JSON.parse(read('feedback-games.json'))
 const cards = home.match(/<article\b[^>]*>[\s\S]*?<\/article>/gi) ?? []
 assert.deepEqual(cards.map(card => attr(tags(card, 'article')[0], 'data-id')), ids.map(String))
 for (const [index, game] of games.entries()) {
@@ -94,7 +95,18 @@ for (const [index, game] of games.entries()) {
   const shared = source.includes("from '../mini/shell.js'") && /\bmount\(/.test(source)
   const player = shared ? readFileSync(new URL('src/games/mini/shell.js', root), 'utf8') : source
   assert.ok(player.includes('markPlayed'), 'No play event for ' + slug)
+  assert.equal(feedbackGames[slug],name,'Feedback entry '+slug)
   const html = page(url)
+  if(game.coverAlt){
+    const metadata=tags(html,'meta')
+    const meta=(key)=>attr(metadata.find(t=>(attr(t,'property')??attr(t,'name'))===key),'content')
+    assert.equal(meta('og:url'),origin+url,slug)
+    assert.equal(meta('og:image'),origin+'/'+i+'.webp',slug)
+    assert.equal(meta('og:image:alt'),game.coverAlt,slug)
+    assert.equal(meta('twitter:image'),meta('og:image'),slug)
+    assert.equal(meta('twitter:card'),'summary_large_image',slug)
+    assert.equal(readFileSync(new URL(i+'.webp',dist)).toString('ascii',8,12),'WEBP',slug)
+  }
   assert.ok(html.includes('<h1>' + name + '</h1>'), 'Game heading ' + slug)
   const title = [name,game.subtitle].filter(Boolean).join(' – ')
   assert.ok(html.includes('<title>' + title + ' | TheMyGames</title>'), 'Page title ' + slug)

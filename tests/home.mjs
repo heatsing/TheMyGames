@@ -75,6 +75,8 @@ for(const [query,id] of [["don't spill",11],["don’t spill",11],['automatic doo
   ['angry chicken',15],['slingshot',15],['smile, please!',16],['family photo',16],
   ['just a trim',17],["it'll fit",18],['tablecloth',19],['move the couch',20],['50/50',21],
   ['walk me',22],['one trip only',23],['save the egg',24],['mosquito hunt',25],['claw master',26],['straw trouble',27],
+  ['pass-the-yawn',30],['chain reaction',30],['who farted?',31],['elevator detective',31],
+  ['wrong-line-again',32],['checkout',32],['grocery queue',32],
   ['copycat',28],['CoPy-CaT',28],['copy cat',28],['dontwakehim',14],['itll-fit',18],['photocopier',28],['will it flush',29],['toilet',29]]){
   els.input.value=query
   assert.deepEqual(visible(),[id],query)
